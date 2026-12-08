@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -254,6 +255,32 @@ def scrcpy(serial):
     except OSError as e:
         return f"Не удалось запустить scrcpy: {e}"
     return None
+
+
+# --- console ---
+DANGER_FB = ("flash", "erase", "format", "oem", "flashing", "boot", "set_active", "wipe")
+
+
+def shell(serial, cmd):
+    return run(["-s", serial, "shell", cmd], timeout=60)
+
+
+def fastboot(cmd):
+    fb = find_tool("fastboot")
+    if not fb:
+        return False, "fastboot не найден"
+    try:
+        args = shlex.split(cmd, posix=not WIN)
+    except ValueError as e:
+        return False, f"Ошибка в команде: {e}"
+    return run(args, adb=fb, timeout=120)
+
+
+def logcat(serial, args=""):
+    """Streaming logcat: caller reads proc.stdout lines and kills it to stop."""
+    return subprocess.Popen([ADB or find_adb(), "-s", serial, "logcat", *shlex.split(args, posix=not WIN)],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                            errors="replace", creationflags=NO_WINDOW)
 
 
 # shortcut: names only for common apps (no aapt on the PC), extend the dict when users ask

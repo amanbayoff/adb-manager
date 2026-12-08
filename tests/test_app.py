@@ -501,3 +501,87 @@ def test_tools_device_gone_and_stale_info(gui):
     pump(gui)
     assert "Телефон не отвечает" in t["infos"][-1][2] and gui.serial() is None
     assert gui.info.cget("text") == "Нет данных." and gui.state_lbl.cget("text") == "● Нет устройства"
+
+
+def test_console_shell_quick_find_copy(gui):
+    t = gui.t
+    gui.show(app.SECTIONS[2])
+    t["table"]["-s S shell dumpsys battery"] = (True, "level: 87\nAC powered: false")
+    gui.cmd.insert(0, "dumpsys battery")
+    gui.run_cmd()
+    pump(gui)
+    out = gui.out.get("1.0", "end")
+    assert "$ dumpsys battery" in out and "level: 87" in out
+    assert "Консоль (shell): dumpsys battery" in gui.logbox.get("1.0", "end")
+    gui.cmd.delete(0, "end")
+    gui.cmd.insert(0, "uptime")
+    gui.add_quick()  # current command saved once
+    gui.add_quick()
+    assert json.load(open(app.SETTINGS))["quick"].count("uptime") == 1
+    gui.quick.selection_set(0)
+    gui.del_quick()
+    assert gui.cfg["quick"][0] != app.QUICK[0]
+    gui.quick.selection_set(0)
+    gui.pick_quick()
+    assert gui.cmd.get() == gui.cfg["quick"][0]
+    gui.find_q.insert(0, "LEVEL")
+    gui.find()
+    assert gui.out.get(*gui.out.tag_ranges("found")) == "level"
+    gui.copy_out()
+    assert "level: 87" in gui.root.clipboard_get()
+    gui.clear_out()
+    assert gui.out.get("1.0", "end").strip() == ""
+
+
+def test_console_fastboot_danger_confirm(gui, monkeypatch):
+    t = gui.t
+    ran = []
+    monkeypatch.setattr(core, "fastboot", lambda cmd: ran.append(cmd) or (True, "OKAY"))
+    gui.mode.set("fastboot")
+    gui.set_mode()
+    t["answers"][:] = [False]
+    gui.cmd.insert(0, "flash boot boot.img")
+    gui.run_cmd()
+    pump(gui)
+    assert not ran and t["asks"] == ["Fastboot"]
+    gui.cmd.delete(0, "end")
+    gui.cmd.insert(0, "devices")
+    gui.run_cmd()  # harmless: no question
+    pump(gui)
+    assert ran == ["devices"] and len(t["asks"]) == 1
+
+
+def test_console_logcat_stream_and_trim(gui, monkeypatch):
+    class P:
+        def __init__(self):
+            self.stdout, self.killed = iter(["line1\n", "line2\n"]), False
+
+        def kill(self):
+            self.killed = True
+    proc = P()
+    monkeypatch.setattr(core, "logcat", lambda s, a: proc)
+    gui.mode.set("logcat")
+    gui.set_mode()
+    assert gui.run_btn.cget("text") == "Старт"
+    gui.run_cmd()  # SyncThread: reads all lines, then the stream ends by itself
+    pump(gui)
+    out = gui.out.get("1.0", "end")
+    assert "line1" in out and "line2" in out and "LogCat остановлен" in out and gui.logproc is None
+    gui.logproc = proc
+    gui.run_cmd()  # running: the button stops it
+    assert proc.killed and gui.logproc is None
+    monkeypatch.setattr(app, "MAX_LINES", 10)
+    for i in range(30):
+        gui.write_out(f"x{i}")
+    assert int(gui.out.index("end-1c").split(".")[0]) <= 11 and "x29" in gui.out.get("1.0", "end")
+
+
+def test_close_stops_logcat_and_recording(gui):
+    killed = []
+    gui.logproc = type("P", (), {"kill": lambda s: killed.append("logcat")})()
+    gui.rec = ("S", type("P", (), {"kill": lambda s: killed.append("rec")})())
+    root = gui.root
+    gui.root = type("R", (), {"destroy": lambda s: killed.append("destroy")})()  # keep the fixture's window
+    gui.close()
+    gui.root = root
+    assert killed == ["logcat", "rec", "destroy"]
