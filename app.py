@@ -208,7 +208,19 @@ class App:
                                  "Положите adb.exe, AdbWinApi.dll и AdbWinUsbApi.dll в папку программы:\n"
                                  f"{core.base_dir()}\nили добавьте папку platform-tools в PATH.")
             return
-        self.task(core.devices, self.show_devices)
+        def work():
+            try:
+                return core.devices()
+            except RuntimeError as e:  # adb server itself is broken
+                core.log(str(e))
+                return e
+
+        def done(r):
+            self.show_devices([] if isinstance(r, Exception) else r)
+            if isinstance(r, Exception):  # list cleared above; say what to do
+                self.hint = f"{r} Перезапустите программу или закройте другие программы, использующие adb."
+                self.status.config(text=self.hint)
+        self.task(work, done)
 
     def show_devices(self, devs):
         old = self.serial()
@@ -274,11 +286,13 @@ class App:
             ask, undo = CONFIRM[key]
             lst = "\n".join(pkgs[:15]) + (f"\n… и ещё {len(pkgs) - 15}." if len(pkgs) > 15 else "")
             crit = [p for p in pkgs if core.is_critical(p)]
-            if crit:  # straight to the strong warning, default "No"
+            if crit:  # straight to the strong warning, default "No"; all names, critical first and marked
+                names = [f"{p}  ← ВАЖНОЕ" for p in crit] + [p for p in pkgs if p not in crit]
+                lst = "\n".join(names[:15]) + (f"\n… и ещё {len(names) - 15}." if len(names) > 15 else "")
                 ok = messagebox.askyesno(
                     "ВНИМАНИЕ: важные системные приложения",
-                    ask.format(n=len(pkgs)) + "\n\nСреди них есть важные системные приложения:\n" +
-                    "\n".join(crit) + "\n\nБез них телефон может перестать загружаться (бесконечная "
+                    ask.format(n=len(pkgs)) + f"\n\n{lst}\n\nПриложения с пометкой «ВАЖНОЕ» нужны системе. "
+                    "Без них телефон может перестать загружаться (бесконечная "
                     "перезагрузка), и понадобится сброс до заводских настроек.\n\n"
                     "Продолжить на свой риск?", icon="warning", default="no")
             else:

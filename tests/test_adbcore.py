@@ -249,3 +249,12 @@ def test_data_dir_falls_back_when_exe_dir_readonly(monkeypatch, tmp_path):
     monkeypatch.setattr(core, "on_log", None)
     core.log("hello")
     assert "hello" in (tmp_path / "appdata" / "adb-manager" / "adb-manager.log").read_text(encoding="utf-8")
+
+
+def test_short_keeps_error_code_after_long_path():
+    path = "C:\\Users\\Пользователь\\Downloads\\" + "очень длинное имя " * 12 + ".apk"
+    out = f"Performing Streamed Install\nadb: failed to install {path}: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]"
+    assert core.short(out).startswith("…Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]")
+    pull = f"adb: error: cannot create '{path}': Permission denied"
+    assert core.short(pull).startswith("…error: cannot create")
+    assert core.short("Failure [X] " + "y" * 300).startswith("Failure [X]")

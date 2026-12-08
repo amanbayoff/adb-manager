@@ -54,6 +54,8 @@ def short(out, n=200):
     """The one line of adb output that matters: the error line, else the last line."""
     lines = [l.strip() for l in out.splitlines() if l.strip()]
     s = next((l for l in lines if FAIL_RE.search(l)), lines[-1] if lines else "")
+    m = len(s) > n and re.search(r"Failure \[|error:|Error|Exception", s)  # long path first: keep the code
+    s = "…" + s[m.start():] if m and m.start() else s
     return s if len(s) <= n else s[:n] + "…"
 
 
@@ -89,7 +91,7 @@ def run(args, adb=None, timeout=120):
 def devices():
     ok, out = run(["devices", "-l"])
     if not ok:  # adb server trouble, not "no phone"
-        raise RuntimeError(f"Ошибка adb: {short(out)}")
+        raise RuntimeError(f"Ошибка adb: {short(out, 120)}")
     res = []
     for line in out.splitlines() if ok else []:
         parts = line.split()

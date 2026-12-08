@@ -201,7 +201,8 @@ def test_confirm_wording(gui, monkeypatch):
     gui.tree.selection_set(["com.user.app", "com.android.systemui"])
     gui.do("uninstall")
     assert len(seen) == 1 and seen[0][2] == {"icon": "warning", "default": "no"}
-    assert "com.android.systemui" in seen[0][1] and "(2)" in seen[0][1]
+    assert "com.android.systemui  ← ВАЖНОЕ" in seen[0][1] and "(2)" in seen[0][1]
+    assert "\ncom.user.app\n" in seen[0][1]  # the normal one is named too, unmarked
 
 
 def test_action_failure_dialog_and_device_gone(gui, monkeypatch):
@@ -230,6 +231,8 @@ def test_adb_server_error_shown(gui):
     gui.refresh()
     pump(gui)
     assert gui.status.cget("text").startswith("Ошибка adb: error: could not install")
+    assert "Перезапустите программу" in gui.status.cget("text")
+    assert gui.dev.get() == "" and not gui.devs and not gui.tree.get_children() and gui.serial() is None
 
 
 def test_device_labels_russian(gui):
