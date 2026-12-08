@@ -258,3 +258,33 @@ def test_short_keeps_error_code_after_long_path():
     pull = f"adb: error: cannot create '{path}': Permission denied"
     assert core.short(pull).startswith("…error: cannot create")
     assert core.short("Failure [X] " + "y" * 300).startswith("Failure [X]")
+
+
+def test_app_name():
+    assert core.app_name("org.telegram.messenger") == "Telegram"
+    assert core.app_name("com.example.foo_bar.android") == "Foo bar"
+    assert core.app_name("com.android") == "com.android"
+
+
+@pytest.mark.parametrize("addr,arg,out,ok", [
+    ("192.168.1.5", "192.168.1.5:5555", "connected to 192.168.1.5:5555", True),
+    (" 10.0.0.2:5037 ", "10.0.0.2:5037", "already connected to 10.0.0.2:5037", True),
+    ("192.168.1.5", "192.168.1.5:5555", "failed to connect to '192.168.1.5:5555': Connection refused", False),
+    ("192.168.1.5", "192.168.1.5:5555", "cannot connect to 192.168.1.5:5555: timed out", False),
+])
+def test_connect(fake_run, addr, arg, out, ok):
+    table, calls = fake_run
+    table[f"connect {arg}"] = (True, out)  # adb exits 0 even on failure
+    assert core.connect(addr)[0] is ok and calls == [["connect", arg]]
+
+
+@pytest.mark.parametrize("addr", ["", "a b", "1.2.3.4;rm", "1.2.3.4:port"])
+def test_connect_rejects_bad_address(fake_run, addr):
+    assert core.connect(addr)[0] is False and not fake_run[1]
+
+
+def test_disconnect(fake_run):
+    table, calls = fake_run
+    table["disconnect 1.2.3.4:5555"] = (True, "disconnected 1.2.3.4:5555")
+    assert core.disconnect("1.2.3.4")[0] and not core.disconnect("")[0]
+    assert calls == [["disconnect", "1.2.3.4:5555"], ["disconnect"]]

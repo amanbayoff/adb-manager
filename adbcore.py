@@ -195,7 +195,7 @@ def app_name(pkg):
     if pkg in NAMES:
         return NAMES[pkg]
     parts = [p for p in pkg.split(".") if p.lower() not in GENERIC]
-    return (parts[-1] if parts else pkg).replace("_", " ").capitalize()
+    return parts[-1].replace("_", " ").capitalize() if parts else pkg
 
 
 ADDR_RE = re.compile(r"^[\w.-]+(:\d{1,5})?$")

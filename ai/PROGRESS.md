@@ -21,11 +21,12 @@ Qarorlar (egasi tasdiqlagan):
 - [ ] 3. Консоль (Shell, LogCat, Fastboot, tezkor buyruqlar, qidiruv)
 - [ ] 4. Настройки va О программе
 - [ ] 5. Delta yangilanish (CDC bo'laklar + HTTP Range, manifest CI'da, resume, SHA-256, rollback, progress bar)
+- [ ] 5b. "Что нового": yangilanishdan keyin bir marta ruscha oyna (adbcore.WHATS_NEW, settings seen_version), CI tekshiradi, RULES release qadamiga qo'shiladi
 - [ ] Release v1.1.0
 
 ## Jurnal
 - 2026-12-08: reja tasdiqlandi, 1-bosqich boshlandi.
-- 2026-12-08: egasi delta yangilanishni qo'shdi (5-bosqich). Tajriba: 12.6 MB onefile exe, kichik o'zgarishda CDC bo'yicha 0.47 MB kerak (6 s). Yaxlit reja yuborildi, tasdiq KUTILMOQDA.
+- 2026-12-08: egasi delta yangilanishni qo'shdi (5-bosqich). Tajriba: 12.6 MB onefile exe, kichik o'zgarishda CDC bo'yicha 0.47 MB kerak (6 s). Yaxlit reja tasdiqlandi.
 - 1-bosqich WIP commit qilindi: adbcore.py (NAMES, app_name, connect, disconnect) tayyor; app.py qobig'i yarim: connect/disconnect/set_keep/clear_history metodlari va yangi apply_theme (Side/Nav/NavSel/State/Dim/Link uslublari) hali yozilmagan, testlar moslanmagan.
 
 ## To'xtash

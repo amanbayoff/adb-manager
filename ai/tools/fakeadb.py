@@ -56,6 +56,12 @@ def main(a):
             print(f"{SERIAL}               offline usb:1-1 transport_id:1")
         print()
         return 0
+    if a[:1] == ["connect"]:  # only 192.168.* answers
+        print(f"connected to {a[1]}" if a[1].startswith("192.168.") else f"cannot connect to {a[1]}: Connection timed out")
+        return 0
+    if a[:1] == ["disconnect"]:
+        print(f"disconnected {a[1]}" if len(a) > 1 else "disconnected everything")
+        return 0
     if a[:1] == ["-s"]:
         if a[1] != SERIAL or m != "device":
             print(f"adb: device '{a[1]}' not found", file=sys.stderr)

@@ -55,7 +55,7 @@ class App:
         self.style.theme_use("clam")
 
         # left: device + Wi-Fi + navigation; right: the chosen section, hint line and log
-        side = self.side = ttk.Frame(root, padding=8, style="Side.TFrame", width=200)
+        side = self.side = ttk.Frame(root, padding=8, style="Side.TFrame", width=190)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
         self.state_lbl = ttk.Label(side, text="", style="State.TLabel")
@@ -70,8 +70,9 @@ class App:
         self.addr.bind("<Return>", lambda e: self.connect())
         row = ttk.Frame(side, style="Side.TFrame")
         row.pack(fill="x", pady=(4, 0))
-        self.btn(row, "Подключить", self.connect).pack(side="left", fill="x", expand=True)
-        self.btn(row, "Отключить", self.disconnect).pack(side="left", fill="x", expand=True, padx=(4, 0))
+        for i, (text, cmd) in enumerate((("Подключить", self.connect), ("Отключить", self.disconnect))):
+            self.btn(row, text, cmd).configure(width=4, padding=(2, 4))  # narrow sidebar: no 11-char minimum
+            self.btns[-1].pack(side="left", fill="x", expand=True, padx=(4 * i, 0))
         ttk.Separator(side).pack(fill="x", pady=10)
         self.nav = {}
         for name in SECTIONS:
@@ -279,8 +280,7 @@ class App:
     def show_devices(self, devs):
         old = self.serial()
         self.devs = devs
-        self.dev["values"] = [(f"{m} ({s})" if m else s) + f" — {STATES.get(st, st)}"
-                              for s, st, m in devs]
+        self.dev["values"] = [f"{m or s} ({s})" if m else s for s, st, m in devs]  # state: label above
         idx = next((i for i, d in enumerate(devs) if d[0] == old), 0)
         if devs:
             self.dev.current(idx)
@@ -290,6 +290,7 @@ class App:
 
     def on_device(self):
         st = self.dev_state()
+        self.state_lbl.config(text="● " + (STATES.get(st, st) if st else "нет устройства").capitalize())
         self.hint = HINTS.get(st, f"Состояние устройства: {st}.")
         self.status.config(text=self.hint)
         if st == "device":
@@ -316,13 +317,14 @@ class App:
         self.tree.delete(*self.tree.get_children())
         n = 0
         for p in self.pkgs:
-            if q and q not in p["name"].lower():
+            label = f"{core.app_name(p['name'])} ({p['name']})"
+            if q and q not in label.lower():
                 continue
             state = "Удалено" if p["removed"] else "Отключено" if p["disabled"] else "Включено"
             kind = "Системное" if p["system"] else "Пользовательское"
             if core.is_critical(p["name"]):
                 kind += " (важное)"
-            self.tree.insert("", "end", iid=p["name"], values=(p["name"], kind, state),
+            self.tree.insert("", "end", iid=p["name"], values=(label, kind, state),
                              tags=("crit",) if core.is_critical(p["name"]) else ())
             n += 1
         self.count.config(text=f"Приложений: {n}")
@@ -412,40 +414,97 @@ class App:
             self.report("Сохранение APK", fails, reload=False)
         self.task(work, done, busy="Сохранение APK")
 
+    # --- Wi-Fi ---
+    def connect(self):
+        addr = self.addr.get().strip()
+        if not addr:
+            messagebox.showinfo("Wi‑Fi", "Введите IP-адрес телефона, например 192.168.1.5 (порт 5555 по умолчанию).\n\n"
+                                "На телефоне: «Для разработчиков» → «Отладка по Wi‑Fi» или сначала по USB: adb tcpip 5555.")
+            return
+
+        def work():
+            ok, out = core.connect(addr)
+            core.log(f"Подключение {addr}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+            return ok, out
+
+        def done(r):
+            ok, out = r
+            if ok and self.keep.get():
+                hist = [addr] + [h for h in self.cfg.get("history", []) if h != addr]
+                self.cfg["history"] = hist[:10]
+                self.addr["values"] = self.cfg["history"]
+                self.save_cfg()
+            if not ok:
+                messagebox.showerror("Wi‑Fi", f"Не удалось подключиться к {addr}.\n\n{core.short(out)}")
+            self.refresh()
+        self.task(work, done, busy=f"Подключение {addr}")
+
+    def disconnect(self):
+        addr = self.addr.get().strip()
+
+        def work():
+            ok, out = core.disconnect(addr)
+            core.log(f"Отключение {addr or 'всех Wi‑Fi'}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+            return ok
+        self.task(work, lambda ok: self.refresh(), busy="Отключение")
+
+    def set_keep(self):
+        self.cfg["keep_history"] = self.keep.get()
+        self.save_cfg()
+
+    def clear_history(self):
+        self.cfg["history"] = []
+        self.addr["values"] = []
+        self.save_cfg()
+        core.log("История подключений очищена.")
+
     # --- theme and updates ---
     def apply_theme(self):
-        dark = self.cfg.get("theme") == "dark"
+        dark = self.cfg.get("theme", "dark") == "dark"
         c = THEMES["dark" if dark else "light"]
         st = self.style
         st.configure(".", background=c["bg"], foreground=c["fg"], fieldbackground=c["field"],
                      bordercolor=c["btn"], lightcolor=c["bg"], darkcolor=c["bg"], troughcolor=c["bg"],
-                     selectbackground=c["sel"], selectforeground="#ffffff", insertcolor=c["fg"],
+                     selectbackground=c["sel"], selectforeground=c["selfg"], insertcolor=c["fg"],
                      arrowcolor=c["fg"])
-        st.configure("TButton", background=c["btn"], padding=(10, 4))
+        st.configure("TButton", background=c["btn"], padding=(6, 4))
         st.map("TButton", background=[("disabled", c["bg"]), ("active", c["sel"])],
-               foreground=[("disabled", "#888888"), ("active", "#ffffff")])
+               foreground=[("disabled", c["dim"]), ("active", c["selfg"])])
+        st.configure("Side.TFrame", background=c["side"])
+        st.configure("Side.TLabel", background=c["side"], foreground=c["dim"])
+        st.configure("State.TLabel", background=c["side"], foreground=c["sel"], font=("TkDefaultFont", 10, "bold"))
+        st.configure("Nav.TButton", background=c["side"], anchor="w", padding=(10, 5), relief="flat")
+        st.map("Nav.TButton", background=[("active", c["btn"])], foreground=[("active", c["fg"])])
+        st.configure("NavSel.TButton", background=c["sel"], foreground=c["selfg"], anchor="w", padding=(10, 5))
+        st.map("NavSel.TButton", background=[("active", c["sel"])], foreground=[("active", c["selfg"])])
+        st.configure("Dim.TLabel", foreground=c["dim"])
+        st.configure("Link.TLabel", foreground=c["sel"])
+        st.map("TCheckbutton", background=[("active", c["bg"])], indicatorcolor=[("selected", c["sel"])])
         st.map("TCombobox", fieldbackground=[("readonly", c["field"])], foreground=[("readonly", c["fg"])],
                selectbackground=[("readonly", c["field"])], selectforeground=[("readonly", c["fg"])],
                background=[("readonly", c["btn"])])
         st.configure("Treeview", background=c["field"], fieldbackground=c["field"], foreground=c["fg"], rowheight=22)
         st.configure("Treeview.Heading", background=c["btn"], foreground=c["fg"])
-        st.map("Treeview", background=[("selected", c["sel"])], foreground=[("selected", "#ffffff")])
+        st.map("Treeview", background=[("selected", c["sel"])], foreground=[("selected", c["selfg"])])
         st.map("Treeview.Heading", background=[("active", c["sel"])])
         st.configure("Vertical.TScrollbar", background=c["btn"], troughcolor=c["bg"], bordercolor=c["bg"],
                      lightcolor=c["btn"], darkcolor=c["btn"], arrowcolor=c["fg"])
         st.map("Vertical.TScrollbar", background=[("disabled", c["bg"]), ("active", c["sel"])],
                arrowcolor=[("disabled", c["btn"])])
         self.root.configure(bg=c["bg"])
-        for cb in (self.dev, self.kind):  # option_add would miss already-created dropdowns
+        for cb in (self.dev, self.kind, self.addr):  # option_add would miss already-created dropdowns
             lb = cb.tk.eval(f"ttk::combobox::PopdownWindow {cb}") + ".f.l"
             cb.tk.call(lb, "configure", "-background", c["field"], "-foreground", c["fg"])
         self.logbox.configure(bg=c["field"], fg=c["fg"], insertbackground=c["fg"], highlightbackground=c["btn"])
         self.tree.tag_configure("crit", foreground=c["crit"])
-        self.opts.entryconfig(0, label="Светлая тема" if dark else "Тёмная тема")
+        self.theme_btn.configure(text="Светлая тема" if dark else "Тёмная тема")
 
     def toggle_theme(self):
-        self.cfg["theme"] = "light" if self.cfg.get("theme") == "dark" else "dark"
+        self.cfg["theme"] = "light" if self.cfg.get("theme", "dark") == "dark" else "dark"
         self.apply_theme()
+        self.save_cfg()
+
+    def save_cfg(self):
         try:
             with open(SETTINGS, "w", encoding="utf-8") as f:
                 json.dump(self.cfg, f)

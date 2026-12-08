@@ -68,7 +68,8 @@ def pump(a):
 def test_smoke_list_search_uninstall_theme(gui):
     t = gui.t
     assert gui.serial() == "S" and gui.status.cget("text") == "Подключено."
-    assert gui.dev.get() == "Pixel 7 (S) — подключено"
+    assert gui.dev.get() == "Pixel 7 (S)" and gui.state_lbl.cget("text") == "● Подключено"
+    assert gui.tree.set("com.user.app", "pkg") == "User (com.user.app)"
     assert gui.tree.get_children() == ("com.user.app",)
     gui.kind.set("Все")
     gui.load()
@@ -107,17 +108,18 @@ def test_smoke_list_search_uninstall_theme(gui):
     pump(gui)
     assert not t["asks"] and ["-s", "S", "shell", "cmd", "package", "install-existing", "com.gone"] in t["calls"]
 
+    assert gui.logbox.cget("bg") == app.THEMES["dark"]["field"]  # dark is the default
     gui.toggle_theme()
-    assert json.load(open(app.SETTINGS))["theme"] == "dark"
-    assert gui.logbox.cget("bg") == app.THEMES["dark"]["field"]
-    assert gui.style.lookup("Treeview", "background") == app.THEMES["dark"]["field"]
+    assert json.load(open(app.SETTINGS))["theme"] == "light"
+    assert gui.logbox.cget("bg") == app.THEMES["light"]["field"]
+    assert gui.style.lookup("Treeview", "background") == app.THEMES["light"]["field"]
     assert str(gui.btns[0].instate(["!disabled"]))
 
 
 def test_theme_reaches_open_dropdown(gui):
     lb = gui.root.tk.eval(f"ttk::combobox::PopdownWindow {gui.kind}") + ".f.l"
     gui.toggle_theme()
-    assert gui.root.tk.call(lb, "cget", "-background") == app.THEMES["dark"]["field"]
+    assert gui.root.tk.call(lb, "cget", "-background") == app.THEMES["light"]["field"]
 
 
 @pytest.mark.parametrize("content", ["{broken", "[]", '"dark"'])
@@ -126,7 +128,7 @@ def test_bad_settings_file(gui, content):
         f.write(content)
     top = tk.Toplevel(gui.root)
     a = app.App(top)  # must not crash
-    assert isinstance(a.cfg, dict) and a.style.lookup("Treeview", "background") == app.THEMES["light"]["field"]
+    assert isinstance(a.cfg, dict) and a.style.lookup("Treeview", "background") == app.THEMES["dark"]["field"]
 
 
 def test_buttons_stay_disabled_while_another_task_runs(gui):
@@ -237,7 +239,10 @@ def test_adb_server_error_shown(gui):
 
 def test_device_labels_russian(gui):
     gui.show_devices([("S", "device", "Pixel 7"), ("X9", "unauthorized", ""), ("Y", "offline", "")])
-    assert list(gui.dev["values"]) == ["Pixel 7 (S) — подключено", "X9 — нет разрешения", "Y — не в сети"]
+    assert list(gui.dev["values"]) == ["Pixel 7 (S)", "X9", "Y"]
+    gui.dev.current(1)
+    gui.on_device()
+    assert gui.state_lbl.cget("text") == "● Нет разрешения"
 
 
 def test_selection_and_scroll_kept_after_reload(gui):
@@ -293,19 +298,67 @@ def test_auto_update_silent(gui, monkeypatch):
 
 
 def test_dark_scrollbars(gui):
-    gui.toggle_theme()
     d = app.THEMES["dark"]
     assert gui.style.lookup("Vertical.TScrollbar", "background") == d["btn"]
     assert gui.style.lookup("Vertical.TScrollbar", "background", ["disabled"]) == d["bg"]
 
 
+@pytest.mark.parametrize("theme", ["dark", "light"])
 @pytest.mark.parametrize("size", ["920x640", "700x480"])
-def test_everything_fits(gui, size):
+def test_everything_fits(gui, size, theme):
+    gui.cfg["theme"] = theme
+    gui.apply_theme()
     gui.status.config(text="Нет разрешения: подтвердите запрос на экране телефона и нажмите «Обновить».")
     gui.root.geometry(size)
+    for page in app.SECTIONS:  # every section, its buttons mapped, not squeezed, inside the window
+        gui.show(page)
+        pump(gui)
+        r = gui.root
+        shown = [w for w in gui.btns + list(gui.nav.values()) + [gui.count, gui.status, gui.state_lbl]
+                 if w.winfo_ismapped()]
+        assert shown and all(gui.nav[p].winfo_ismapped() for p in app.SECTIONS)
+        for b in shown:
+            assert b.winfo_width() >= b.winfo_reqwidth() and b.winfo_height() >= b.winfo_reqheight(), b.cget("text")
+            assert b.winfo_rootx() + b.winfo_width() <= r.winfo_rootx() + r.winfo_width(), b.cget("text")
+            assert b.winfo_rooty() + b.winfo_height() <= r.winfo_rooty() + r.winfo_height(), b.cget("text")
+    gui.show(app.SECTIONS[0])
     pump(gui)
-    w = gui.root.winfo_width()
-    for b in gui.btns + [gui.count, gui.status]:  # mapped, not squeezed, not past the right edge
-        assert b.winfo_ismapped() and b.winfo_width() >= b.winfo_reqwidth(), b.cget("text")
-        assert b.winfo_rootx() + b.winfo_width() <= gui.root.winfo_rootx() + w, b.cget("text")
     assert gui.tree.winfo_height() > 60
+
+
+def test_wifi_connect_history(gui):
+    t = gui.t
+    t["table"]["connect 1.2.3.4:5555"] = (True, "connected to 1.2.3.4:5555")
+    gui.addr.set("1.2.3.4")
+    gui.connect()
+    pump(gui)
+    i = t["calls"].index(["connect", "1.2.3.4:5555"])
+    assert ["devices", "-l"] in t["calls"][i:]  # device list refreshed after connect
+    assert json.load(open(app.SETTINGS))["history"] == ["1.2.3.4"] and list(gui.addr["values"]) == ["1.2.3.4"]
+    gui.addr.set("9.9.9.9")  # failure: error shown, not added
+    gui.connect()
+    pump(gui)
+    assert t["infos"][-1][0] == "error" and gui.cfg["history"] == ["1.2.3.4"]
+    gui.keep.set(False)
+    gui.set_keep()
+    gui.addr.set("1.2.3.4")
+    gui.cfg["history"] = []
+    gui.connect()
+    pump(gui)
+    assert gui.cfg["history"] == []  # history off
+    gui.cfg["history"] = ["x"]
+    gui.clear_history()
+    assert json.load(open(app.SETTINGS))["history"] == [] and not gui.addr["values"]
+    gui.addr.set("1.2.3.4")
+    gui.disconnect()
+    pump(gui)
+    assert ["disconnect", "1.2.3.4:5555"] in t["calls"]
+
+
+def test_nav_switches_sections(gui):
+    gui.show(app.SECTIONS[4])
+    pump(gui)
+    assert not gui.tree.winfo_ismapped() and gui.nav[app.SECTIONS[4]].cget("style") == "NavSel.TButton"
+    gui.show(app.SECTIONS[0])
+    pump(gui)
+    assert gui.tree.winfo_ismapped() and gui.nav[app.SECTIONS[4]].cget("style") == "Nav.TButton"
