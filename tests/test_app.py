@@ -424,7 +424,7 @@ def test_tools_reboot_confirm_and_keys(gui):
     pump(gui)
     i = t["calls"].index(["-s", "S", "reboot", "bootloader"])
     assert ["devices", "-l"] in t["calls"][i:]  # device list refreshed after reboot
-    gui.key(24, "Громкость +")
+    gui.key(24, "Звук +")
     pump(gui)
     assert ["-s", "S", "shell", "input", "keyevent", "24"] in t["calls"]
     t["table"]["-s S shell input keyevent 26"] = (True, "Exception occurred")

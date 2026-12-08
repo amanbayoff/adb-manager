@@ -221,7 +221,7 @@ def reboot(serial, mode=""):
     return run(["-s", serial, "reboot", *([mode] if mode else [])], timeout=30)
 
 
-KEYS = {"Громкость +": 24, "Громкость −": 25, "Питание": 26, "Камера": 27}
+KEYS = {"Звук +": 24, "Звук −": 25, "Питание": 26, "Камера": 27}
 
 
 def key(serial, code):
@@ -248,8 +248,11 @@ def scrcpy(serial):
     exe = find_tool("scrcpy")
     if not exe:
         return "scrcpy не найден"
-    subprocess.Popen([exe, "-s", serial], creationflags=0, close_fds=True,
-                     env=dict(os.environ, ADB=ADB or find_adb() or "adb"))
+    try:
+        subprocess.Popen([exe, "-s", serial], close_fds=True,  # own console on purpose: scrcpy prints its errors there
+                         env=dict(os.environ, ADB=ADB or find_adb() or "adb"))
+    except OSError as e:
+        return f"Не удалось запустить scrcpy: {e}"
     return None
 
 

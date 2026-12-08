@@ -349,3 +349,11 @@ def test_record_stop_without_dest_skips_pull(fake_run, monkeypatch):
     proc = type("P", (), {"wait": lambda self, timeout: 0})()
     assert core.record_stop("S", proc, None)[0]
     assert not any("pull" in c for c in calls) and calls[-1] == ["-s", "S", "shell", "rm", "-f", core.REC]
+
+
+def test_scrcpy_start_error(monkeypatch):
+    monkeypatch.setattr(core, "find_tool", lambda n, base=None: "/x/scrcpy")
+    def boom(*a, **k):
+        raise OSError("bad exe")
+    monkeypatch.setattr(core.subprocess, "Popen", boom)
+    assert "bad exe" in core.scrcpy("S")
