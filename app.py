@@ -422,13 +422,13 @@ class App:
         pane = ttk.PanedWindow(pg, orient="horizontal")
         pane.pack(fill="both", expand=True, pady=(8, 0))
         self.ftree = ttk.Treeview(pane, show="tree", selectmode="browse")
-        self.ftree.column("#0", width=130, minwidth=60)
+        self.ftree.column("#0", width=120, minwidth=60)
         self.ftree.insert("", "end", iid=ROOT, text=t("files.root"), open=False)
         self.ftree.insert(ROOT, "end")  # dummy child: the folder can be opened, read on open
         self.ftree.bind("<<TreeviewOpen>>", lambda e: self.open_dir(self.ftree.focus()))
         self.ftree.bind("<<TreeviewSelect>>", lambda e: self.ftree.selection() and self.load_files(self.ftree.selection()[0]))
         right = ttk.Frame(pane)
-        cols = (("name", "col.name", 140), ("size", "col.size", 70), ("date", "col.date", 120))
+        cols = (("name", "col.name", 90), ("size", "col.size", 64), ("date", "col.date", 112))
         self.ftable = ttk.Treeview(right, columns=[c for c, _, _ in cols], show="headings", selectmode="extended")
         for col, key, w in cols:
             self.ftable.heading(col, text=t(key))
@@ -474,6 +474,9 @@ class App:
             if (self.serial(), self.path.get()) == (s, path):  # the user went elsewhere meanwhile
                 self.files, self.files_at, self.files_for = items, path, s
                 self.fill_files()
+                kids = self.ftree.exists(path) and self.ftree.get_children(path)
+                if kids and len(kids) == 1 and not self.ftree.item(kids[0], "text"):  # not read yet: free now
+                    self.set_tree(path, items)
         self.task(lambda: core.ls(s, path), done)
 
     def fill_files(self):
@@ -492,16 +495,19 @@ class App:
         if not s or len(kids) != 1 or self.ftree.item(kids[0], "text"):  # already read
             return
 
-        def done(items):
-            if not self.ftree.exists(path):
-                return
-            self.ftree.delete(*self.ftree.get_children(path))
-            for f in items:
-                if f["dir"]:
-                    iid = self.join(path, f["name"])
-                    self.ftree.insert(path, "end", iid=iid, text=f["name"])
-                    self.ftree.insert(iid, "end")
-        self.task(lambda: core.ls(s, path), done)
+        self.task(lambda: core.ls(s, path), lambda items: self.set_tree(path, items))
+
+    def set_tree(self, path, items):
+        """Subfolders of a tree folder, from its listing."""
+        if not self.ftree.exists(path):
+            return
+        self.ftree.delete(*self.ftree.get_children(path))
+        for f in items:
+            if f["dir"]:
+                iid = self.join(path, f["name"])
+                self.ftree.insert(path, "end", iid=iid, text=f["name"])
+                self.ftree.insert(iid, "end")
+        self.ftree.item(path, open=True)
 
     def upload(self):
         s = self.need_serial()
