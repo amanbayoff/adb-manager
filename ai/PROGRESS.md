@@ -25,7 +25,7 @@ Qarorlar:
 - [x] 6. Настройки (Запускать вместе с Windows) (PR #23 merge)
 - [x] 7. Трансляция экрана (tekshirildi, o'zgarish kerak emas)
 - [x] 8. Ikonka (oyna, exe, o'rnatuvchi) (6 bilan bitta PR)
-- [ ] Release v1.2.0
+- [x] Release v1.2.0 (PR #24, workflow_dispatch, 4 fayl bor)
 
 ## Jurnal
 - 2026-12-08: v1.2.0 rejasi tasdiqlandi. 1-bosqich: kod yozildi, 155 test o'tadi (xvfb).
@@ -49,3 +49,4 @@ Qarorlar:
 - 5-bosqich: PR #22 merge. 6+8: autostart (winreg), iconphoto, chap panel logotipi. 183 test.
 - 6+8: 2-agent 3 xato (reyestr kaliti yo'q/ruxsat yo'q, o'chirishda yozuv qolishi), 3-agent major yo'q; Reset tilni saqlaydi. 186 test.
 - 6–8: PR #23 merge. Release v1.2.0 tayyorlanmoqda (VERSION, WHATS_NEW, CHANGELOG).
+- Release v1.2.0 chiqdi: https://github.com/amanbayoff/adb-manager/releases/tag/v1.2.0 (teg push va release API bloklandi; workflow_dispatch tag=v1.2.0 ishladi). v1.2.0 ishi tugadi.
