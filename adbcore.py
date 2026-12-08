@@ -68,6 +68,8 @@ def run(args, adb=None, timeout=120):
 
 def devices():
     ok, out = run(["devices", "-l"])
+    if not ok:
+        log(f"adb devices: {out}")
     res = []
     for line in out.splitlines() if ok else []:
         parts = line.split()
@@ -80,7 +82,9 @@ def devices():
 
 def _pm(serial, *flags):
     ok, out = run(["-s", serial, "shell", "pm", "list", "packages", *flags])
-    return {l[8:].strip() for l in out.splitlines() if l.startswith("package:")} if ok else set()
+    if not ok:  # a silent empty set would mark every app as removed
+        raise RuntimeError(out)
+    return {l[8:].strip() for l in out.splitlines() if l.startswith("package:")}
 
 
 def packages(serial, kind="user"):
@@ -93,8 +97,8 @@ def packages(serial, kind="user"):
             for n in sorted(names)]
 
 
-def _act(serial, *cmd):
-    ok, out = run(["-s", serial, *cmd])
+def _act(serial, *cmd, timeout=120):
+    ok, out = run(["-s", serial, *cmd], timeout=timeout)
     return ok and not FAIL_RE.search(out), out
 
 
@@ -115,7 +119,7 @@ def enable(serial, pkg):
 
 
 def install_apk(serial, path):
-    return _act(serial, "install", "-r", path)
+    return _act(serial, "install", "-r", path, timeout=1800)  # big APKs over USB are slow
 
 
 def backup(serial, pkg, folder):
@@ -127,7 +131,7 @@ def backup(serial, pkg, folder):
     for p in paths:
         name = os.path.basename(p)
         dest = os.path.join(folder, f"{pkg}.apk" if name == "base.apk" else f"{pkg}-{name}")
-        ok, o = _act(serial, "pull", p, dest)
+        ok, o = run(["-s", serial, "pull", p, dest], timeout=1800)  # output holds the path; trust exit code
         good &= ok
         outs.append(o)
     return good, "\n".join(outs)
@@ -174,6 +178,8 @@ def download_update(url):
                 f'move /y "{new}" "{exe}" >nul || (ping -n 2 127.0.0.1 >nul & goto retry)\r\n'
                 f'start "" "{exe}"\r\ndel "%~f0"\r\n')
     # reset env so the restarted onefile exe unpacks itself fresh
-    subprocess.Popen(["cmd", "/c", bat], creationflags=NO_WINDOW, close_fds=True,
+    # bare name + cwd: `cmd /c "C:\Program Files (x86)\..."` breaks on the parentheses
+    subprocess.Popen(["cmd", "/c", os.path.basename(bat)], cwd=os.path.dirname(bat),
+                     creationflags=NO_WINDOW, close_fds=True,
                      env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))
     return True

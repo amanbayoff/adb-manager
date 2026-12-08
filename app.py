@@ -24,7 +24,7 @@ ACTIONS = {  # key: (button text, log title, function)
 
 class App:
     def __init__(self, root):
-        self.root, self.pkgs, self.devs, self.btns = root, [], [], []
+        self.root, self.pkgs, self.devs, self.btns, self.busy = root, [], [], [], 0
         root.title(f"ADB Manager {core.VERSION}")
         root.geometry("920x640")
         root.minsize(700, 480)
@@ -32,7 +32,9 @@ class App:
             with open(SETTINGS, encoding="utf-8") as f:
                 self.cfg = json.load(f)
         except (OSError, ValueError):
-            self.cfg = {"theme": "light"}
+            self.cfg = {}
+        if not isinstance(self.cfg, dict):  # e.g. settings.json holding [] or "dark"
+            self.cfg = {}
         self.style = ttk.Style(root)
         self.style.theme_use("clam")
 
@@ -114,6 +116,7 @@ class App:
 
     def task(self, work, done=None):
         """Run work() in a thread, then done(result) in the UI thread."""
+        self.busy += 1
         for b in self.btns:
             b.state(["disabled"])
         self.root.config(cursor="watch")
@@ -126,9 +129,11 @@ class App:
                 core.log(f"Ошибка: {e}")
 
             def finish():
-                for b in self.btns:
-                    b.state(["!disabled"])
-                self.root.config(cursor="")
+                self.busy -= 1
+                if not self.busy:  # another task may still be running
+                    for b in self.btns:
+                        b.state(["!disabled"])
+                    self.root.config(cursor="")
                 if ok and done:
                     done(res)
             self.later(finish)
@@ -143,6 +148,12 @@ class App:
     def serial(self):
         i = self.dev.current()
         return self.devs[i][0] if 0 <= i < len(self.devs) and self.devs[i][1] == "device" else None
+
+    def need_serial(self):
+        s = self.serial()
+        if not s:
+            messagebox.showinfo("ADB Manager", "Нет подключённого устройства. " + self.status.cget("text"))
+        return s
 
     def selected(self):
         sel = list(self.tree.selection())
@@ -191,7 +202,9 @@ class App:
         s = self.serial()
         if s:
             kind = KINDS[self.kind.get()]
-            self.task(lambda: core.packages(s, kind), self.set_pkgs)
+            # drop the result if the user switched filter/device meanwhile
+            self.task(lambda: core.packages(s, kind), lambda r: self.set_pkgs(r) if (
+                self.serial(), KINDS[self.kind.get()]) == (s, kind) else None)
 
     def set_pkgs(self, pkgs):
         self.pkgs = pkgs
@@ -215,8 +228,9 @@ class App:
 
     # --- actions ---
     def do(self, key):
-        s, pkgs = self.serial(), self.selected()
-        if not s or not pkgs:
+        s = self.need_serial()
+        pkgs = s and self.selected()
+        if not pkgs:
             return
         text, title, fn = ACTIONS[key]
         if key in ("uninstall", "disable"):
@@ -243,7 +257,7 @@ class App:
         self.task(work, lambda r: self.load())
 
     def install(self):
-        s = self.serial()
+        s = self.need_serial()
         paths = s and filedialog.askopenfilenames(title="Выберите APK", filetypes=[("APK", "*.apk")])
         if not paths:
             return
@@ -255,7 +269,7 @@ class App:
         self.task(work, lambda r: self.load())
 
     def backup(self):
-        s = self.serial()
+        s = self.need_serial()
         pkgs = s and self.selected()
         folder = pkgs and filedialog.askdirectory(title="Папка для сохранения APK")
         if not folder:
@@ -287,8 +301,9 @@ class App:
         st.map("Treeview", background=[("selected", c["sel"])], foreground=[("selected", "#ffffff")])
         st.map("Treeview.Heading", background=[("active", c["sel"])])
         self.root.configure(bg=c["bg"])
-        self.root.option_add("*TCombobox*Listbox.background", c["field"])
-        self.root.option_add("*TCombobox*Listbox.foreground", c["fg"])
+        for cb in (self.dev, self.kind):  # option_add would miss already-created dropdowns
+            lb = cb.tk.eval(f"ttk::combobox::PopdownWindow {cb}") + ".f.l"
+            cb.tk.call(lb, "configure", "-background", c["field"], "-foreground", c["fg"])
         self.logbox.configure(bg=c["field"], fg=c["fg"], insertbackground=c["fg"], highlightbackground=c["btn"])
         self.tree.tag_configure("crit", foreground=c["crit"])
         self.opts.entryconfig(0, label="Светлая тема" if dark else "Тёмная тема")

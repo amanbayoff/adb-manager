@@ -150,3 +150,67 @@ def test_check_update_network_error(monkeypatch):
         raise OSError("no network")
     monkeypatch.setattr(core.urllib.request, "urlopen", boom)
     assert core.check_update() is None
+
+
+def test_pm_failure_raises_not_all_removed(fake_run):
+    pm_table(fake_run[0])
+    fake_run[0]["-s S shell pm list packages"] = (False, "error: closed")
+    with pytest.raises(RuntimeError):
+        core.packages("S", "removed")
+
+
+def test_packages_crlf(fake_run):
+    pm_table(fake_run[0])
+    fake_run[0]["-s S shell pm list packages"] = (True, "package:com.user.app\r\npackage:com.android.settings\r\n"
+                                                        "package:com.vendor.bloat\r\n")
+    assert [p["name"] for p in core.packages("S", "user")] == ["com.user.app"]
+    assert core.packages("S", "removed")[0]["name"] == "com.old.removed"
+
+
+def test_long_timeouts_and_pull_trusts_exit_code(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: (
+        seen.append((args[2], timeout)) or (True, "package:/data/app/com.x.ErrorKit/base.apk"
+                                            if args[2] == "shell" else "/data/app/com.x.ErrorKit/base.apk: 1 file pulled"
+            if args[2] == "pull" else "Success")))
+    assert core.install_apk("S", "C:\\Папка с пробелом\\a.apk")[0]
+    assert core.backup("S", "com.x", str(tmp_path))[0]
+    assert ("install", 1800) in seen and ("pull", 1800) in seen
+
+
+def test_devices_failure_logged(fake_run, monkeypatch):
+    lines = []
+    monkeypatch.setattr(core, "on_log", lines.append)
+    monkeypatch.setattr(core, "base_dir", lambda: "/nonexistent-dir")
+    fake_run[0]["devices -l"] = (False, "cannot connect to daemon")
+    assert core.devices() == [] and "cannot connect to daemon" in lines[-1]
+
+
+def test_ver_edge_cases(monkeypatch):
+    assert core.ver("1.0.10") > core.ver("1.0.9")
+    fake_release(monkeypatch, "nightly")
+    assert core.check_update("1.0.0") is None
+
+
+def test_download_update_not_frozen_opens_browser(monkeypatch):
+    opened = []
+    monkeypatch.setattr(core.webbrowser, "open", opened.append)
+    assert core.download_update("https://x/adb-manager.exe") is False and opened
+
+
+def test_download_update_bat_in_parenthesized_dir(monkeypatch, tmp_path):
+    d = tmp_path / "Program Files (x86)" / "АДБ"
+    d.mkdir(parents=True)
+    exe = str(d / "adb-manager.exe")
+    monkeypatch.setattr(core.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(core.sys, "executable", exe)
+    monkeypatch.setattr(core, "WIN", True)
+    monkeypatch.setattr(core.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"MZ"))
+    popen = []
+    monkeypatch.setattr(core.subprocess, "Popen", lambda args, **kw: popen.append((args, kw)))
+    assert core.download_update("https://x/adb-manager.exe") is True
+    args, kw = popen[0]
+    assert args == ["cmd", "/c", "adb-manager-update.bat"] and kw["cwd"] == str(d)
+    bat = (d / "adb-manager-update.bat").read_text(encoding="utf-8")
+    assert f'move /y "{exe[:-4]}.new.exe" "{exe}"' in bat and f'start "" "{exe}"' in bat and 'del "%~f0"' in bat
+    assert (d / "adb-manager.new.exe").read_bytes() == b"MZ"
