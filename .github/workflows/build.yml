@@ -29,17 +29,22 @@ jobs:
       - name: Tag must match VERSION (else the updater offers the same release forever)
         if: env.TAG != ''
         run: python -c "import adbcore, sys; sys.exit(adbcore.VERSION != '${{ env.TAG }}'.lstrip('vV'))"
+      - name: Russian "What's new" text must exist for this version (shown once after updating)
+        if: env.TAG != ''
+        run: python -c "import adbcore, updater, sys; sys.exit(adbcore.VERSION not in updater.WHATS_NEW)"
       - name: Release notes from CHANGELOG.md (fails if the version has no section)
         if: env.TAG != ''
         run: python release_notes.py ${{ env.TAG }}
       - run: pyinstaller --onefile --windowed --name adb-manager app.py
+      - name: Delta update manifest (chunks + SHA-256 of the exe)
+        run: python updater.py manifest dist/adb-manager.exe dist/adb-manager.exe.json
       - name: Package with platform-tools
         shell: pwsh
         run: |
           Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
           Expand-Archive pt.zip -DestinationPath pt
           New-Item -ItemType Directory pkg | Out-Null
-          Copy-Item dist/adb-manager.exe, pt/platform-tools/adb.exe, pt/platform-tools/AdbWinApi.dll, pt/platform-tools/AdbWinUsbApi.dll pkg/
+          Copy-Item dist/adb-manager.exe, LICENSE, pt/platform-tools/adb.exe, pt/platform-tools/AdbWinApi.dll, pt/platform-tools/AdbWinUsbApi.dll pkg/
           Compress-Archive pkg/* adb-manager-windows.zip
       - name: Installer (Inno Setup)
         shell: pwsh
@@ -64,5 +69,6 @@ jobs:
           body_path: notes.md
           files: |
             dist/adb-manager.exe
+            dist/adb-manager.exe.json
             dist/adb-manager-setup.exe
             adb-manager-windows.zip

@@ -1,12 +1,14 @@
 """ADB Manager: GUI for managing Android apps over adb."""
 import json
 import os
+import shutil
 import queue
 import threading
 import time
 import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, ttk
+from tkinter import font as tkfont
 
 import adbcore as core
 
@@ -20,6 +22,9 @@ THEMES = {  # one accent (amber) for both; dark is the default
 }
 SECTIONS = ["▦ Приложения", "✦ Инструменты", "› Консоль", "⚙ Настройки", "ⓘ О программе"]
 URL = f"https://github.com/{core.REPO}"
+DEFAULTS = dict(auto_update=True, dark=True, font_size=9, alpha=100, quiet=False, adb="folder", kill_adb=False,
+                keep_history=True)
+LIMITS = dict(font_size=(8, 10), alpha=(50, 100))  # font above 10 clips buttons at the 700x480 minimum size
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
@@ -56,6 +61,12 @@ class App:
             self.cfg = {}
         if not isinstance(self.cfg, dict):  # e.g. settings.json holding [] or "dark"
             self.cfg = {}
+        self.cfg.setdefault("dark", self.cfg.get("theme", "dark") == "dark")  # "theme": 1.0.x settings
+        for k, v in DEFAULTS.items():  # a hand-edited value of the wrong type falls back to the default
+            if type(self.cfg.get(k, v)) is not type(v):
+                self.cfg[k] = v
+        for k, (lo, hi) in LIMITS.items():  # hand-edited alpha 0 would make the window invisible
+            self.cfg[k] = min(max(self.cfg.get(k, DEFAULTS[k]), lo), hi)
         self.style = ttk.Style(root)
         self.style.theme_use("clam")
 
@@ -108,21 +119,26 @@ class App:
         self.page, self.info_for, self.rec = None, None, None
         self.show(SECTIONS[0])
 
-        self.apply_theme()
         core.on_log = lambda line: self.later(self.add_log, line)
         core.log(f"Запуск ADB Manager {core.VERSION}")
-        core.ADB = core.find_adb()
+        self.apply_settings()  # also picks adb
         root.after(100, self.refresh)
         root.protocol("WM_DELETE_WINDOW", self.close)
-        threading.Thread(target=self.auto_update, daemon=True).start()
+        if self.cfg.get("auto_update", True):
+            threading.Thread(target=self.auto_update, daemon=True).start()
 
     def close(self):
         self.stop_logcat()
         if self.rec:  # the adb client only; the phone stops screenrecord itself within 3 minutes
             self.rec[1].kill()
-        self.root.destroy()
+        self.root.destroy()  # window first: a hanging kill-server must not freeze it
+        if self.cfg.get("kill_adb") and core.ADB:
+            core.run(["kill-server"], timeout=10)  # shortcut: process lingers (no window) up to 10 s if adb hangs
 
     def show(self, name):
+        if self.page == SECTIONS[3] and name != self.page:  # leaving settings: unsaved edits are dropped
+            for k, var in self.var.items():
+                var.set(self.cfg.get(k, DEFAULTS[k]))
         if self.page:
             self.pages[self.page].pack_forget()
             self.nav[self.page].configure(style="Nav.TButton")
@@ -257,13 +273,80 @@ class App:
             self.write_out(self.fb_note)
 
     def build_settings(self, pg):
-        self.theme_btn = self.btn(pg, "", self.toggle_theme)
-        self.theme_btn.pack(anchor="w")
-        self.btn(pg, "Проверить обновления", self.manual_update).pack(anchor="w", pady=4)
-        self.keep = tk.BooleanVar(value=self.cfg.get("keep_history", True))
-        ttk.Checkbutton(pg, text="Сохранять историю подключений Wi‑Fi", variable=self.keep,
-                        command=self.set_keep).pack(anchor="w", pady=(8, 4))
-        self.btn(pg, "Очистить историю", self.clear_history).pack(anchor="w")
+        """Controls edit self.var; «Сохранить» applies and stores them, «Сброс» brings back DEFAULTS."""
+        self.var = {k: (tk.BooleanVar if isinstance(v, bool) else tk.IntVar if isinstance(v, int) else tk.StringVar)(
+            value=self.cfg.get(k, v)) for k, v in DEFAULTS.items()}
+        v = self.var
+
+        def row(pad=3):
+            f = ttk.Frame(pg)
+            f.pack(fill="x", pady=pad)
+            return f
+        f = row()
+        ttk.Checkbutton(f, text="Проверять обновления при запуске", variable=v["auto_update"]).pack(side="left")
+        self.btn(f, "Проверить сейчас", self.manual_update).pack(side="left", padx=8)
+        ttk.Checkbutton(row(), text="Тёмная тема", variable=v["dark"]).pack(side="left")
+        f = row()
+        ttk.Label(f, text="Размер шрифта:").pack(side="left")
+        ttk.Spinbox(f, from_=LIMITS["font_size"][0], to=LIMITS["font_size"][1], width=4, textvariable=v["font_size"], state="readonly").pack(side="left", padx=4)
+        try:
+            self.root.attributes("-alpha")
+            ttk.Label(f, text="Прозрачность окна, %:").pack(side="left", padx=(12, 0))
+            ttk.Spinbox(f, from_=LIMITS["alpha"][0], to=LIMITS["alpha"][1], increment=10, width=4, textvariable=v["alpha"],
+                        state="readonly").pack(side="left", padx=4)
+        except tk.TclError:  # platform without window transparency
+            pass
+        ttk.Checkbutton(row(), text="Тихий режим (меньше подтверждений)", variable=v["quiet"]).pack(side="left")
+        ttk.Label(pg, text="Обычные приложения удаляются и отключаются без вопроса. Важные системные приложения, "
+                           "перезагрузка и размер экрана всегда требуют подтверждения.",
+                  style="Dim.TLabel", wraplength=470, justify="left").pack(anchor="w")
+        f = row()
+        ttk.Label(f, text="adb:").pack(side="left")
+        for text, val in (("из папки программы", "folder"), ("системный (PATH)", "path")):
+            ttk.Radiobutton(f, text=text, value=val, variable=v["adb"]).pack(side="left", padx=(6, 0))
+        ttk.Checkbutton(row(), text="Останавливать adb при выходе", variable=v["kill_adb"]).pack(side="left")
+        f = row()
+        ttk.Checkbutton(f, text="Сохранять историю Wi‑Fi", variable=v["keep_history"]).pack(side="left")
+        self.btn(f, "Очистить историю", self.clear_history).pack(side="left", padx=8)
+        f = row(10)
+        self.btn(f, "Сохранить", self.save_settings).pack(side="left")
+        self.btn(f, "Сброс", self.reset_settings).pack(side="left", padx=8)
+
+    def save_settings(self):
+        for k, var in self.var.items():
+            self.cfg[k] = var.get()
+        if self.apply_settings():
+            core.log(f"adb: {core.ADB or 'не найден'}")
+            self.refresh()
+        self.save_cfg()
+        core.log("Настройки сохранены.")
+
+    def reset_settings(self):
+        if messagebox.askyesno("Сброс", "Вернуть все настройки к исходным?\n\n"
+                               "История Wi‑Fi и быстрые команды останутся."):
+            for k, val in DEFAULTS.items():
+                self.var[k].set(val)
+            self.save_settings()
+
+    def apply_settings(self):
+        """Theme, font size, transparency and adb choice from self.cfg."""
+        self.apply_theme()
+        size = self.cfg.get("font_size", DEFAULTS["font_size"])
+        for name in ("TkDefaultFont", "TkTextFont", "TkFixedFont", "TkHeadingFont", "TkMenuFont"):
+            tkfont.nametofont(name).configure(size=size)
+        self.style.configure("State.TLabel", font=("TkDefaultFont", size + 1, "bold"))
+        self.style.configure("StateOk.TLabel", font=("TkDefaultFont", size + 1, "bold"))
+        self.style.configure("Treeview", rowheight=size * 2 + 4)
+        try:
+            self.root.attributes("-alpha", self.cfg.get("alpha", 100) / 100)
+        except tk.TclError:
+            pass
+        adb = shutil.which("adb") if self.cfg.get("adb") == "path" else core.find_adb()
+        if not adb and self.cfg.get("adb") == "path":
+            core.log("adb в PATH не найден, используется adb из папки программы.")
+            adb = core.find_adb()
+        changed, core.ADB = adb != core.ADB, adb
+        return changed
 
     def build_about(self, pg):
         for text in (f"ADB Manager {core.VERSION}", "Управление приложениями Android через adb. Без root.",
@@ -446,7 +529,8 @@ class App:
         if not pkgs:
             return
         _, title, fn = ACTIONS[key]
-        if key in CONFIRM:
+        crit_any = any(core.is_critical(p) for p in pkgs)
+        if key in CONFIRM and (crit_any or not self.cfg.get("quiet")):  # quiet mode still warns on critical
             ask, undo = CONFIRM[key]
             nm = {p: f"{core.app_name(p)} ({p})" for p in pkgs}
             lst = "\n".join(nm[p] for p in pkgs[:15]) + (f"\n… и ещё {len(pkgs) - 15}." if len(pkgs) > 15 else "")
@@ -784,7 +868,7 @@ class App:
 
         def done(r):
             ok, out = r
-            if ok and self.keep.get():
+            if ok and self.cfg.get("keep_history", True):
                 hist = [addr] + [h for h in self.cfg.get("history", []) if h != addr]
                 self.cfg["history"] = hist[:10]
                 self.addr["values"] = self.cfg["history"]
@@ -803,10 +887,6 @@ class App:
             return ok
         self.task(work, lambda ok: self.refresh(), busy="Отключение")
 
-    def set_keep(self):
-        self.cfg["keep_history"] = self.keep.get()
-        self.save_cfg()
-
     def clear_history(self):
         self.cfg["history"] = []
         self.addr["values"] = []
@@ -815,7 +895,7 @@ class App:
 
     # --- theme and updates ---
     def apply_theme(self):
-        dark = self.cfg.get("theme", "dark") == "dark"
+        dark = self.cfg["dark"]
         c = THEMES["dark" if dark else "light"]
         st = self.style
         st.configure(".", background=c["bg"], foreground=c["fg"], fieldbackground=c["field"],
@@ -859,12 +939,6 @@ class App:
         self.out.tag_configure("found", background=c["sel"], foreground=c["selfg"])
         self.logbox.configure(bg=c["field"], fg=c["fg"], insertbackground=c["fg"], highlightbackground=c["btn"])
         self.tree.tag_configure("crit", foreground=c["crit"])
-        self.theme_btn.configure(text="Светлая тема" if dark else "Тёмная тема")
-
-    def toggle_theme(self):
-        self.cfg["theme"] = "light" if self.cfg.get("theme", "dark") == "dark" else "dark"
-        self.apply_theme()
-        self.save_cfg()
 
     def save_cfg(self):
         try:
