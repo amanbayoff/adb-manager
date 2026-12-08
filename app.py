@@ -85,8 +85,8 @@ class App:
         except OSError:
             used = False
         updated = used and self.cfg.get("seen_version") != core.VERSION  # fresh install: nothing shown
-        if self.cfg.get("theme") not in CHOICES["theme"] and isinstance(self.cfg.get("dark"), bool):  # 1.1.0 setting
-            self.cfg["theme"] = "dark" if self.cfg["dark"] else "light"
+        if isinstance(self.cfg.get("dark"), bool):  # 1.1.0 setting; beats the stale 1.0.x "theme" kept next to it
+            self.cfg["theme"] = "dark" if self.cfg.pop("dark") else "light"
         for k, v in DEFAULTS.items():  # a hand-edited value of the wrong type falls back to the default
             if type(self.cfg.get(k)) is not type(v) or k in CHOICES and self.cfg[k] not in CHOICES[k]:
                 self.cfg[k] = v
@@ -201,12 +201,16 @@ class App:
         self.stop_logcat()
         i = self.dev.current()
         keep = (self.q.get(), self.kind.current(), self.out.get("1.0", "end-1c"), self.addr.get(), self.page,
-                self.devs[i][0] if 0 <= i < len(self.devs) else None)
+                self.devs[i][0] if 0 <= i < len(self.devs) else None, self.mode.get())
+        self.hint = self.device_hint() if core.ADB else t("adb.missing")  # old text is in the old language
+        self.info_for = None  # the new info label is empty: load it again
         for w in self.root.winfo_children():
             if not isinstance(w, tk.Toplevel):
                 w.destroy()
         self.build()
-        q, kind, out, addr, page, cur = keep
+        q, kind, out, addr, page, cur, mode = keep
+        self.mode.set(mode)
+        self.run_btn.config(text=t("start" if mode == "logcat" else "run"))
         self.kind.current(kind)
         self.out.insert("end", out)
         self.addr.set(addr)
@@ -708,7 +712,7 @@ class App:
             self.stop_logcat()
         st = self.dev_state()
         self.paint_state()
-        self.hint = t("hint." + (st or "none")) if st in (None, "device", "unauthorized", "offline") else t("hint.other", st=st)
+        self.hint = self.device_hint()
         self.status.config(text=self.hint)
         if st == "device":
             self.load()
@@ -719,6 +723,10 @@ class App:
             self.fill()
             self.info_for = None
             self.info.config(text=t("nodata"))
+
+    def device_hint(self):
+        st = self.dev_state()
+        return t("hint." + (st or "none")) if st in (None, "device", "unauthorized", "offline") else t("hint.other", st=st)
 
     def load(self):
         s = self.serial()

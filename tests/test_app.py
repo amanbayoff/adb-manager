@@ -741,6 +741,7 @@ def test_settings_kill_adb_on_close_and_no_auto_update(gui, monkeypatch):
 
 @pytest.mark.parametrize("old,theme", [({"theme": "light"}, "light"), ({"theme": "dark"}, "dark"), ({}, "system"),
                                        ({"dark": True}, "dark"), ({"dark": False}, "light"),
+                                       ({"theme": "light", "dark": True}, "dark"),  # 1.0.x -> 1.1.0 -> now
                                        ({"font_size": "big", "dark": "yes", "lang": "en", "accent": 5}, "system")])
 def test_settings_from_old_or_broken_file(gui, old, theme):
     with open(app.SETTINGS, "w", encoding="utf-8") as f:
@@ -862,6 +863,24 @@ def test_language_switch_rebuilds_and_keeps_state(gui):
         assert t["asks"][-1] == "O'chirish"
         a = app.App(tk.Toplevel(gui.root))  # next start: still Uzbek
         assert a.nav["devices"][2].cget("text") == "Qurilmalar"
+    finally:
+        app.i18n.LANG = "ru"
+
+
+def test_rebuild_reloads_info_and_keeps_mode_and_hint_language(gui):
+    gui.show("tools")
+    pump(gui)
+    gui.mode.set("fastboot")
+    gui.set_mode()
+    gui.show("settings")
+    gui.var["lang"].set("uz")
+    gui.save_settings()
+    gui.show("tools")
+    pump(gui)
+    try:
+        assert gui.info.cget("text").startswith("Model:")  # not "no data" for the same phone
+        assert gui.mode.get() == "fastboot" and gui.run_btn.cget("text") == "Bajarish"
+        assert gui.status.cget("text") == app.i18n.t("hint.device")  # not the Russian text from before
     finally:
         app.i18n.LANG = "ru"
 
