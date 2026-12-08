@@ -20,8 +20,7 @@ THEMES = {  # one accent (amber) for both; dark is the default
 }
 SECTIONS = ["▦ Приложения", "✦ Инструменты", "› Консоль", "⚙ Настройки", "ⓘ О программе"]
 URL = f"https://github.com/{core.REPO}"
-QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density",
-         "devices", "getvar all"]
+QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
 SETTINGS = os.path.join(core.data_dir(), "settings.json")
@@ -619,11 +618,13 @@ class App:
 
     # --- console ---
     def write_out(self, text):
+        follow = self.out.yview()[1] >= 0.999  # user scrolled up to read: do not jump to the end
         self.out.insert("end", text if text.endswith("\n") else text + "\n")
         extra = int(self.out.index("end-1c").split(".")[0]) - MAX_LINES
         if extra > 0:
             self.out.delete("1.0", f"{extra + 1}.0")
-        self.out.see("end")
+        if follow:
+            self.out.see("end")
 
     def out_key(self, e):
         """Output is read-only: only copy, select all and moving around (Ctrl+V/X/H/D would edit it)."""
@@ -664,10 +665,13 @@ class App:
 
         def done(r):
             ok, out = r
+            if "timed out" in out:
+                out = ("Команда не завершилась за отведённое время и была прервана. Непрерывные команды "
+                       "(top, logcat, ping без -c) здесь не поддерживаются; для журнала используйте режим LogCat.")
             self.write_out(out or ("(пусто)" if ok else "Ошибка"))
             if not ok:
                 self.write_out("[команда завершилась с ошибкой]")
-        self.task(work, done)
+        self.task(work, done, busy=f"{cmd} (до {60 if mode == 'shell' else 120} с)")
 
     def start_logcat(self, args):
         s = self.need_serial()

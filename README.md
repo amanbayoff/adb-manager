@@ -64,7 +64,7 @@ Muvaffaqiyatli manzillar ro'yxatda saqlanadi. **Настройки** da tarixni 
 
 ### Консоль
 
-- **Shell**: buyruq telefon qobig'ida bajariladi (`adb shell <buyruq>`), natija oynada chiqadi. Har bir buyruq alohida bajariladi (interaktiv shell emas).
+- **Shell**: buyruq telefon qobig'ida bajariladi (`adb shell <buyruq>`), natija oynada chiqadi. Har bir buyruq alohida bajariladi (interaktiv shell emas). To'xtamaydigan buyruqlar (`top`, `ping` `-c`siz) 60 soniyadan keyin to'xtatiladi; jurnal uchun **LogCat** rejimidan foydalaning.
 - **LogCat**: telefon jurnalini jonli ko'rsatadi; maydonga filtr yozish mumkin (masalan `*:E`), **Старт** / **Стоп**.
 - **Fastboot**: telefon Bootloader rejimida bo'lganda `fastboot` buyruqlari (masalan `devices`, `getvar all`). `fastboot` dastur papkasida yoki PATH'da bo'lishi kerak. Bo'limlarni o'zgartiradigan buyruqlar (`flash`, `erase`, `oem` va h.k.) oldidan ogohlantirish chiqadi.
 - **Быстрые команды**: ikki marta bosilsa, buyruq maydonga tushadi; **+** maydondagi buyruqni qo'shadi, **−** tanlanganini o'chiradi (sozlamada saqlanadi).

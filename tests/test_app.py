@@ -646,3 +646,21 @@ def test_console_logcat_batched_and_device_switch(gui, monkeypatch):
     gui.logproc = proc = P(0)
     gui.show_devices([("T", "device", "")])
     assert proc.killed and gui.logproc is None
+
+
+def test_console_timeout_message_and_scroll_kept(gui):
+    t = gui.t
+    t["table"]["-s S shell top"] = (False, "Command '['adb', 'shell', 'top']' timed out after 60 seconds")
+    gui.cmd.insert(0, "top")
+    gui.run_cmd()
+    pump(gui)
+    out = gui.out.get("1.0", "end")
+    assert "не завершилась за отведённое время" in out and "timed out" not in out
+    assert "Выполняется: top" in (t["tmp"] / "adb-manager.log").read_text(encoding="utf-8")
+    for i in range(200):
+        gui.write_out(f"x{i}")
+    pump(gui)
+    gui.out.yview_moveto(0)
+    gui.write_out("new")
+    pump(gui)
+    assert gui.out.yview()[0] == 0  # reading old lines: no jump to the end
