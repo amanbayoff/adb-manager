@@ -5,6 +5,7 @@ Oxirgi release: V1.0.0, unda `adb-manager-setup.exe`, `adb-manager.exe` va `adb-
 Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichida `ai/skills/ponytail/`.
 
 ## Dastur nima qiladi
+- v1.1.0 ishlanmoqda (main'da, release qilinmagan): chap yon panel + 5 bo'lim (Приложения, Инструменты, Консоль, Настройки, О программе), tungi mavzu birlamchi, aksent #f59e0b; Wi‑Fi ulanish (`adb connect`, tarix); ro'yxatda "Nom (paket)". Jarayon: `ai/PROGRESS.md` (5 bosqich + "Что нового" + release).
 - Ulangan telefonni topadi va holatini ko'rsatadi (подключено / нет разрешения / не в сети).
 - Ilovalar ro'yxati: 5 ta filtr (foydalanuvchi, tizim, o'chirilgan, olib tashlangan, hammasi) va qidiruv.
 - Ilovani o'chiradi (`pm uninstall -k --user 0`) va qaytaradi (`cmd package install-existing`).
@@ -19,7 +20,7 @@ Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichi
 ## Texnik tuzilma
 - `adbcore.py` (~210 qator): adb bilan ishlash mantiqi, yangilanish.
 - `app.py` (~430 qator): tkinter GUI.
-- `tests/`: 55 ta pytest testi (adb soxta qilinadi).
+- `tests/`: 70+ pytest testi (adb soxta qilinadi).
 - `.github/workflows/build.yml`: windows-latest'da testlar, PyInstaller exe, Inno Setup o'rnatuvchisi va zip; teg bo'lsa Release (matn CHANGELOG.md'dan olinadi).
 - `installer.iss`: o'rnatuvchi, administrator huquqisiz (`%LOCALAPPDATA%\Programs\adb-manager`).
 - `ai/`: AI uchun qoidalar, 3 agent vazifasi, Ponytail va prompt engineering skill'lari (MIT), soxta adb, maslahatchi materiallari (`ai/advisor/`, `ai/PROMPT.md`). O'chirilsa ham dastur ishlaydi.

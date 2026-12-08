@@ -117,6 +117,25 @@ def main(a):
         if p == "com.facebook.katana":
             print(f"package:{base}/split_config.arm64_v8a.apk")
         return 0
+    if a[:2] == ["shell", "getprop"]:
+        print("[ro.product.model]: [M2012K11AG]\n[ro.product.manufacturer]: [Xiaomi]\n[ro.serialno]: [" + SERIAL + "]\n"
+              "[ro.board.platform]: [kona]\n[ro.product.cpu.abi]: [arm64-v8a]\n[ro.build.version.release]: [13]\n"
+              "[ro.build.version.sdk]: [33]\n[ro.build.display.id]: [TKQ1.220829.002 test-keys]"); return 0
+    if a[:2] == ["shell", "wm"]:
+        f = os.path.join(D, "wmsize.txt")
+        if a[2:] == ["size"]:
+            print("Physical size: 1080x2400" + (f"\nOverride size: {open(f).read()}" if os.path.exists(f) else "")); return 0
+        if a[3] == "reset":
+            os.path.exists(f) and os.remove(f)
+        else:
+            open(f, "w").write(a[3])
+        return 0
+    if a[:2] in (["shell", "screencap"], ["shell", "rm"], ["shell", "input"], ["shell", "pkill"]):
+        return 0
+    if a[:2] == ["shell", "screenrecord"]:
+        import time; time.sleep(180); return 0
+    if a[:1] == ["reboot"]:
+        return 0
     if a[:1] == ["pull"]:
         src, dst = a[1], a[2]
         try:

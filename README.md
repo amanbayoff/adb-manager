@@ -52,6 +52,16 @@ Amal bajarilayotganda pastda "Выполняется: …" yozuvi turadi. Biror 
 
 Muvaffaqiyatli manzillar ro'yxatda saqlanadi. **Настройки** da tarixni o'chirish ("Сохранять историю подключений Wi‑Fi") va tozalash (**Очистить историю**) mumkin.
 
+### Инструменты
+
+- **Устройство**: model, ishlab chiqaruvchi, seriya raqami, CPU, ABI, Android versiyasi, SDK va ROM (`getprop`).
+- **Скриншот**: telefon ekranini rasmga olib, kompyuterga PNG qilib saqlaydi.
+- **Начать запись / Остановить запись**: ekranni videoga yozadi (Android cheklovi: eng ko'pi 3 daqiqa), to'xtatilganda MP4 kompyuterga saqlanadi.
+- **Управление с ПК**: telefon ekranini kompyuterda boshqarish. Buning uchun [scrcpy](https://github.com/Genymobile/scrcpy) dastur papkasida yoki PATH'da bo'lishi kerak; u dasturga qo'shilmagan, topilmasa tugma o'chiq va sababi yozilgan.
+- **Перезагрузка**: oddiy, Recovery yoki Bootloader rejimiga (tasdiq so'raladi).
+- **Кнопки**: ovoz (**Звук +/−**), quvvat, kamera.
+- **Размер экрана**: o'lchamni o'zgartirish (masalan `1080x1920`) va **Сбросить** bilan asliga qaytarish (tasdiq so'raladi).
+
 ### Split APK
 
 Ba'zi ilovalar bir nechta APK fayldan iborat (split). **Сохранить APK** ularning hammasini saqlaydi va nechta fayl saqlanganini aytadi. Qayta o'rnatish uchun **Установить APK** da shu ilovaning barcha fayllarini birga tanlang va "Это части одного приложения (split APK)?" savoliga **Да** deb javob bering (`adb install-multiple`). **Нет** — har bir fayl alohida ilova sifatida o'rnatiladi.

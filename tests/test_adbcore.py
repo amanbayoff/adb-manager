@@ -289,3 +289,71 @@ def test_disconnect(fake_run):
     table["disconnect 1.2.3.4:5555"] = (True, "disconnected 1.2.3.4:5555")
     assert core.disconnect("1.2.3.4")[0] and not core.disconnect("")[0]
     assert calls == [["disconnect", "1.2.3.4:5555"], ["disconnect"]]
+
+
+def test_device_info(fake_run):
+    table, _ = fake_run
+    table["-s S shell getprop"] = (True, "[ro.product.model]: [Pixel 7]\r\n[ro.product.cpu.abi]: [arm64-v8a]\r\n"
+                                         "[ro.build.version.release]: [14]\n[ro.build.display.id]: []\n")
+    info = dict(core.device_info("S"))
+    assert info["Модель"] == "Pixel 7" and info["ABI"] == "arm64-v8a" and info["Android"] == "14"
+    assert info["Серийный номер"] == "S" and info["ROM"] == "—"
+    table["-s S shell getprop"] = (False, "error: device offline")
+    with pytest.raises(RuntimeError):
+        core.device_info("S")
+
+
+def test_screenshot_pulls_and_cleans(fake_run, tmp_path):
+    _, calls = fake_run
+    dest = str(tmp_path / "экран 1.png")
+    assert core.screenshot("S", dest)[0]
+    assert calls == [["-s", "S", "shell", "screencap", "-p", "/sdcard/adbm_screen.png"],
+                     ["-s", "S", "pull", "/sdcard/adbm_screen.png", dest],
+                     ["-s", "S", "shell", "rm", "-f", "/sdcard/adbm_screen.png"]]
+
+
+def test_reboot_key_wm_size(fake_run):
+    table, calls = fake_run
+    core.reboot("S")
+    core.reboot("S", "recovery")
+    core.key("S", 26)
+    assert calls == [["-s", "S", "reboot"], ["-s", "S", "reboot", "recovery"],
+                     ["-s", "S", "shell", "input", "keyevent", "26"]]
+    table["-s S shell wm size"] = (True, "Physical size: 1080x2400\nOverride size: 720x1600")
+    assert core.wm_size("S") == ("1080x2400", "720x1600")
+    assert core.wm_size("S", "1080x1920")[0] and core.wm_size("S", "reset")[0]
+    n = len(calls)
+    assert not core.wm_size("S", "1080x1920; reboot")[0] and len(calls) == n  # never reaches adb
+
+
+def test_record_stop(fake_run, tmp_path, monkeypatch):
+    _, calls = fake_run
+    monkeypatch.setattr(core.time, "sleep", lambda s: None)
+    proc = type("P", (), {"wait": lambda self, timeout: 0})()
+    assert core.record_stop("S", proc, str(tmp_path / "v.mp4"))[0]
+    assert calls[0] == ["-s", "S", "shell", "pkill", "-INT", "screenrecord"]
+    assert calls[1][:3] == ["-s", "S", "pull"] and calls[2][-1] == core.REC
+
+
+def test_find_tool_and_missing_scrcpy(tmp_path, monkeypatch):
+    monkeypatch.setattr(core.shutil, "which", lambda n: None)
+    (tmp_path / ("fastboot.exe" if core.WIN else "fastboot")).write_text("")
+    assert core.find_tool("fastboot", str(tmp_path)).endswith(("fastboot", "fastboot.exe"))
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    assert core.scrcpy("S") == "scrcpy не найден"
+
+
+def test_record_stop_without_dest_skips_pull(fake_run, monkeypatch):
+    _, calls = fake_run
+    monkeypatch.setattr(core.time, "sleep", lambda s: None)
+    proc = type("P", (), {"wait": lambda self, timeout: 0})()
+    assert core.record_stop("S", proc, None)[0]
+    assert not any("pull" in c for c in calls) and calls[-1] == ["-s", "S", "shell", "rm", "-f", core.REC]
+
+
+def test_scrcpy_start_error(monkeypatch):
+    monkeypatch.setattr(core, "find_tool", lambda n, base=None: "/x/scrcpy")
+    def boom(*a, **k):
+        raise OSError("bad exe")
+    monkeypatch.setattr(core.subprocess, "Popen", boom)
+    assert "bad exe" in core.scrcpy("S")
