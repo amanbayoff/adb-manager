@@ -1,6 +1,7 @@
 # Loyiha qoidalari (avval shuni o'qi)
 
-Ishni boshlashdan oldin `CHANGELOG.md` va `ai/` ichidagi kerakli fayllarni o'qi.
+Ishni boshlashdan oldin `ai/PROGRESS.md`, `CHANGELOG.md` va `ai/` ichidagi kerakli fayllarni o'qi.
+Uzoq ish (bir necha qadam yoki bosqich) `ai/PROGRESS.md`ga yoziladi: reja, bajarilgan qadamlar, to'xtash sababi. Har qadamdan keyin yangilanadi va commit qilinadi; yangi sessiya shu fayldan davom etadi.
 `ai/` papkasi o'chirilgan bo'lsa ham dastur, testlar va build ishlashi shart: kod yoki CI `ai/`ga bog'lanmasin.
 
 ## Ish tartibi (har bir o'zgarish shunday qilinadi)

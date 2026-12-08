@@ -1,0 +1,32 @@
+# Jarayon (PROGRESS)
+
+Uzoq ish shu yerda bosqichma-bosqich yoziladi. Yangi sessiya avval shu faylni o'qiydi va birinchi bajarilmagan qadamdan davom etadi.
+Har bir qadamdan keyin yangilanadi va commit qilinadi. To'xtab qolsa, sababi "To'xtash" bo'limiga yoziladi.
+
+## Joriy ish: v1.1.0 (yangi interfeys, asboblar, konsol, ulanish)
+Egasi hammasini tasdiqlagan, release'ga ham ruxsat bor (2026-12-08).
+
+Qarorlar (egasi tasdiqlagan):
+- fakeadb kengaytiriladi; CI testlari unga bog'lanmaydi (monkeypatch).
+- Ilova ikonkalari sozlamasi yo'q (manba yo'q).
+- "Тихий режим": tasdiqsiz faqat oddiy ilovani o'chirish/muzlatish; muhim ilovalar, qayta yuklash, `wm size` doim so'raydi.
+- Drag-drop yo'q (tkinter'da yo'q); bir nechta APK o'rnatish allaqachon bor ("Установить APK" → "Нет" = har biri alohida).
+- fastboot va scrcpy topilmasa, tugma o'chiriladi va sababi yoziladi.
+- Bitta aksent: #f59e0b, tungi fon grafit.
+- Branch: `ccr-6df4c358-mk4y1c` (sessiya faqat shunga push qila oladi); har bosqich alohida PR, merge'dan keyin branch main'dan qayta boshlanadi.
+
+## Bosqichlar
+- [ ] 1. Qobiq (yon panel, 5 bo'lim, palitra), Wi-Fi ulanish va tarix, ilova nomlari
+- [ ] 2. Инструменты (qurilma kartochkasi, skrinshot, ekran yozish, qayta yuklash, tugmalar, wm size, scrcpy)
+- [ ] 3. Консоль (Shell, LogCat, Fastboot, tezkor buyruqlar, qidiruv)
+- [ ] 4. Настройки va О программе
+- [ ] 5. Delta yangilanish (CDC bo'laklar + HTTP Range, manifest CI'da, resume, SHA-256, rollback, progress bar)
+- [ ] Release v1.1.0
+
+## Jurnal
+- 2026-12-08: reja tasdiqlandi, 1-bosqich boshlandi.
+- 2026-12-08: egasi delta yangilanishni qo'shdi (5-bosqich). Tajriba: 12.6 MB onefile exe, kichik o'zgarishda CDC bo'yicha 0.47 MB kerak (6 s). Yaxlit reja yuborildi, tasdiq KUTILMOQDA.
+- 1-bosqich WIP commit qilindi: adbcore.py (NAMES, app_name, connect, disconnect) tayyor; app.py qobig'i yarim: connect/disconnect/set_keep/clear_history metodlari va yangi apply_theme (Side/Nav/NavSel/State/Dim/Link uslublari) hali yozilmagan, testlar moslanmagan.
+
+## To'xtash
+(hozircha yo'q)
