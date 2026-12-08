@@ -4,6 +4,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 
 ## [Chiqmagan]
 ### O'zgardi
+- Claude Project maslahatchisi uchun materiallar (`ai/advisor/`, `ai/PROMPT.md`) va prompt engineering skill'i (MIT) qo'shildi; Claude Code maslahatchi yozgan promptni tekshirib, kamchiliklarini aytadi.
 - Kod yozish qoidasi sifatida asl Ponytail skill'i (MIT) `ai/skills/ponytail/`ga qo'shildi; agentlar shu bo'yicha ishlaydi.
 - AI uchun barcha qoidalar, agentlar va vositalar `ai/` papkasiga jamlandi; README'ga "AI bilan ishlash" bo'limi qo'shildi.
 

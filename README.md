@@ -89,6 +89,7 @@ Loyiha sun'iy intellekt (Claude Code) bilan rivojlantiriladi. AI uchun kerakli h
 - `ai/skills/`: kod yozish qoidalari ([Ponytail](https://github.com/DietrichGebert/ponytail), MIT) va boshqa skill'lar.
 - `ai/replica/`: dastlabki tadqiqot (recon).
 - `ai/tools/fakeadb.py`: telefonsiz sinash uchun soxta adb.
+- `ai/advisor/` va `ai/PROMPT.md`: Claude Project'dagi maslahatchi uchun ko'rsatmalar, loyiha holati va prompt yozish qoidalari. Maslahatchi yozgan promptni Claude Code avval tekshiradi va kamchiliklarini aytadi.
 - `CLAUDE.md`: AI'ga `ai/RULES.md`ni o'qishni aytadigan bitta qator.
 
 **AI ishlatmasangiz:** `ai/` papkasi va `CLAUDE.md` faylini o'chiring. Dastur, testlar, o'rnatuvchi va GitHub Actions build ularsiz ham to'liq ishlaydi.

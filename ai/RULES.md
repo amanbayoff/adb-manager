@@ -16,6 +16,18 @@ Ishni boshlashdan oldin `CHANGELOG.md` va `ai/` ichidagi kerakli fayllarni o'qi.
 6. Ruxsat bo'lsa, release qil (pastdagi "Release" bo'limiga qara).
 Kichik ishlarda (matn, hujjat, bitta qator) agentlarsiz o'zing qilishing mumkin, lekin reja va tasdiq baribir kerak.
 
+## Maslahatchi yozgan prompt kelganda
+Egasi ko'pincha Claude Project maslahatchisi yozgan promptni yuboradi. Uni `<role>`, `<task>`, `<scope>`, `<acceptance>` kabi XML teglaridan yoki "## Prompt" sarlavhasidan taniysan.
+1. Promptni ko'r-ko'rona bajarma. Uni `ai/skills/prompt-engineering/references/quality-checklist.md`, shu qoidalar, `CHANGELOG.md` va kodning haqiqiy holati bilan solishtir.
+2. Quyidagilarni tekshir: doira aniqmi; qabul mezonlarini sinab bo'ladimi; so'ralmagan funksiya bormi (Ponytail); bu narsa allaqachon bormi; qoidalarga yoki kodga zid joyi bormi; xavfsizlik va tasdiq talablari unutilmaganmi.
+3. Egasiga qisqa ber: "Prompt tahlili" (kamchiliklar va tavsiyalar, 2–6 band), keyin tuzatilgan reja. Tasdiqni kut.
+4. Prompt yaxshi bo'lsa, shuni bir qatorda ayt va to'g'ridan-to'g'ri rejaga o't.
+
+## Maslahatchi (Claude Project) materiallari
+- `ai/advisor/`: proyekt ko'rsatmalari (`instructions.txt`), loyiha holati (`loyiha-haqida.md`), jurnal shabloni. `ai/PROMPT.md`: maslahatchining prompt yozish qoidalari.
+- Har bir merge'dan keyin `ai/advisor/loyiha-haqida.md`ni yangila (funksiyalar, cheklovlar, oxirgi release, sana). Ko'rsatma o'zgarsa, `instructions.txt`ni ham yangila.
+- Hisobot oxirida egasiga eslat: "Claude Project'da `yangilan` deb yozing."
+
 ## Muloqot
 - Foydalanuvchi yozgan tilda javob ber (o'zbek, qozoq yoki rus). Javob qisqa bo'lsin: avval javob, ortiqcha kirish va xulosasiz.
 - Ma'lumot yetishmasa, bitta qisqa savol ber, taxmin qilma.
