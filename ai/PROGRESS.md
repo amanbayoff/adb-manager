@@ -22,7 +22,7 @@ Qarorlar (egasi tasdiqlagan):
 - [x] 4. Настройки va О программе
 - [x] 5. Delta yangilanish (CDC bo'laklar + HTTP Range, manifest CI'da, resume, SHA-256, rollback, progress bar)
 - [x] 5b. "Что нового": yangilanishdan keyin bir marta ruscha oyna (adbcore.WHATS_NEW, settings seen_version), CI tekshiradi, RULES release qadamiga qo'shiladi
-- [ ] Release v1.1.0
+- [x] Release v1.1.0
 
 ## Jurnal
 - 2026-12-08: reja tasdiqlandi, 1-bosqich boshlandi.
@@ -36,6 +36,8 @@ Qarorlar (egasi tasdiqlagan):
 
 - 5-bosqich (stage5 lokal branch, PR #14 merge'dan keyin ccr branch'ga): updater app'ga ulandi, Что нового, README/CHANGELOG/RULES. Real Linux PyInstaller e2e: delta 4.1% (0.53/13 MB), selftest va rollback ishladi. PR #14 merge qilindi. 2-agent 4 xato, 3-agent 6 muammo (muhim yo'q) tuzatildi. PR #15 merge qilindi.
 - Release: VERSION 1.1.0, CHANGELOG [1.1.0] commit qilindi. Keyingi: release PR, merge, teg v1.1.0, CI, assetlarni tekshirish.
+
+- 2026-12-08: v1.1.0 chiqdi (teg push va release API bloklangan, workflow_dispatch bilan). 4 asset bor, manifest sha256 exe bilan mos, Range 206. Ish TUGADI.
 
 ## To'xtash
 (hozircha yo'q)
