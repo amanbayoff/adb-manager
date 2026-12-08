@@ -1,0 +1,216 @@
+import io
+import json
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import adbcore as core  # noqa: E402
+
+
+@pytest.fixture
+def fake_run(monkeypatch):
+    """Map joined args -> (ok, out); records calls."""
+    calls, table = [], {}
+
+    def run(args, adb=None, timeout=120):
+        calls.append(args)
+        return table.get(" ".join(args), (True, ""))
+    monkeypatch.setattr(core, "run", run)
+    return table, calls
+
+
+def test_devices(fake_run):
+    table, _ = fake_run
+    table["devices -l"] = (True, "List of devices attached\n"
+                           "abc123 device usb:1-1 product:x model:Pixel_7 device:panther\n"
+                           "def456 unauthorized usb:1-2 transport_id:3\n")
+    assert core.devices() == [("abc123", "device", "Pixel 7"), ("def456", "unauthorized", "")]
+
+
+def test_devices_empty(fake_run):
+    fake_run[0]["devices -l"] = (True, "* daemon started successfully\nList of devices attached\n\n")
+    assert core.devices() == []
+
+
+def pm_table(table):
+    base = "-s S shell pm list packages"
+    table[base] = (True, "package:com.user.app\npackage:com.android.settings\npackage:com.vendor.bloat")
+    table[base + " -u"] = (True, "package:com.user.app\npackage:com.android.settings\n"
+                                 "package:com.vendor.bloat\npackage:com.old.removed")
+    table[base + " -s -u"] = (True, "package:com.android.settings\npackage:com.vendor.bloat\npackage:com.old.removed")
+    table[base + " -d"] = (True, "package:com.vendor.bloat")
+
+
+@pytest.mark.parametrize("kind,names", [
+    ("user", ["com.user.app"]),
+    ("system", ["com.android.settings", "com.vendor.bloat"]),
+    ("disabled", ["com.vendor.bloat"]),
+    ("removed", ["com.old.removed"]),
+    ("all", ["com.android.settings", "com.old.removed", "com.user.app", "com.vendor.bloat"]),
+])
+def test_packages(fake_run, kind, names):
+    pm_table(fake_run[0])
+    assert [p["name"] for p in core.packages("S", kind)] == names
+
+
+def test_packages_flags(fake_run):
+    pm_table(fake_run[0])
+    p = {x["name"]: x for x in core.packages("S", "all")}
+    assert p["com.vendor.bloat"] == {"name": "com.vendor.bloat", "system": True, "disabled": True, "removed": False}
+    assert p["com.old.removed"]["removed"] and p["com.old.removed"]["system"]
+    assert not p["com.user.app"]["system"]
+
+
+def test_uninstall_success_and_failure(fake_run):
+    table, calls = fake_run
+    cmd = "-s S shell pm uninstall -k --user 0 com.x"
+    table[cmd] = (True, "Success")
+    assert core.uninstall("S", "com.x") == (True, "Success")
+    assert calls[-1] == cmd.split()
+    table[cmd] = (True, "Failure [not installed for 0]")
+    assert core.uninstall("S", "com.x")[0] is False
+    table[cmd] = (False, "error: device offline")
+    assert core.uninstall("S", "com.x")[0] is False
+
+
+def test_other_actions_commands(fake_run):
+    _, calls = fake_run
+    core.restore("S", "p"); core.disable("S", "p"); core.enable("S", "p"); core.install_apk("S", "a.apk")
+    assert calls == [["-s", "S", "shell", "cmd", "package", "install-existing", "p"],
+                     ["-s", "S", "shell", "pm", "disable-user", "--user", "0", "p"],
+                     ["-s", "S", "shell", "pm", "enable", "p"],
+                     ["-s", "S", "install", "-r", "a.apk"]]
+    fake_run[0]["-s S shell pm enable p"] = (True, "java.lang.SecurityException: denied")
+    assert core.enable("S", "p")[0] is False
+
+
+def test_backup_pull_commands(fake_run, tmp_path):
+    table, calls = fake_run
+    table["-s S shell pm path com.x"] = (True, "package:/data/app/x/base.apk\npackage:/data/app/x/split_config.ru.apk")
+    ok, _ = core.backup("S", "com.x", str(tmp_path))
+    assert ok
+    assert calls[1:] == [["-s", "S", "pull", "/data/app/x/base.apk", os.path.join(str(tmp_path), "com.x.apk")],
+                         ["-s", "S", "pull", "/data/app/x/split_config.ru.apk",
+                          os.path.join(str(tmp_path), "com.x-split_config.ru.apk")]]
+
+
+def test_backup_missing(fake_run, tmp_path):
+    assert core.backup("S", "nope", str(tmp_path))[0] is False
+
+
+def test_is_critical():
+    assert core.is_critical("com.android.systemui")
+    assert core.is_critical("com.google.android.gms")
+    assert core.is_critical("com.android.providers.media")
+    assert not core.is_critical("com.facebook.katana")
+
+
+def test_ver():
+    assert core.ver("1.10.0") > core.ver("1.9.9")
+    assert core.ver("v2.0") > core.ver("1.9.9")
+    assert core.ver("1.0.0") == core.ver("1.0.0")
+
+
+def test_find_adb(tmp_path, monkeypatch):
+    monkeypatch.setattr(core.shutil, "which", lambda n: None)
+    assert core.find_adb(str(tmp_path)) is None
+    exe = tmp_path / ("adb.exe" if core.WIN else "adb")
+    exe.write_text("")
+    assert core.find_adb(str(tmp_path)) == str(exe)
+    exe.unlink()
+    monkeypatch.setattr(core.shutil, "which", lambda n: "/usr/bin/adb")
+    assert core.find_adb(str(tmp_path)) == "/usr/bin/adb"
+
+
+def test_run_never_raises(tmp_path):
+    assert core.run(["version"], adb=str(tmp_path / "missing"))[0] is False
+
+
+def fake_release(monkeypatch, tag):
+    body = json.dumps({"tag_name": tag, "html_url": "https://x/rel",
+                       "assets": [{"name": "adb-manager-windows.zip", "browser_download_url": "https://x/z.zip"},
+                                  {"name": "adb-manager.exe", "browser_download_url": "https://x/adb-manager.exe"}]})
+    monkeypatch.setattr(core.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(body.encode()))
+
+
+def test_check_update_newer(monkeypatch):
+    fake_release(monkeypatch, "v1.2.0")
+    assert core.check_update("1.0.0") == ("1.2.0", "https://x/adb-manager.exe")
+
+
+def test_check_update_same(monkeypatch):
+    fake_release(monkeypatch, "v1.0.0")
+    assert core.check_update("1.0.0") is None
+
+
+def test_check_update_network_error(monkeypatch):
+    def boom(*a, **k):
+        raise OSError("no network")
+    monkeypatch.setattr(core.urllib.request, "urlopen", boom)
+    assert core.check_update() is None
+
+
+def test_pm_failure_raises_not_all_removed(fake_run):
+    pm_table(fake_run[0])
+    fake_run[0]["-s S shell pm list packages"] = (False, "error: closed")
+    with pytest.raises(RuntimeError):
+        core.packages("S", "removed")
+
+
+def test_packages_crlf(fake_run):
+    pm_table(fake_run[0])
+    fake_run[0]["-s S shell pm list packages"] = (True, "package:com.user.app\r\npackage:com.android.settings\r\n"
+                                                        "package:com.vendor.bloat\r\n")
+    assert [p["name"] for p in core.packages("S", "user")] == ["com.user.app"]
+    assert core.packages("S", "removed")[0]["name"] == "com.old.removed"
+
+
+def test_long_timeouts_and_pull_trusts_exit_code(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: (
+        seen.append((args[2], timeout)) or (True, "package:/data/app/com.x.ErrorKit/base.apk"
+                                            if args[2] == "shell" else "/data/app/com.x.ErrorKit/base.apk: 1 file pulled"
+            if args[2] == "pull" else "Success")))
+    assert core.install_apk("S", "C:\\Папка с пробелом\\a.apk")[0]
+    assert core.backup("S", "com.x", str(tmp_path))[0]
+    assert ("install", 1800) in seen and ("pull", 1800) in seen
+
+
+def test_devices_failure_logged(fake_run, monkeypatch):
+    lines = []
+    monkeypatch.setattr(core, "on_log", lines.append)
+    monkeypatch.setattr(core, "base_dir", lambda: "/nonexistent-dir")
+    fake_run[0]["devices -l"] = (False, "cannot connect to daemon")
+    assert core.devices() == [] and "cannot connect to daemon" in lines[-1]
+
+
+def test_ver_edge_cases(monkeypatch):
+    assert core.ver("1.0.10") > core.ver("1.0.9")
+    fake_release(monkeypatch, "nightly")
+    assert core.check_update("1.0.0") is None
+
+
+def test_download_update_not_frozen_opens_browser(monkeypatch):
+    opened = []
+    monkeypatch.setattr(core.webbrowser, "open", opened.append)
+    assert core.download_update("https://x/adb-manager.exe") is False and opened
+
+
+def test_download_update_bat_in_parenthesized_dir(monkeypatch, tmp_path):
+    d = tmp_path / "Program Files (x86)" / "АДБ"
+    d.mkdir(parents=True)
+    exe = str(d / "adb-manager.exe")
+    monkeypatch.setattr(core.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(core.sys, "executable", exe)
+    monkeypatch.setattr(core, "WIN", True)
+    monkeypatch.setattr(core.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"MZ"))
+    popen = []
+    monkeypatch.setattr(core.subprocess, "Popen", lambda args, **kw: popen.append((args, kw)))
+    assert core.download_update("https://x/adb-manager.exe") is True
+    args, kw = popen[0]
+    assert args == ["cmd", "/c", "adb-manager-update.bat"] and kw["cwd"] == str(d)
+    bat = (d / "adb-manager-update.bat").read_text(encoding="utf-8")
+    assert f'move /y "{exe[:-4]}.new.exe" "{exe}"' in bat and f'start "" "{exe}"' in bat and 'del "%~f0"' in bat
+    assert (d / "adb-manager.new.exe").read_bytes() == b"MZ"

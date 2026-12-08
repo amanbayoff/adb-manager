@@ -1,1 +1,68 @@
-# adb-manager
+# ADB Manager
+
+Windows uchun oddiy dastur: telefoningizdagi Android ilovalarini kompyuter orqali (ADB yordamida) boshqarish. Root kerak emas.
+
+Nima qila oladi:
+- ulangan telefonni va uning holatini ko'rsatadi (ulangan / ruxsat berilmagan / offline);
+- ilovalar ro'yxati: foydalanuvchi, tizim, o'chirilgan (muzlatilgan), olib tashlangan yoki hammasi; nomi bo'yicha qidiruv;
+- tanlangan ilovalarni **o'chirish** (`pm uninstall --user 0`), **qaytarish**, **muzlatish** (o'chirib qo'yish) va **yoqish**;
+- APK faylni telefonga **o'rnatish** va ilovaning APK nusxasini kompyuterga **saqlash**;
+- har bir amal ekrandagi log paneliga va `adb-manager.log` fayliga yoziladi;
+- tungi va kunduzgi mavzu; yangilanishni tekshirish.
+
+Dastur interfeysi rus tilida.
+
+## Yuklab olish
+
+1. [Releases](https://github.com/amanbayoff/adb-manager/releases) sahifasidan `adb-manager-windows.zip` faylini yuklab oling.
+2. Arxivni istalgan papkaga oching (ichida `adb-manager.exe`, `adb.exe`, `AdbWinApi.dll`, `AdbWinUsbApi.dll` bor).
+3. `adb-manager.exe` ni ishga tushiring.
+
+Agar faqat `adb-manager.exe` ni yuklasangiz, `adb.exe` va ikki DLL faylni (Google Platform-Tools) shu papkaga qo'ying yoki PATH ga qo'shing.
+
+## Telefonda USB orqali tuzatishni yoqish
+
+1. **Sozlamalar → Telefon haqida** bo'limini oching.
+2. **Build raqami** (Номер сборки) ustiga **7 marta** bosing — "Siz dasturchisiz" degan xabar chiqadi.
+3. **Sozlamalar → Dasturchi sozlamalari** ga kiring.
+4. **USB orqali tuzatish** (USB debugging) ni yoqing.
+5. Telefonni kabel bilan kompyuterga ulang va telefonda chiqqan oynada **ruxsat bering** ("Doim ruxsat berish" belgisini qo'yish mumkin).
+
+Agar dasturda "Разрешите отладку на телефоне" yozuvi chiqsa — telefon ekranidagi so'rovni tasdiqlang va **Обновить** tugmasini bosing.
+
+## Foydalanish
+
+1. Yuqoridan qurilmani tanlang (bitta bo'lsa o'zi tanlanadi).
+2. **Показать** ro'yxatidan turini tanlang, **Поиск** maydoniga nomning bir qismini yozing.
+3. Ro'yxatdan bir yoki bir nechta ilovani belgilang (Ctrl/Shift bilan).
+4. Kerakli tugmani bosing: **Удалить**, **Восстановить**, **Отключить**, **Включить**, **Установить APK**, **Сохранить APK**.
+
+### Qaytarish
+
+Ilova faqat joriy foydalanuvchi uchun o'chiriladi, telefon xotirasidan butunlay yo'qolmaydi. Qaytarish uchun **Показать → Удалённые** ni tanlang, ilovani belgilang va **Восстановить** ni bosing. Muzlatilgan ilova **Включить** bilan yoqiladi. Nima o'chirilganini `adb-manager.log` faylidan ko'rish mumkin. Zavod sozlamalariga qaytarish (factory reset) ham barcha tizim ilovalarini qaytaradi.
+
+## Ogohlantirish
+
+Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizmatlari, klaviatura, `com.android.providers.*` va boshqalar) telefon ishlashi uchun zarur. Ro'yxatda ular qizil rangda ko'rsatiladi. Ularni o'chirsangiz yoki muzlatsangiz, telefon **yuklanmay qolishi** (bootloop) mumkin — dastur buning uchun alohida ogohlantirish chiqaradi va ikkinchi tasdiqni so'raydi. Nima qilayotganingizni bilmasangiz, ularga tegmang. Barcha amallar o'z xavf-xataringizga.
+
+## Yangilash
+
+Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки → Проверить обновления**. Rozilik bersangiz, yangi `adb-manager.exe` yuklab olinadi, eski fayl almashtiriladi va dastur qayta ishga tushadi.
+
+## Manba koddan ishga tushirish
+
+Python 3.12 (tkinter bilan) kerak, qo'shimcha kutubxonalar talab qilinmaydi:
+
+```
+python app.py
+```
+
+Testlar va exe yig'ish:
+
+```
+pip install -r requirements-dev.txt
+pytest -q
+pyinstaller --onefile --windowed --name adb-manager app.py
+```
+
+Yangi reliz: `v1.0.1` kabi tag qo'ying va push qiling — GitHub Actions exe va zip faylni Releases ga joylaydi (`adbcore.py` dagi `VERSION` ni ham yangilang).

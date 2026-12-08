@@ -1,0 +1,45 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest pyinstaller
+      - run: pytest -q
+      - name: Tag must match VERSION (else the updater offers the same release forever)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python -c "import adbcore, sys; sys.exit(adbcore.VERSION != '${{ github.ref_name }}'[1:])"
+      - run: pyinstaller --onefile --windowed --name adb-manager app.py
+      - name: Package with platform-tools
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
+          Expand-Archive pt.zip -DestinationPath pt
+          New-Item -ItemType Directory pkg | Out-Null
+          Copy-Item dist/adb-manager.exe, pt/platform-tools/adb.exe, pt/platform-tools/AdbWinApi.dll, pt/platform-tools/AdbWinUsbApi.dll pkg/
+          Compress-Archive pkg/* adb-manager-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adb-manager-windows
+          path: |
+            adb-manager-windows.zip
+            dist/adb-manager.exe
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/adb-manager.exe
+            adb-manager-windows.zip
