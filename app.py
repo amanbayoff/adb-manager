@@ -439,8 +439,8 @@ class App:
 
         mid = ttk.Frame(pg, padding=(0, 8, 0, 0))
         mid.pack(fill="both", expand=True)
-        cols = (("chk", "", 26), ("name", "col.name", 80), ("pkg", "col.pkg", 100), ("ver", "col.ver", 60),
-                ("size", "col.size", 56), ("state", "col.state", 84), ("act", "", 26))  # fits 700 px; name/pkg grow
+        cols = (("chk", "", 26), ("name", "col.name", 80), ("pkg", "col.pkg", 80), ("ver", "col.ver", 60),
+                ("size", "col.size", 74), ("state", "col.state", 90), ("act", "", 26))  # fits 700 px; name/pkg grow
         self.tree = ttk.Treeview(mid, columns=[c for c, _, _ in cols], show="headings", selectmode="extended")
         for col, key, w in cols:
             self.tree.heading(col, text=t(key) if key else "")
@@ -456,7 +456,9 @@ class App:
         self.tree.bind("<<TreeviewSelect>>", lambda e: self.on_select())
         self.tree.bind("<Button-1>", self.on_tree_click, add="+")
         self.tree.bind("<Button-3>", self.app_menu)
-        self.menu = tk.Menu(self.root, tearoff=0)
+        c = self.c
+        self.menu = tk.Menu(self.root, tearoff=0, bg=c["card"], fg=c["fg"], activebackground=c["acc"],
+                            activeforeground=WHITE, relief="flat", borderwidth=1)
         for key in ACTIONS:
             self.menu.add_command(label=t("act." + key), command=lambda k=key: self.do(k))
         self.menu.add_separator()
@@ -466,12 +468,14 @@ class App:
     @staticmethod
     def flow(parent, ws, width):
         """Lay widgets out left to right, wrapping to a new row when the next one does not fit."""
-        x = row = col = 0
+        x = y = 0
+        h = max(w.winfo_reqheight() for w in ws)
         for w in ws:
-            if col and x + w.winfo_reqwidth() > width:
-                x, row, col = 0, row + 1, 0
-            w.grid(row=row, column=col, sticky="w")
-            x, col = x + w.winfo_reqwidth(), col + 1
+            if x and x + w.winfo_reqwidth() > width:
+                x, y = 0, y + h
+            w.place(x=x, y=y)
+            x += w.winfo_reqwidth()
+        parent.configure(height=y + h)
 
     def paint_tabs(self):
         for k, b in self.tabs.items():
@@ -989,11 +993,9 @@ class App:
                 continue
             crit = core.is_critical(pkg)
             state = t("st.removed" if p["removed"] else "st.disabled" if p["disabled"] else "st.enabled")
-            if crit:
-                state += t("type.crit")
             tags = ("crit",) if crit else ("gone",) if p["removed"] else ("off",) if p["disabled"] else ()
             self.tree.insert("", "end", iid=pkg, tags=tags,
-                             values=("☐", name, pkg, vers.get(pkg, ""), self.size_text(s, pkg), state, "⋮"))
+                             values=("☐", "⚠ " + name if crit else name, pkg, vers.get(pkg, ""), self.size_text(s, pkg), state, "⋮"))
             n += 1
         self.count.config(text=t("apps.all", n=n))
         self.tree.selection_set([i for i in sel if self.tree.exists(i)])

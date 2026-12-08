@@ -1105,3 +1105,19 @@ def test_refresh_rereads_versions_and_sizes(gui):
     gui.refresh()
     pump(gui)
     assert gui.tree.set("com.user.app", "ver") == "1.1" and ("S", "com.user.app") not in gui.sizes
+
+
+def test_apps_critical_mark_size_column_and_undo_text(gui):
+    gui.show("apps")
+    gui.tabs["all"].invoke()
+    pump(gui)
+    assert gui.tree.set("com.android.systemui", "name").startswith("⚠ ") and gui.tree.set("com.user.app", "name") == "User"
+    assert gui.tree.set("com.android.systemui", "state") == "Включено"  # the mark no longer hides in a narrow column
+    assert gui.tree.column("size", "width") >= gui.root.tk.call("font", "measure", "TkDefaultFont", "999.9 МБ")
+    assert "«Удалённые»" in app.t("undo.uninstall") and "Показать" not in app.t("undo.uninstall")
+    # tabs wrap as rows of their own size, not in a grid under each other
+    gui.root.geometry("700x480")
+    pump(gui)
+    ys = {b.winfo_y() for b in gui.tabs.values()}
+    first = [b for b in gui.tabs.values() if b.winfo_y() == min(ys)]
+    assert first[0].winfo_x() == 0 and all(b.winfo_ismapped() for b in gui.tabs.values())
