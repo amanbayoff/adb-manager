@@ -58,13 +58,17 @@ Muvaffaqiyatli manzillar ro'yxatda saqlanadi. **Настройки** da tarixni 
 
 ### Инструменты
 
-- **Устройство**: model, ishlab chiqaruvchi, seriya raqami, CPU, ABI, Android versiyasi, SDK va ROM (`getprop`).
-- **Скриншот**: telefon ekranini rasmga olib, kompyuterga PNG qilib saqlaydi.
+To'rt vkladka: **Основные**, **Дополнительно**, **Информация**, **Терминал**.
+
+- **Скриншот**: telefon ekranini rasmga olib, kompyuterga PNG qilib saqlaydi. **Разбудить экран** — ekranni yoqadi (o'chirmaydi).
 - **Начать запись / Остановить запись**: ekranni videoga yozadi (Android cheklovi: eng ko'pi 3 daqiqa), to'xtatilganda MP4 kompyuterga saqlanadi.
-- **Управление с ПК**: telefon ekranini kompyuterda boshqarish. Buning uchun [scrcpy](https://github.com/Genymobile/scrcpy) dastur papkasida yoki PATH'da bo'lishi kerak; u dasturga qo'shilmagan, topilmasa tugma o'chiq va sababi yozilgan.
 - **Перезагрузка**: oddiy, Recovery yoki Bootloader rejimiga (tasdiq so'raladi).
 - **Кнопки**: ovoz (**Звук +/−**), quvvat, kamera.
-- **Размер экрана**: o'lchamni o'zgartirish (masalan `1080x1920`) va **Сбросить** bilan asliga qaytarish (tasdiq so'raladi).
+- **Дополнительно**: **Размер экрана** (masalan `1080x1920`, **Сбросить** bilan asliga qaytadi; tasdiq so'raladi), **Очистить кэш** (barcha ilovalar keshi, `pm trim-caches`; ilova ma'lumotlari o'chmaydi, tasdiq so'raladi), **Сохранить журнал телефона** (`logcat -d`) — telefon jurnalini matn faylga saqlaydi.
+- **Информация**: model, ishlab chiqaruvchi, seriya raqami, CPU, ABI, Android versiyasi, SDK va ROM (`getprop`).
+- Ekranni kompyuterda boshqarish **Трансляция экрана** bo'limida ([scrcpy](https://github.com/Genymobile/scrcpy) kerak).
+
+**Журнал**: dastur bajargan amallar ro'yxati. **LogCat** tugmasi terminalni LogCat rejimida ochadi, **Сохранить журнал телефона** (`logcat -d`) telefon jurnalini faylga saqlaydi.
 
 ### Терминал (Инструменты ichida)
 
