@@ -72,8 +72,13 @@ def log(msg):
 
 
 def find_adb(base=None):
-    p = os.path.join(base or base_dir(), "adb.exe" if WIN else "adb")
-    return p if os.path.isfile(p) else shutil.which("adb")
+    return find_tool("adb", base)
+
+
+def find_tool(name, base=None):
+    """Program folder first, then PATH (adb, fastboot, scrcpy)."""
+    p = os.path.join(base or base_dir(), name + ".exe" if WIN else name)
+    return p if os.path.isfile(p) else shutil.which(name)
 
 
 def run(args, adb=None, timeout=120):
@@ -164,6 +169,87 @@ def backup(serial, pkg, folder):
 
 def is_critical(pkg):
     return pkg in CRITICAL or pkg.startswith("com.android.providers.")
+
+
+# --- tools ---
+PROPS = [("Модель", "ro.product.model"), ("Производитель", "ro.product.manufacturer"),
+         ("Серийный номер", "ro.serialno"), ("CPU", "ro.board.platform"), ("ABI", "ro.product.cpu.abi"),
+         ("Android", "ro.build.version.release"), ("SDK", "ro.build.version.sdk"), ("ROM", "ro.build.display.id")]
+REC = "/sdcard/adbm_record.mp4"
+
+
+def device_info(serial):
+    """[(label, value)] from one `getprop` call."""
+    ok, out = run(["-s", serial, "shell", "getprop"], timeout=30)
+    if not ok:
+        raise RuntimeError(f"Ошибка adb: {short(out)}")
+    props = dict(re.findall(r"^\[([^\]]+)\]: \[(.*)\]\s*$", out, re.M))
+    return [(label, props.get(key) or (serial if key == "ro.serialno" else "—")) for label, key in PROPS]
+
+
+def screenshot(serial, dest):
+    """screencap to the phone, pull, delete there (binary-safe without exec-out)."""
+    tmp = "/sdcard/adbm_screen.png"
+    ok, out = _act(serial, "shell", "screencap", "-p", tmp, timeout=30)
+    if ok:
+        ok, out = run(["-s", serial, "pull", tmp, dest], timeout=60)
+    run(["-s", serial, "shell", "rm", "-f", tmp], timeout=15)
+    return ok, out
+
+
+def record_start(serial):
+    # shortcut: Android stops screenrecord itself after 180 s, split into parts if users need longer videos
+    return subprocess.Popen([ADB or find_adb(), "-s", serial, "shell", "screenrecord", REC],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+
+
+def record_stop(serial, proc, dest):
+    """SIGINT lets screenrecord finish the mp4 properly, then pull it."""
+    run(["-s", serial, "shell", "pkill", "-INT", "screenrecord"], timeout=15)
+    try:
+        proc.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+    time.sleep(1)  # the phone finishes writing the file after the process exits
+    ok, out = run(["-s", serial, "pull", REC, dest], timeout=300)
+    run(["-s", serial, "shell", "rm", "-f", REC], timeout=15)
+    return ok, out
+
+
+def reboot(serial, mode=""):
+    return run(["-s", serial, "reboot", *([mode] if mode else [])], timeout=30)
+
+
+KEYS = {"Громкость +": 24, "Громкость −": 25, "Питание": 26, "Камера": 27}
+
+
+def key(serial, code):
+    return _act(serial, "shell", "input", "keyevent", str(code), timeout=15)
+
+
+SIZE_RE = re.compile(r"^\d{2,5}x\d{2,5}$")
+
+
+def wm_size(serial, size=None):
+    """size None: read ('1080x2400', override or ''); 'reset' or 'WxH': set."""
+    if size is None:
+        ok, out = run(["-s", serial, "shell", "wm", "size"], timeout=15)
+        phys = re.search(r"Physical size: (\S+)", out)
+        over = re.search(r"Override size: (\S+)", out)
+        return (phys.group(1) if phys else ""), (over.group(1) if over else "")
+    if size != "reset" and not SIZE_RE.match(size):
+        return False, "Неверный размер. Пример: 1080x1920"
+    return _act(serial, "shell", "wm", "size", size, timeout=15)
+
+
+def scrcpy(serial):
+    """Start scrcpy if it is present; returns error text or None."""
+    exe = find_tool("scrcpy")
+    if not exe:
+        return "scrcpy не найден"
+    subprocess.Popen([exe, "-s", serial], creationflags=0, close_fds=True,
+                     env=dict(os.environ, ADB=ADB or find_adb() or "adb"))
+    return None
 
 
 # shortcut: names only for common apps (no aapt on the PC), extend the dict when users ask

@@ -396,3 +396,59 @@ def test_state_colors_and_light_contrast(gui):
     gui.cfg["theme"] = "light"
     gui.apply_theme()
     assert gui.style.lookup("Link.TLabel", "foreground") == app.THEMES["light"]["acc"] != app.THEMES["light"]["sel"]
+
+
+def test_tools_info_and_size(gui):
+    t = gui.t
+    t["table"]["-s S shell getprop"] = (True, "[ro.product.model]: [Pixel 7]\n")
+    t["table"]["-s S shell wm size"] = (True, "Physical size: 1080x2400")
+    gui.show(app.SECTIONS[1])
+    pump(gui)
+    assert "Модель: Pixel 7" in gui.info.cget("text") and gui.size.get() == "1080x2400"
+    gui.set_size("abc")
+    assert t["infos"][-1][0] == "Размер экрана" and ["-s", "S", "shell", "wm", "size", "abc"] not in t["calls"]
+    t["answers"][:] = [False, True]
+    gui.set_size("720x1280")  # "no": nothing runs
+    gui.set_size("720x1280")
+    pump(gui)
+    assert t["calls"].count(["-s", "S", "shell", "wm", "size", "720x1280"]) == 1
+    assert "Размер экрана 720x1280: OK" in gui.logbox.get("1.0", "end")
+
+
+def test_tools_reboot_confirm_and_keys(gui):
+    t = gui.t
+    t["answers"][:] = [False, True]
+    gui.reboot("bootloader", "Bootloader")
+    assert ["-s", "S", "reboot", "bootloader"] not in t["calls"] and "Перезагрузка" in t["asks"]
+    gui.reboot("bootloader", "Bootloader")
+    pump(gui)
+    i = t["calls"].index(["-s", "S", "reboot", "bootloader"])
+    assert ["devices", "-l"] in t["calls"][i:]  # device list refreshed after reboot
+    gui.key(24, "Громкость +")
+    pump(gui)
+    assert ["-s", "S", "shell", "input", "keyevent", "24"] in t["calls"]
+    t["table"]["-s S shell input keyevent 26"] = (True, "Exception occurred")
+    gui.key(26, "Питание")
+    pump(gui)
+    assert t["infos"][-1][0] == "error" and "ОШИБКА" in gui.logbox.get("1.0", "end")
+
+
+def test_tools_screenshot_record_scrcpy(gui, monkeypatch, tmp_path):
+    t = gui.t
+    dest = str(tmp_path / "s.png")
+    monkeypatch.setattr(app.filedialog, "asksaveasfilename", lambda **k: dest)
+    gui.screenshot()
+    pump(gui)
+    assert ["-s", "S", "pull", "/sdcard/adbm_screen.png", dest] in t["calls"]
+    started, stopped = [], []
+    monkeypatch.setattr(core, "record_start", lambda s: started.append(s) or "proc")
+    monkeypatch.setattr(core, "record_stop", lambda s, p, d: stopped.append((s, p, d)) or (True, ""))
+    gui.record()
+    assert started == ["S"] and gui.rec_btn.cget("text") == "Остановить запись"
+    gui.record()
+    pump(gui)
+    assert stopped == [("S", "proc", dest)] and gui.rec_btn.cget("text") == "Начать запись"
+    assert gui.scr_btn.instate(["disabled"]) and "scrcpy" in gui.scr_note.cget("text")  # not installed here
+    gui.task(lambda: None)
+    pump(gui)
+    assert gui.scr_btn.instate(["disabled"])  # task() must not re-enable it

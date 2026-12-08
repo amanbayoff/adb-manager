@@ -8,6 +8,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - Yangi ranglar: tungi mavzu birlamchi, bitta to'q sariq aksent; qurilma holati rangda ko'rinadi.
 - Wi‑Fi orqali ulanish (`adb connect`/`disconnect`, port 5555 standart) va ulanish tarixi (sozlamada o'chiriladi, "Очистить историю").
 - Ro'yxatda va tasdiq oynalarida ilova nomi: "Nom (paket)"; qidiruv nom bo'yicha ham ishlaydi.
+- "Инструменты" bo'limi: qurilma ma'lumotlari (model, seriya, CPU, ABI, Android, ROM), skrinshot, ekranni videoga yozish, qayta yuklash (oddiy/Recovery/Bootloader, tasdiq bilan), ovoz/quvvat/kamera tugmalari, ekran o'lchamini o'zgartirish va tiklash (tasdiq bilan), scrcpy topilsa ekranni boshqarish.
 - `ai/PROGRESS.md`: uzoq ishning jarayoni yoziladi, yangi sessiya shu yerdan davom etadi.
 ### O'zgardi
 - Maslahatchi jurnalni o'zi yozadi (ko'rsatma versiyasi 3); faylni qo'lda almashtirish shart emas.

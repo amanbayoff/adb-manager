@@ -2,6 +2,7 @@
 import json
 import os
 import threading
+import time
 import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, ttk
@@ -97,9 +98,9 @@ class App:
         self.build_apps(self.pages[SECTIONS[0]])
         self.build_settings(self.pages[SECTIONS[3]])
         self.build_about(self.pages[SECTIONS[4]])
-        ttk.Label(self.pages[SECTIONS[1]], text="Скоро.").pack(anchor="w")
+        self.build_tools(self.pages[SECTIONS[1]])
         ttk.Label(self.pages[SECTIONS[2]], text="Скоро.").pack(anchor="w")
-        self.page = None
+        self.page, self.info_for, self.rec = None, None, None
         self.show(SECTIONS[0])
 
         self.apply_theme()
@@ -115,6 +116,8 @@ class App:
             self.nav[self.page].configure(style="Nav.TButton")
         self.page = name
         self.pages[name].pack(fill="both", expand=True)
+        if name == SECTIONS[1] and self.serial() and self.info_for != self.serial():
+            self.load_info()
         self.nav[name].configure(style="NavSel.TButton")
 
     # --- sections ---
@@ -154,6 +157,42 @@ class App:
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
+
+    def build_tools(self, pg):
+        def box(text):  # label + button row: no frame titles, fits 700x480
+            r = len(pg.grid_slaves(column=0))
+            ttk.Label(pg, text=text).grid(row=r, column=0, sticky="w", pady=3, padx=(0, 8))
+            f = ttk.Frame(pg)
+            f.grid(row=r, column=1, sticky="w", pady=3)
+            return f
+        f = box("Устройство:")
+        self.info = ttk.Label(f, text="Нет данных.", justify="left", wraplength=360)
+        self.info.pack(side="left")
+        self.btn(f, "Обновить", self.load_info).pack(side="left", anchor="n", padx=(8, 0))
+        f = box("Экран:")
+        self.btn(f, "Скриншот", self.screenshot).pack(side="left", padx=(0, 4))
+        self.rec_btn = self.btn(f, "Начать запись", self.record)
+        self.rec_btn.pack(side="left", padx=(0, 4))
+        self.scr_btn = self.btn(f, "Управление с ПК", self.scrcpy)
+        self.scr_btn.pack(side="left")
+        self.scr_note = ttk.Label(pg, text="", style="Dim.TLabel", wraplength=470, justify="left")
+        if not core.find_tool("scrcpy"):  # task() re-enables btns, so keep it out of that list
+            self.btns.remove(self.scr_btn)
+            self.scr_btn.state(["disabled"])
+            self.scr_note.config(text="«Управление с ПК» недоступно: не найдена программа scrcpy. Положите scrcpy "
+                                      "в папку программы или добавьте в PATH, затем перезапустите программу.")
+            self.scr_note.grid(row=2, column=0, columnspan=2, sticky="w")
+        f = box("Перезагрузка:")
+        for text, mode in (("Обычная", ""), ("Recovery", "recovery"), ("Bootloader", "bootloader")):
+            self.btn(f, text, lambda m=mode, t=text: self.reboot(m, t)).pack(side="left", padx=(0, 4))
+        f = box("Кнопки:")
+        for text, code in core.KEYS.items():
+            self.btn(f, text, lambda c=code, t=text: self.key(c, t)).pack(side="left", padx=(0, 4))
+        f = box("Размер экрана:")
+        self.size = ttk.Entry(f, width=10)
+        self.size.pack(side="left", padx=(0, 4))
+        self.btn(f, "Применить", lambda: self.set_size(self.size.get().strip())).pack(side="left", padx=(0, 4))
+        self.btn(f, "Сбросить", lambda: self.set_size("reset")).pack(side="left")
 
     def build_settings(self, pg):
         self.theme_btn = self.btn(pg, "", self.toggle_theme)
@@ -416,6 +455,98 @@ class App:
             self.report("Сохранение APK", fails, reload=False)
         self.task(work, done, busy="Сохранение APK")
 
+    # --- tools ---
+    def load_info(self):
+        s = self.need_serial()
+        if not s:
+            return
+
+        def work():
+            return core.device_info(s), core.wm_size(s)
+
+        def done(r):
+            info, (phys, over) = r
+            self.info_for = s
+            self.info.config(text="\n".join("   ".join(f"{k}: {v}" for k, v in info[i:i + 2])
+                                            for i in range(0, len(info), 2)))
+            self.size.delete(0, "end")
+            self.size.insert(0, over or phys)
+        self.task(work, done, busy="Сведения об устройстве")
+
+    def run_act(self, title, fn, *a, done=None):
+        """One adb action: log it, show the error, optional done()."""
+        def work():
+            ok, out = fn(*a)
+            core.log(f"{title}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+            return ok, out
+
+        def fin(r):
+            if not r[0]:
+                messagebox.showerror(title, f"Не удалось.\n\n{core.short(r[1])}")
+            elif done:
+                done()
+        self.task(work, fin, busy=title)
+
+    def screenshot(self):
+        s = self.need_serial()
+        dest = s and filedialog.asksaveasfilename(title="Сохранить скриншот", defaultextension=".png",
+                                                  initialfile=time.strftime("screen_%Y%m%d_%H%M%S.png"),
+                                                  filetypes=[("PNG", "*.png")])
+        if dest:
+            self.run_act("Скриншот", core.screenshot, s, dest, done=lambda: core.log(f"Скриншот сохранён: {dest}"))
+
+    def record(self):
+        if self.rec:  # stop: ask where to save, then pull
+            s, proc = self.rec
+            self.rec = None
+            self.rec_btn.config(text="Начать запись")
+            dest = filedialog.asksaveasfilename(title="Сохранить видео", defaultextension=".mp4",
+                                                initialfile=time.strftime("video_%Y%m%d_%H%M%S.mp4"),
+                                                filetypes=[("MP4", "*.mp4")])
+            if dest:
+                self.run_act("Запись экрана", core.record_stop, s, proc, dest)
+            else:
+                # still stop it on the phone, off the UI thread
+                threading.Thread(target=core.record_stop, args=(s, proc, os.devnull), daemon=True).start()
+            return
+        s = self.need_serial()
+        if s:
+            self.rec = (s, core.record_start(s))
+            self.rec_btn.config(text="Остановить запись")
+            core.log("Запись экрана начата (не более 3 минут).")
+
+    def scrcpy(self):
+        s = self.need_serial()
+        err = s and core.scrcpy(s)
+        if err:
+            messagebox.showerror("scrcpy", err)
+        elif s:
+            core.log("Запущен scrcpy.")
+
+    def reboot(self, mode, text):
+        s = self.need_serial()
+        if s and messagebox.askyesno("Перезагрузка", f"Перезагрузить телефон ({text})?\n\n"
+                                     "Несохранённые данные на телефоне могут пропасть. Связь прервётся.",
+                                     icon="warning", default="no"):
+            self.run_act(f"Перезагрузка {text}", core.reboot, s, mode, done=self.refresh)
+
+    def key(self, code, text):
+        s = self.need_serial()
+        if s:
+            self.run_act(f"Кнопка {text}", core.key, s, code)
+
+    def set_size(self, size):
+        s = self.need_serial()
+        if not s:
+            return
+        if size != "reset" and not core.SIZE_RE.match(size):
+            messagebox.showinfo("Размер экрана", "Введите размер в виде ШИРИНАxВЫСОТА, например 1080x1920.")
+            return
+        what = "вернуть исходный размер экрана" if size == "reset" else f"установить размер экрана {size}"
+        if messagebox.askyesno("Размер экрана", f"Вы хотите {what}?\n\nПри неверном размере изображение "
+                               "может стать неудобным. Вернуть: кнопка «Сбросить».", icon="warning", default="no"):
+            self.run_act(f"Размер экрана {size}", core.wm_size, s, size, done=self.load_info)
+
     # --- Wi-Fi ---
     def connect(self):
         addr = self.addr.get().strip()
@@ -469,7 +600,7 @@ class App:
                      bordercolor=c["btn"], lightcolor=c["bg"], darkcolor=c["bg"], troughcolor=c["bg"],
                      selectbackground=c["sel"], selectforeground=c["selfg"], insertcolor=c["fg"],
                      arrowcolor=c["fg"])
-        st.configure("TButton", background=c["btn"], padding=(6, 4))
+        st.configure("TButton", background=c["btn"], padding=(6, 4), width=-6)  # clam default: 11-char minimum
         st.map("TButton", background=[("disabled", c["bg"]), ("active", c["sel"])],
                foreground=[("disabled", c["dim"]), ("active", c["selfg"])])
         st.configure("Side.TFrame", background=c["side"])
