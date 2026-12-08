@@ -3,6 +3,8 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### O'zgardi
+- AI uchun barcha qoidalar, agentlar va vositalar `ai/` papkasiga jamlandi; README'ga "AI bilan ishlash" bo'limi qo'shildi.
 
 ## [1.0.0] - 2026-12-08
 ### Qo'shildi

@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Fake adb imitating one phone, for testing without a device.
+Files live in $FAKEADB_DIR (default: <tmp>/fakeadb). mode.txt: device | unauthorized | offline | none."""
+import json, os, sys, shutil, tempfile
+
+D = os.environ.get("FAKEADB_DIR", os.path.join(tempfile.gettempdir(), "fakeadb"))
+os.makedirs(D, exist_ok=True)
+STATE = os.environ.get("FAKEADB_STATE", os.path.join(D, "state.json"))
+MODEF = os.path.join(D, "mode.txt")
+CALLS = os.path.join(D, "calls.log")
+SERIAL = "a1b2c3d4"
+
+SYSTEM = ["android", "com.android.systemui", "com.android.settings", "com.android.phone",
+          "com.android.providers.telephony", "com.android.providers.media", "com.google.android.gms",
+          "com.google.android.gsf", "com.android.vending", "com.android.chrome", "com.miui.analytics",
+          "com.miui.msa.global", "com.miui.weather2", "com.miui.videoplayer", "com.android.bluetooth",
+          "com.google.android.youtube", "com.google.android.apps.maps", "com.facebook.appmanager",
+          "com.facebook.services", "com.facebook.system", "com.android.inputmethod.latin",
+          "com.xiaomi.mipicks"]
+USER = ["com.facebook.katana", "com.whatsapp", "org.telegram.messenger", "com.instagram.android",
+        "ru.sberbankmobile", "com.spotify.music", "com.zhiliaoapp.musically",
+        "com.example.verylongpackagenamethatgoesonandonforeverandeverjusttotestthecolumnwidth.application.release"]
+
+
+def load():
+    if os.path.exists(STATE):
+        return json.load(open(STATE))
+    st = {p: {"system": True, "installed": True, "enabled": True} for p in SYSTEM}
+    st.update({p: {"system": False, "installed": True, "enabled": True} for p in USER})
+    save(st)
+    return st
+
+
+def save(st):
+    json.dump(st, open(STATE, "w"), indent=1)
+
+
+def mode():
+    try:
+        return open(MODEF).read().strip()
+    except OSError:
+        return "device"
+
+
+def main(a):
+    with open(CALLS, "a") as f:
+        f.write(" ".join(a) + "\n")
+    m = mode()
+    if a[:1] == ["devices"]:
+        print("List of devices attached")
+        if m == "device":
+            print(f"{SERIAL}               device usb:1-1 product:alioth_global model:M2012K11AG device:alioth transport_id:1")
+        elif m == "unauthorized":
+            print(f"{SERIAL}               unauthorized usb:1-1 transport_id:1")
+        elif m == "offline":
+            print(f"{SERIAL}               offline usb:1-1 transport_id:1")
+        print()
+        return 0
+    if a[:1] == ["-s"]:
+        if a[1] != SERIAL or m != "device":
+            print(f"adb: device '{a[1]}' not found", file=sys.stderr)
+            return 1
+        a = a[2:]
+    st = load()
+    if a[:4] == ["shell", "pm", "list", "packages"]:
+        fl = a[4:]
+        out = []
+        for p, s in st.items():
+            if not s["installed"] and "-u" not in fl:
+                continue
+            if "-3" in fl and s["system"]: continue
+            if "-s" in fl and not s["system"]: continue
+            if "-d" in fl and s["enabled"]: continue
+            if "-e" in fl and not s["enabled"]: continue
+            out.append("package:" + p)
+        print("\n".join(out))
+        return 0
+    if a[:3] == ["shell", "pm", "uninstall"]:
+        p = a[-1]
+        if p == "com.xiaomi.mipicks":
+            print("Failure [DELETE_FAILED_USER_RESTRICTED]"); return 0
+        if p not in st or not st[p]["installed"]:
+            print("Failure [not installed for 0]"); return 1
+        st[p]["installed"] = False
+        save(st); print("Success"); return 0
+    if a[:4] == ["shell", "cmd", "package", "install-existing"]:
+        p = a[-1]
+        if p not in st:
+            print(f"android.content.pm.PackageManager$NameNotFoundException: Package {p} doesn't exist")
+            return 1
+        st[p]["installed"] = True; save(st)
+        print(f"Package {p} installed for user: 0"); return 0
+    if a[:3] == ["shell", "pm", "disable-user"]:
+        p = a[-1]
+        if p not in st or not st[p]["installed"]:
+            print(f"Error: Unknown package: {p}"); return 255
+        st[p]["enabled"] = False; save(st)
+        print(f"Package {p} new state: disabled-user"); return 0
+    if a[:3] == ["shell", "pm", "enable"]:
+        p = a[-1]
+        if p not in st or not st[p]["installed"]:
+            print(f"Error: Unknown package: {p}"); return 255
+        st[p]["enabled"] = True; save(st)
+        print(f"Package {p} new state: enabled"); return 0
+    if a[:3] == ["shell", "pm", "path"]:
+        p = a[-1]
+        if p not in st or not st[p]["installed"]:
+            return 1
+        base = f"/data/app/~~xyz==/{p}-abc==" if not st[p]["system"] else f"/system/app/{p.split('.')[-1]}"
+        print(f"package:{base}/base.apk")
+        if p == "com.facebook.katana":
+            print(f"package:{base}/split_config.arm64_v8a.apk")
+        return 0
+    if a[:1] == ["pull"]:
+        src, dst = a[1], a[2]
+        try:
+            with open(dst, "wb") as f:
+                f.write(b"PK\x03\x04fakeapk " + src.encode())
+        except OSError as e:
+            print(f"adb: error: cannot create '{dst}': {e}"); return 1
+        print(f"{src}: 1 file pulled, 0 skipped. 12.3 MB/s (4567890 bytes in 0.354s)")
+        return 0
+    if a[:1] in (["install"], ["install-multiple"]):
+        for path in [x for x in a[1:] if not x.startswith("-")]:
+            if not os.path.isfile(path):
+                print(f"adb: failed to stat {path}: No such file or directory"); return 1
+        if a[0] == "install" and "split_config" in a[-1]:
+            print("Performing Streamed Install\nadb: failed to install " + a[-1] + ": Failure [INSTALL_FAILED_MISSING_SPLIT: Missing split for com.facebook.katana]"); return 1
+        name = "com.example.apptest"
+        st[name] = {"system": False, "installed": True, "enabled": True}; save(st)
+        import time; time.sleep(float(os.environ.get("SLOW","0"))); print("Performing Streamed Install\nSuccess"); return 0
+    print(f"adb: unknown command {' '.join(a)}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
