@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest pyinstaller
+      - run: pip install pytest "pyinstaller>=6.9"  # PYINSTALLER_RESET_ENVIRONMENT (updater restart, selftest)
       - run: pytest -q
       - name: Tag must match VERSION (else the updater offers the same release forever)
         if: env.TAG != ''
