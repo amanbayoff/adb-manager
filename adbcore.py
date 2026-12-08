@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import webbrowser
 
@@ -37,10 +38,29 @@ def base_dir():
     return os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
 
 
+def data_dir():
+    """Folder for settings and log: next to the exe, else %APPDATA%/adb-manager (~ elsewhere)."""
+    for d in (base_dir(), os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "adb-manager")):
+        try:  # os.access lies about Program Files on Windows, so really try
+            os.makedirs(d, exist_ok=True)
+            open(os.path.join(d, "adb-manager.log"), "a").close()
+            return d
+        except OSError:
+            pass
+    return base_dir()
+
+
+def short(out, n=200):
+    """The one line of adb output that matters: the error line, else the last line."""
+    lines = [l.strip() for l in out.splitlines() if l.strip()]
+    s = next((l for l in lines if FAIL_RE.search(l)), lines[-1] if lines else "")
+    return s if len(s) <= n else s[:n] + "…"
+
+
 def log(msg):
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {msg}"
     try:
-        with open(os.path.join(base_dir(), "adb-manager.log"), "a", encoding="utf-8") as f:
+        with open(os.path.join(data_dir(), "adb-manager.log"), "a", encoding="utf-8") as f:
             f.write(line + "\n")
     except OSError:
         pass
@@ -68,8 +88,8 @@ def run(args, adb=None, timeout=120):
 
 def devices():
     ok, out = run(["devices", "-l"])
-    if not ok:
-        log(f"adb devices: {out}")
+    if not ok:  # adb server trouble, not "no phone"
+        raise RuntimeError(f"Ошибка adb: {short(out)}")
     res = []
     for line in out.splitlines() if ok else []:
         parts = line.split()
@@ -83,7 +103,7 @@ def devices():
 def _pm(serial, *flags):
     ok, out = run(["-s", serial, "shell", "pm", "list", "packages", *flags])
     if not ok:  # a silent empty set would mark every app as removed
-        raise RuntimeError(out)
+        raise RuntimeError(f"Ошибка adb: {short(out)}")
     return {l[8:].strip() for l in out.splitlines() if l.startswith("package:")}
 
 
@@ -118,23 +138,26 @@ def enable(serial, pkg):
     return _act(serial, "shell", "pm", "enable", pkg)
 
 
-def install_apk(serial, path):
-    return _act(serial, "install", "-r", path, timeout=1800)  # big APKs over USB are slow
+def install_apk(serial, *paths):
+    """One APK, or several parts (split APK) of one app via install-multiple."""
+    cmd = "install-multiple" if len(paths) > 1 else "install"
+    return _act(serial, cmd, "-r", *paths, timeout=1800)  # big APKs over USB are slow
 
 
 def backup(serial, pkg, folder):
     ok, out = run(["-s", serial, "shell", "pm", "path", pkg])
     paths = [l[8:].strip() for l in out.splitlines() if l.startswith("package:")]
     if not paths:
-        return False, out or "APK не найден"
-    outs, good = [], True
+        return False, out or "APK не найден", []
+    outs, good, saved = [], True, []
     for p in paths:
         name = os.path.basename(p)
         dest = os.path.join(folder, f"{pkg}.apk" if name == "base.apk" else f"{pkg}-{name}")
         ok, o = run(["-s", serial, "pull", p, dest], timeout=1800)  # output holds the path; trust exit code
         good &= ok
         outs.append(o)
-    return good, "\n".join(outs)
+        saved += [dest] if ok else []
+    return good, "\n".join(outs), saved
 
 
 def is_critical(pkg):
@@ -146,7 +169,7 @@ def ver(s):
 
 
 def check_update(current=VERSION):
-    """Return (new_version, download_url) or None. Never raises."""
+    """Return (new_version, download_url), or "latest" / "offline" / "error". Never raises."""
     try:
         req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
                                      headers={"User-Agent": "adb-manager"})
@@ -154,12 +177,16 @@ def check_update(current=VERSION):
             data = json.load(r)
         tag = data["tag_name"].lstrip("vV")
         if ver(tag) <= ver(current):
-            return None
+            return "latest"
         url = next((a["browser_download_url"] for a in data.get("assets", [])
                     if a.get("name") == "adb-manager.exe"), data.get("html_url"))
         return tag, url
-    except Exception:
-        return None
+    except urllib.error.HTTPError:  # 403 rate limit, 404 no releases
+        return "error"
+    except OSError:  # no internet, DNS, timeout
+        return "offline"
+    except Exception:  # bad JSON
+        return "error"
 
 
 def download_update(url):

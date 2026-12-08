@@ -13,18 +13,29 @@ THEMES = {
     "light": dict(bg="#f3f3f3", fg="#1e1e1e", field="#ffffff", btn="#e2e2e2", sel="#3874d8", crit="#c62828"),
     "dark": dict(bg="#1f2023", fg="#e8eaed", field="#2a2b2f", btn="#3a3b40", sel="#3d6bc4", crit="#ff6b6b"),
 }
-SETTINGS = os.path.join(core.base_dir(), "settings.json")
+SETTINGS = os.path.join(core.data_dir(), "settings.json")
 ACTIONS = {  # key: (button text, log title, function)
     "uninstall": ("Удалить", "Удаление", core.uninstall),
     "restore": ("Восстановить", "Восстановление", core.restore),
     "disable": ("Отключить", "Отключение", core.disable),
     "enable": ("Включить", "Включение", core.enable),
 }
+STATES = {"device": "подключено", "unauthorized": "нет разрешения", "offline": "не в сети"}
+HINTS = {None: "Устройство не найдено. Подключите телефон по USB и включите отладку.",
+         "unauthorized": "Нет разрешения: подтвердите запрос на экране телефона и нажмите «Обновить».",
+         "offline": "Устройство не в сети: переподключите кабель и нажмите «Обновить».",
+         "device": "Подключено."}
+CONFIRM = {  # first question, how to undo
+    "uninstall": ("Удалить выбранные приложения ({n})?",
+                  "Вернуть их можно так: «Показать» → «Удалённые», затем кнопка «Восстановить»."),
+    "disable": ("Отключить выбранные приложения ({n})?", "Включить их обратно можно кнопкой «Включить»."),
+}
 
 
 class App:
     def __init__(self, root):
         self.root, self.pkgs, self.devs, self.btns, self.busy = root, [], [], [], 0
+        self.hint = ""
         root.title(f"ADB Manager {core.VERSION}")
         root.geometry("920x640")
         root.minsize(700, 480)
@@ -52,8 +63,10 @@ class App:
         self.dev.pack(side="left", padx=4)
         self.dev.bind("<<ComboboxSelected>>", lambda e: self.on_device())
         self.btn(top, "Обновить", self.refresh).pack(side="left")
-        self.status = ttk.Label(top, text="")
-        self.status.pack(side="left", padx=10)
+        # own full-width row: long hints wrap instead of being cut off
+        self.status = ttk.Label(root, text="", padding=(8, 0, 8, 4), justify="left")
+        self.status.pack(fill="x")
+        self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(e.width - 16, 100)))
 
         bar = ttk.Frame(root, padding=(8, 0, 8, 4))
         bar.pack(fill="x")
@@ -62,6 +75,8 @@ class App:
         self.kind.set("Пользовательские")
         self.kind.pack(side="left", padx=4)
         self.kind.bind("<<ComboboxSelected>>", lambda e: self.load())
+        self.count = ttk.Label(bar, text="")
+        self.count.pack(side="right")
         ttk.Label(bar, text="Поиск:").pack(side="left", padx=(12, 0))
         self.q = tk.StringVar()
         self.q.trace_add("write", lambda *a: self.fill())
@@ -73,24 +88,24 @@ class App:
         for col, text, w in (("pkg", "Пакет", 480), ("type", "Тип", 150), ("state", "Состояние", 120)):
             self.tree.heading(col, text=text)
             self.tree.column(col, width=w, stretch=col == "pkg")
-        sb = ttk.Scrollbar(mid, command=self.tree.yview)
+        sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
 
-        acts = ttk.Frame(root, padding=8)
+        acts = ttk.Frame(root, padding=(8, 8, 8, 0))  # two rows: one row does not fit in 700 px
         acts.pack(fill="x")
         for key, (text, _, _) in ACTIONS.items():
             self.btn(acts, text, lambda k=key: self.do(k)).pack(side="left", padx=(0, 4))
-        self.btn(acts, "Установить APK", self.install).pack(side="left", padx=(12, 4))
-        self.btn(acts, "Сохранить APK", self.backup).pack(side="left")
-        self.count = ttk.Label(acts, text="")
-        self.count.pack(side="right")
+        apk = ttk.Frame(root, padding=(8, 4, 8, 8))
+        apk.pack(fill="x")
+        self.btn(apk, "Установить APK", self.install).pack(side="left", padx=(0, 4))
+        self.btn(apk, "Сохранить APK", self.backup).pack(side="left")
 
         lf = ttk.Frame(root, padding=(8, 0, 8, 8))
         lf.pack(fill="x")
-        self.logbox = tk.Text(lf, height=8, state="disabled", wrap="word", relief="flat", borderwidth=1)
-        lsb = ttk.Scrollbar(lf, command=self.logbox.yview)
+        self.logbox = tk.Text(lf, height=6, state="disabled", wrap="word", relief="flat", borderwidth=1)
+        lsb = ttk.Scrollbar(lf, orient="vertical", command=self.logbox.yview)
         self.logbox.configure(yscrollcommand=lsb.set)
         self.logbox.pack(side="left", fill="x", expand=True)
         lsb.pack(side="right", fill="y")
@@ -114,19 +129,22 @@ class App:
         except (RuntimeError, tk.TclError):  # window already closed
             pass
 
-    def task(self, work, done=None):
-        """Run work() in a thread, then done(result) in the UI thread."""
+    def task(self, work, done=None, busy=None):
+        """Run work() in a thread, then done(result) in the UI thread. busy: text shown meanwhile."""
         self.busy += 1
         for b in self.btns:
             b.state(["disabled"])
         self.root.config(cursor="watch")
+        if busy:
+            self.status.config(text=f"Выполняется: {busy}…")
+            core.log(f"Выполняется: {busy}…")
 
         def worker():
             try:
                 res, ok = work(), True
             except Exception as e:
-                res, ok = None, False
-                core.log(f"Ошибка: {e}")
+                res, ok = (str(e) if str(e).startswith("Ошибка") else f"Ошибка: {e}"), False
+                core.log(res)
 
             def finish():
                 self.busy -= 1
@@ -134,7 +152,11 @@ class App:
                     for b in self.btns:
                         b.state(["!disabled"])
                     self.root.config(cursor="")
-                if ok and done:
+                    self.status.config(text=self.hint)
+                if not ok:
+                    self.hint = res
+                    self.status.config(text=res)
+                elif done:
                     done(res)
             self.later(finish)
         threading.Thread(target=worker, daemon=True).start()
@@ -149,11 +171,25 @@ class App:
         i = self.dev.current()
         return self.devs[i][0] if 0 <= i < len(self.devs) and self.devs[i][1] == "device" else None
 
+    def dev_state(self):
+        i = self.dev.current()
+        return self.devs[i][1] if 0 <= i < len(self.devs) else None
+
     def need_serial(self):
         s = self.serial()
         if not s:
-            messagebox.showinfo("ADB Manager", "Нет подключённого устройства. " + self.status.cget("text"))
+            messagebox.showinfo("ADB Manager", HINTS.get(self.dev_state(), HINTS[None]))
         return s
+
+    def report(self, title, fails, reload=True):
+        """After an action: reload the list (or the devices, if the phone is gone), show failures."""
+        if any("not found" in out or "offline" in out for _, out in fails):
+            self.refresh()
+        elif reload:
+            self.load()
+        if fails:
+            lines = [f"{name}: {core.short(out)}" for name, out in fails[:10]]
+            messagebox.showerror(title, f"Не удалось: {len(fails)}.\n\n" + "\n".join(lines))
 
     def selected(self):
         sel = list(self.tree.selection())
@@ -166,7 +202,8 @@ class App:
         if not core.ADB:
             core.ADB = core.find_adb()
         if not core.ADB:
-            self.status.config(text="adb не найден")
+            self.hint = "adb не найден."
+            self.status.config(text=self.hint)
             messagebox.showerror("adb не найден", "Не найден adb.exe (Android SDK Platform-Tools).\n\n"
                                  "Положите adb.exe, AdbWinApi.dll и AdbWinUsbApi.dll в папку программы:\n"
                                  f"{core.base_dir()}\nили добавьте папку platform-tools в PATH.")
@@ -176,7 +213,8 @@ class App:
     def show_devices(self, devs):
         old = self.serial()
         self.devs = devs
-        self.dev["values"] = [f"{m or s} ({s}) — {st}" for s, st, m in devs]
+        self.dev["values"] = [(f"{m} ({s})" if m else s) + f" — {STATES.get(st, st)}"
+                              for s, st, m in devs]
         idx = next((i for i, d in enumerate(devs) if d[0] == old), 0)
         if devs:
             self.dev.current(idx)
@@ -185,13 +223,9 @@ class App:
         self.on_device()
 
     def on_device(self):
-        i = self.dev.current()
-        st = self.devs[i][1] if 0 <= i < len(self.devs) else None
-        hint = {None: "Устройство не найдено. Подключите телефон по USB и включите отладку.",
-                "unauthorized": "Разрешите отладку на телефоне (подтвердите запрос на экране) и нажмите «Обновить».",
-                "offline": "Устройство offline — переподключите кабель и нажмите «Обновить».",
-                "device": "Подключено"}.get(st, f"Состояние: {st}")
-        self.status.config(text=hint)
+        st = self.dev_state()
+        self.hint = HINTS.get(st, f"Состояние устройства: {st}.")
+        self.status.config(text=self.hint)
         if st == "device":
             self.load()
         else:
@@ -212,6 +246,7 @@ class App:
 
     def fill(self):
         q = self.q.get().strip().lower()
+        sel, top = self.tree.selection(), self.tree.yview()[0]  # keep them across reloads
         self.tree.delete(*self.tree.get_children())
         n = 0
         for p in self.pkgs:
@@ -225,6 +260,8 @@ class App:
                              tags=("crit",) if core.is_critical(p["name"]) else ())
             n += 1
         self.count.config(text=f"Приложений: {n}")
+        self.tree.selection_set([i for i in sel if self.tree.exists(i)])
+        self.tree.yview_moveto(top)
 
     # --- actions ---
     def do(self, key):
@@ -232,41 +269,54 @@ class App:
         pkgs = s and self.selected()
         if not pkgs:
             return
-        text, title, fn = ACTIONS[key]
-        if key in ("uninstall", "disable"):
-            lst = "\n".join(pkgs[:15]) + (f"\n… и ещё {len(pkgs) - 15}" if len(pkgs) > 15 else "")
-            if not messagebox.askyesno(title, f"{text} для пользователя ({len(pkgs)} шт.)?\n\n{lst}\n\n"
-                                       "Вернуть можно кнопкой «Восстановить» / «Включить»."):
-                return
+        _, title, fn = ACTIONS[key]
+        if key in CONFIRM:
+            ask, undo = CONFIRM[key]
+            lst = "\n".join(pkgs[:15]) + (f"\n… и ещё {len(pkgs) - 15}." if len(pkgs) > 15 else "")
             crit = [p for p in pkgs if core.is_critical(p)]
-            if crit and not messagebox.askyesno(
+            if crit:  # straight to the strong warning, default "No"
+                ok = messagebox.askyesno(
                     "ВНИМАНИЕ: важные системные приложения",
-                    "Среди выбранных есть критически важные приложения:\n\n" + "\n".join(crit) +
-                    "\n\nЕсли их удалить или отключить, телефон может перестать загружаться "
-                    "(бесконечная перезагрузка) и потребуется сброс до заводских настроек.\n\n"
-                    "Вы точно уверены, что хотите продолжить?", icon="warning", default="no"):
+                    ask.format(n=len(pkgs)) + "\n\nСреди них есть важные системные приложения:\n" +
+                    "\n".join(crit) + "\n\nБез них телефон может перестать загружаться (бесконечная "
+                    "перезагрузка), и понадобится сброс до заводских настроек.\n\n"
+                    "Продолжить на свой риск?", icon="warning", default="no")
+            else:
+                ok = messagebox.askyesno(title, f"{ask.format(n=len(pkgs))}\n\n{lst}\n\n{undo}")
+            if not ok:
                 return
 
         def work():
-            good = 0
+            fails = []
             for p in pkgs:
                 ok, out = fn(s, p)
-                good += ok
-                core.log(f"{title} {p}: {'OK' if ok else 'ОШИБКА'} {out}")
-            core.log(f"{title}: успешно {good} из {len(pkgs)}")
-        self.task(work, lambda r: self.load())
+                core.log(f"{title} {p}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+                fails += [] if ok else [(p, out)]
+            core.log(f"{title}: успешно {len(pkgs) - len(fails)} из {len(pkgs)}.")
+            return fails
+        self.task(work, lambda fails: self.report(title, fails), busy=title)
 
     def install(self):
         s = self.need_serial()
-        paths = s and filedialog.askopenfilenames(title="Выберите APK", filetypes=[("APK", "*.apk")])
+        paths = s and filedialog.askopenfilenames(title="Выберите один или несколько APK",
+                                                  filetypes=[("APK", "*.apk")])
         if not paths:
             return
+        # several files: parts of one split app (install-multiple) or separate apps?
+        groups = [paths] if len(paths) > 1 and messagebox.askyesno(
+            "Установка APK", f"Выбрано файлов: {len(paths)}.\n\nЭто части одного приложения (split APK)?\n\n"
+            "«Да» — установить их вместе как одно приложение.\n«Нет» — установить каждый файл отдельно."
+        ) else [[p] for p in paths]
 
         def work():
-            for p in paths:
-                ok, out = core.install_apk(s, p)
-                core.log(f"Установка {os.path.basename(p)}: {'OK' if ok else 'ОШИБКА'} {out}")
-        self.task(work, lambda r: self.load())
+            fails = []
+            for g in groups:
+                name = ", ".join(os.path.basename(p) for p in g)
+                ok, out = core.install_apk(s, *g)
+                core.log(f"Установка {name}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+                fails += [] if ok else [(name, out)]
+            return fails
+        self.task(work, lambda fails: self.report("Установка APK", fails), busy="Установка APK")
 
     def backup(self):
         s = self.need_serial()
@@ -276,10 +326,23 @@ class App:
             return
 
         def work():
+            fails, saved, split = [], 0, []
             for p in pkgs:
-                ok, out = core.backup(s, p, folder)
-                core.log(f"Сохранение {p}: {'OK' if ok else 'ОШИБКА'} {out}")
-        self.task(work)
+                ok, out, files = core.backup(s, p, folder)
+                saved += len(files)
+                split += [p] if len(files) > 1 else []
+                core.log(f"Сохранение {p}: " + (f"OK, файлов: {len(files)}" if ok else f"ОШИБКА: {core.short(out)}"))
+                fails += [] if ok else [(p, out)]
+            return fails, saved, split
+
+        def done(r):
+            fails, saved, split = r
+            if saved:
+                messagebox.showinfo("Сохранение APK", f"Сохранено файлов: {saved}.\nПапка: {folder}" + (
+                    "\n\nЭти приложения состоят из нескольких APK (split):\n" + "\n".join(split) +
+                    "\nДля установки нужны все их файлы: выберите их вместе в «Установить APK»." if split else ""))
+            self.report("Сохранение APK", fails, reload=False)
+        self.task(work, done, busy="Сохранение APK")
 
     # --- theme and updates ---
     def apply_theme(self):
@@ -300,6 +363,10 @@ class App:
         st.configure("Treeview.Heading", background=c["btn"], foreground=c["fg"])
         st.map("Treeview", background=[("selected", c["sel"])], foreground=[("selected", "#ffffff")])
         st.map("Treeview.Heading", background=[("active", c["sel"])])
+        st.configure("Vertical.TScrollbar", background=c["btn"], troughcolor=c["bg"], bordercolor=c["bg"],
+                     lightcolor=c["btn"], darkcolor=c["btn"], arrowcolor=c["fg"])
+        st.map("Vertical.TScrollbar", background=[("disabled", c["bg"]), ("active", c["sel"])],
+               arrowcolor=[("disabled", c["btn"])])
         self.root.configure(bg=c["bg"])
         for cb in (self.dev, self.kind):  # option_add would miss already-created dropdowns
             lb = cb.tk.eval(f"ttk::combobox::PopdownWindow {cb}") + ".f.l"
@@ -319,18 +386,24 @@ class App:
 
     def auto_update(self):
         r = core.check_update()
-        if r:
+        if isinstance(r, tuple):  # silent unless there is something new
             self.later(self.offer_update, r)
 
     def manual_update(self):
-        self.task(core.check_update, lambda r: self.offer_update(r) if r else messagebox.showinfo(
-            "Обновления", f"Новых версий нет (у вас {core.VERSION}) или нет соединения с интернетом."))
+        msgs = {"latest": f"У вас последняя версия ({core.VERSION}).",
+                "offline": "Нет соединения с интернетом. Проверьте подключение и попробуйте снова.",
+                "error": "Не удалось получить список версий с GitHub (ошибка сервера или релизов пока нет). "
+                         "Попробуйте позже."}
+        self.task(core.check_update, lambda r: self.offer_update(r) if isinstance(r, tuple) else (
+            messagebox.showinfo if r == "latest" else messagebox.showwarning)("Обновления", msgs[r]),
+            busy="Проверка обновлений")
 
     def offer_update(self, r):
         ver, url = r
         if messagebox.askyesno("Обновление", f"Доступна новая версия {ver} (у вас {core.VERSION}).\n\nОбновить сейчас?"):
             core.log(f"Обновление до {ver}")
-            self.task(lambda: core.download_update(url), lambda quit_: quit_ and self.root.destroy())
+            self.task(lambda: core.download_update(url), lambda quit_: quit_ and self.root.destroy(),
+                      busy="Загрузка обновления")
 
 
 if __name__ == "__main__":

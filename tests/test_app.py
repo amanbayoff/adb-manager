@@ -48,9 +48,12 @@ def gui(monkeypatch, tmp_path):
     answers = []
     monkeypatch.setattr(app.messagebox, "askyesno", lambda t, m, **k: asks.append(t) or answers.pop(0))
     monkeypatch.setattr(app.messagebox, "showinfo", lambda *a, **k: infos.append(a))
-    monkeypatch.setattr(app.messagebox, "showerror", lambda *a, **k: infos.append(a))
+    monkeypatch.setattr(app.messagebox, "showerror", lambda *a, **k: infos.append(("error",) + a))
+    monkeypatch.setattr(app.messagebox, "showwarning", lambda *a, **k: infos.append(("warning",) + a))
     a = app.App(root)
-    a.t = dict(root=root, calls=calls, asks=asks, infos=infos, answers=answers, tmp=tmp_path)
+    a.t = dict(root=root, calls=calls, asks=asks, infos=infos, answers=answers, tmp=tmp_path, table=dict(TABLE))
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or a.t["table"].get(
+        " ".join(args), (True, "Success")))
     pump(a)
     yield a
     root.destroy()
@@ -64,7 +67,8 @@ def pump(a):
 
 def test_smoke_list_search_uninstall_theme(gui):
     t = gui.t
-    assert gui.serial() == "S" and gui.status.cget("text") == "Подключено"
+    assert gui.serial() == "S" and gui.status.cget("text") == "Подключено."
+    assert gui.dev.get() == "Pixel 7 (S) — подключено"
     assert gui.tree.get_children() == ("com.user.app",)
     gui.kind.set("Все")
     gui.load()
@@ -80,20 +84,21 @@ def test_smoke_list_search_uninstall_theme(gui):
     t["answers"][:] = [True]
     gui.do("uninstall")
     pump(gui)
-    assert len(t["asks"]) == 1
+    assert len(t["asks"]) == 1 and not t["infos"]
     assert ["-s", "S", "shell", "pm", "uninstall", "-k", "--user", "0", "com.vendor.bloat"] in t["calls"]
     log = (t["tmp"] / "adb-manager.log").read_text(encoding="utf-8")
     assert "Удаление com.vendor.bloat: OK" in log and "успешно 1 из 1" in gui.logbox.get("1.0", "end")
+    assert "Выполняется: Удаление…" in log and gui.status.cget("text") == "Подключено."
 
-    # critical app: second warning; "no" there means nothing runs
+    # critical app: the first dialog is already the strong warning; "no" means nothing runs
     gui.q.set("")
     gui.tree.selection_set("com.android.systemui")
     t["asks"].clear()
-    t["answers"][:] = [True, False]
+    t["answers"][:] = [False]
     n = len(t["calls"])
     gui.do("disable")
     pump(gui)
-    assert len(t["asks"]) == 2 and "ВНИМАНИЕ" in t["asks"][1] and len(t["calls"]) == n
+    assert len(t["asks"]) == 1 and "ВНИМАНИЕ" in t["asks"][0] and len(t["calls"]) == n
 
     # restore never asks
     t["asks"].clear()
@@ -153,7 +158,7 @@ def test_action_without_device_explains(gui):
     gui.devs = []
     gui.dev.set("")
     gui.do("uninstall")
-    assert "Нет подключённого устройства" in gui.t["infos"][-1][1]
+    assert gui.t["infos"][-1][1] == app.HINTS[None]
 
 
 def test_worker_error_logged_and_buttons_back(gui):
@@ -162,6 +167,7 @@ def test_worker_error_logged_and_buttons_back(gui):
     gui.task(boom, lambda r: pytest.fail("done must not run"))
     pump(gui)
     assert "Ошибка: adb exploded" in gui.logbox.get("1.0", "end")
+    assert gui.status.cget("text") == "Ошибка: adb exploded"
     assert gui.btns[0].instate(["!disabled"])
 
 
@@ -171,3 +177,132 @@ def test_real_thread_under_mainloop(gui, monkeypatch):
     gui.root.after(1500, gui.root.quit)
     gui.root.mainloop()
     assert gui.tree.get_children() == ("com.user.app",) and gui.busy == 0
+
+
+def ask_log(monkeypatch, answer=True):
+    seen = []
+    monkeypatch.setattr(app.messagebox, "askyesno", lambda t, m, **k: seen.append((t, m, k)) or answer)
+    return seen
+
+
+def test_confirm_wording(gui, monkeypatch):
+    seen = ask_log(monkeypatch, False)
+    gui.tree.selection_set("com.user.app")
+    gui.do("uninstall")
+    gui.do("disable")
+    (t1, m1, _), (t2, m2, _) = seen
+    assert "для пользователя" not in m1 + m2
+    assert m1.startswith("Удалить выбранные приложения (1)?") and "«Восстановить»" in m1 and "«Включить»" not in m1
+    assert m2.startswith("Отключить выбранные приложения (1)?") and "«Включить»" in m2 and "Восстановить" not in m2
+    seen.clear()
+    gui.kind.set("Все")
+    gui.load()
+    pump(gui)
+    gui.tree.selection_set(["com.user.app", "com.android.systemui"])
+    gui.do("uninstall")
+    assert len(seen) == 1 and seen[0][2] == {"icon": "warning", "default": "no"}
+    assert "com.android.systemui" in seen[0][1] and "(2)" in seen[0][1]
+
+
+def test_action_failure_dialog_and_device_gone(gui, monkeypatch):
+    ask_log(monkeypatch)
+    t = gui.t
+    t["table"]["-s S shell pm uninstall -k --user 0 com.user.app"] = (True, "Failure [DELETE_FAILED_USER_RESTRICTED]")
+    gui.tree.selection_set("com.user.app")
+    gui.do("uninstall")
+    pump(gui)
+    kind, title, msg = t["infos"][-1]
+    assert kind == "error" and "DELETE_FAILED_USER_RESTRICTED" in msg and "Не удалось: 1." in msg
+    assert "ОШИБКА: Failure [DELETE_FAILED_USER_RESTRICTED]" in gui.logbox.get("1.0", "end")
+    # phone unplugged: error dialog, then the device list is refreshed
+    t["table"]["-s S shell pm uninstall -k --user 0 com.user.app"] = (False, "adb: device 'S' not found")
+    t["table"]["devices -l"] = (True, "List of devices attached\n\n")
+    gui.tree.selection_set("com.user.app")
+    gui.do("uninstall")
+    pump(gui)
+    assert t["infos"][-1][0] == "error" and gui.status.cget("text") == app.HINTS[None]
+    assert not any(c[-3:] == ["pm", "list", "packages"] for c in t["calls"][-3:])  # no futile reload
+    assert gui.dev.get() == "" and not gui.tree.get_children()
+
+
+def test_adb_server_error_shown(gui):
+    gui.t["table"]["devices -l"] = (False, "error: could not install *smartsocket* listener: cannot bind")
+    gui.refresh()
+    pump(gui)
+    assert gui.status.cget("text").startswith("Ошибка adb: error: could not install")
+
+
+def test_device_labels_russian(gui):
+    gui.show_devices([("S", "device", "Pixel 7"), ("X9", "unauthorized", ""), ("Y", "offline", "")])
+    assert list(gui.dev["values"]) == ["Pixel 7 (S) — подключено", "X9 — нет разрешения", "Y — не в сети"]
+
+
+def test_selection_and_scroll_kept_after_reload(gui):
+    gui.pkgs = [{"name": f"com.p{i:03}", "system": False, "disabled": False, "removed": False} for i in range(200)]
+    gui.fill()
+    gui.root.update()
+    gui.tree.selection_set(["com.p150", "com.p151"])
+    gui.tree.yview_moveto(0.7)
+    top = gui.tree.yview()[0]
+    gui.fill()
+    assert gui.tree.selection() == ("com.p150", "com.p151") and abs(gui.tree.yview()[0] - top) < 0.01
+
+
+def test_install_multiple_split(gui, monkeypatch):
+    monkeypatch.setattr(app.filedialog, "askopenfilenames", lambda **k: ("/x/Мои файлы/base.apk", "/x/split_a.apk"))
+    ask_log(monkeypatch, True)
+    gui.install()
+    pump(gui)
+    assert ["-s", "S", "install-multiple", "-r", "/x/Мои файлы/base.apk", "/x/split_a.apk"] in gui.t["calls"]
+    ask_log(monkeypatch, False)
+    gui.install()
+    pump(gui)
+    assert ["-s", "S", "install", "-r", "/x/split_a.apk"] in gui.t["calls"]
+
+
+def test_backup_reports_split_files(gui, monkeypatch, tmp_path):
+    monkeypatch.setattr(app.filedialog, "askdirectory", lambda **k: str(tmp_path))
+    gui.t["table"]["-s S shell pm path com.user.app"] = (True, "package:/data/app/u/base.apk\npackage:/data/app/u/split_config.ru.apk")
+    gui.tree.selection_set("com.user.app")
+    gui.backup()
+    pump(gui)
+    msg = gui.t["infos"][-1][1]
+    assert "Сохранено файлов: 2." in msg and "com.user.app" in msg and "Установить APK" in msg
+
+
+@pytest.mark.parametrize("res,kind,text", [("latest", None, "последняя версия"),
+                                           ("offline", "warning", "Нет соединения"),
+                                           ("error", "warning", "ошибка сервера")])
+def test_manual_update_messages(gui, monkeypatch, res, kind, text):
+    monkeypatch.setattr(core, "check_update", lambda current=None: res)
+    gui.manual_update()
+    pump(gui)
+    last = gui.t["infos"][-1]
+    assert text in last[-1] and (last[0] == kind if kind else last[0] == "Обновления")
+
+
+def test_auto_update_silent(gui, monkeypatch):
+    for r in ("latest", "offline", "error"):
+        monkeypatch.setattr(core, "check_update", lambda current=None: r)
+        gui.auto_update()
+        pump(gui)
+    assert not gui.t["infos"]
+
+
+def test_dark_scrollbars(gui):
+    gui.toggle_theme()
+    d = app.THEMES["dark"]
+    assert gui.style.lookup("Vertical.TScrollbar", "background") == d["btn"]
+    assert gui.style.lookup("Vertical.TScrollbar", "background", ["disabled"]) == d["bg"]
+
+
+@pytest.mark.parametrize("size", ["920x640", "700x480"])
+def test_everything_fits(gui, size):
+    gui.status.config(text="Нет разрешения: подтвердите запрос на экране телефона и нажмите «Обновить».")
+    gui.root.geometry(size)
+    pump(gui)
+    w = gui.root.winfo_width()
+    for b in gui.btns + [gui.count, gui.status]:  # mapped, not squeezed, not past the right edge
+        assert b.winfo_ismapped() and b.winfo_width() >= b.winfo_reqwidth(), b.cget("text")
+        assert b.winfo_rootx() + b.winfo_width() <= gui.root.winfo_rootx() + w, b.cget("text")
+    assert gui.tree.winfo_height() > 60
