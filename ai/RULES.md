@@ -54,10 +54,11 @@ Egasi ko'pincha Claude Project maslahatchisi yozgan promptni yuboradi. Uni `<rol
 - Ish branch'da qilinadi, keyin PR va merge. Commit va PR matni o'zbekcha.
 - Release (faqat foydalanuvchi ruxsatidan keyin):
   1. `adbcore.VERSION`ni oshir (tuzatish: 1.0.1, yangi funksiya: 1.1.0).
-  2. `## [Chiqmagan]`ni `## [X.Y.Z] - YYYY-MM-DD` deb nomla, tepasiga yangi bo'sh `## [Chiqmagan]` qo'sh.
-  3. Buni PR orqali merge qil.
-  4. Teg qo'y va push qil: `vX.Y.Z`. Agar teg push bloklansa, GitHub release'ni API orqali `main`dan `vX.Y.Z` teg bilan yarat (`POST /repos/{owner}/{repo}/releases`) yoki build'ni qo'lda ishga tushir (`workflow_dispatch`, `tag` = `vX.Y.Z`). Bu ham ishlamasa, foydalanuvchiga qanday qilishni ayt.
-  5. CI tugashini kut. Release'da `adb-manager-setup.exe`, `adb-manager.exe` va `adb-manager-windows.zip` borligini tekshir va havolani ber.
+  2. `updater.WHATS_NEW`ga shu versiya uchun ruscha "Что нового" matnini yoz (foydalanuvchi tilida, qisqa). Bo'lmasa release build to'xtaydi.
+  3. `## [Chiqmagan]`ni `## [X.Y.Z] - YYYY-MM-DD` deb nomla, tepasiga yangi bo'sh `## [Chiqmagan]` qo'sh.
+  4. Buni PR orqali merge qil.
+  5. Teg qo'y va push qil: `vX.Y.Z`. Agar teg push bloklansa, GitHub release'ni API orqali `main`dan `vX.Y.Z` teg bilan yarat (`POST /repos/{owner}/{repo}/releases`) yoki build'ni qo'lda ishga tushir (`workflow_dispatch`, `tag` = `vX.Y.Z`). Bu ham ishlamasa, foydalanuvchiga qanday qilishni ayt.
+  6. CI tugashini kut. Release'da `adb-manager-setup.exe`, `adb-manager.exe`, `adb-manager.exe.json` va `adb-manager-windows.zip` borligini tekshir va havolani ber.
 - Teg versiyasi `adbcore.VERSION` bilan bir xil bo'lishi shart, aks holda yangilanish funksiyasi ishlamaydi.
 - Har bir release'da Inno Setup o'rnatuvchisi (`installer.iss`) bo'lishi shart.
 - Build xato bersa, tuzat. Ikki marta tuzalmasa, to'xta va foydalanuvchiga ayt.

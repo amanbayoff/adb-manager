@@ -9,6 +9,7 @@ CLI for CI:  python updater.py manifest dist/adb-manager.exe dist/adb-manager.ex
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import urllib.parse
@@ -137,9 +138,11 @@ def build(manifest, old, have, cache):
 
 def install(exe, data, selftest=True):
     """Swap the running exe (Windows allows renaming it), self-test the new one, roll back on failure."""
+    exe = os.path.abspath(exe)  # a bare name would be looked up in PATH when started
     new, old = exe + ".new", exe + ".old"
     with open(new, "wb") as f:
         f.write(data)
+    shutil.copymode(exe, new)  # keep the executable bit (non-Windows)
     if os.path.exists(old):
         os.remove(old)
     os.replace(exe, old)

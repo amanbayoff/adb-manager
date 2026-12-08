@@ -34,5 +34,7 @@ Qarorlar (egasi tasdiqlagan):
 - 3-bosqich: kod; 2-agent 6 xato, 3-agent 5 muammo (1 muhim — fastboot tasdiqni chetlab o'tish, 2-agent tuzatgan) tuzatildi. PR #13 merge qilindi.
 - 4-bosqich: kod, LICENSE; 2-agent 3 xato, 3-agent 5 muammo (1 muhim: katta shriftda tugmalar yo'qolardi → shrift 8–10) tuzatildi. updater.py + testlar + build.yml manifest ham shu PR'da (app'ga hali ulanmagan). Keyingi: PR, CI, merge, so'ng 5-bosqich (app'ga ulash, Что нового).
 
+- 5-bosqich (stage5 lokal branch, PR #14 merge'dan keyin ccr branch'ga): updater app'ga ulandi, Что нового, README/CHANGELOG/RULES. Real Linux PyInstaller e2e: delta 4.1% (0.53/13 MB), selftest va rollback ishladi. Keyingi: PR #14 merge, 2-/3-agent, PR, keyin release.
+
 ## To'xtash
 (hozircha yo'q)

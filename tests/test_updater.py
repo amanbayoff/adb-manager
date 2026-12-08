@@ -142,3 +142,13 @@ def test_bad_manifest(env):
 def test_whats_new_has_current_version():
     import adbcore
     assert adbcore.VERSION in updater.WHATS_NEW or adbcore.VERSION == "1.0.0"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="shell script stands in for the exe")
+def test_install_keeps_exec_bit_and_relative_path(tmp_path, monkeypatch):
+    exe = tmp_path / "app.exe"
+    exe.write_text("#!/bin/sh\nexit 1\n")
+    exe.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    updater.install("app.exe", b"#!/bin/sh\nexit 0\n")  # new version passes its self-test
+    assert exe.read_bytes() == b"#!/bin/sh\nexit 0\n" and os.access(exe, os.X_OK)

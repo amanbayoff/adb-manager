@@ -101,7 +101,11 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 
 ## Yangilash
 
-Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки** bo'limidagi **Проверить сейчас** — "у вас последняя версия", "нет соединения" yoki GitHub xatosi haqida aniq javob beradi. Rozilik bersangiz, yangi `adb-manager.exe` yuklab olinadi, eski fayl almashtiriladi va dastur qayta ishga tushadi.
+Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки** bo'limidagi **Проверить сейчас** — "у вас последняя версия", "нет соединения" yoki GitHub xatosi haqida aniq javob beradi. Rozilik bersangiz, yangilanish yuklab olinadi va dastur qayta ishga tushadi.
+
+**Faqat o'zgargan qismlar yuklanadi (delta).** Har bir release'da `adb-manager.exe.json` manifesti bor: exe bo'laklarga bo'lingan va har birining SHA-256 qiymati yozilgan. Dastur o'z exe faylini xuddi shunday bo'laklaydi, bor bo'laklarni qayta ishlatadi va faqat yetishmaganlarini yuklaydi (odatda bir necha foiz; sinovda 13 MB dan 0.5 MB). Yuklash uzilsa, keyingi safar qolgan joyidan davom etadi. Har bir bo'lak va yig'ilgan fayl tekshiriladi, mos kelmasa hech narsa o'rnatilmaydi. Yangi versiya avval o'zini sinaydi (`--selftest`); ishga tushmasa, eski versiya qaytariladi. Faqat GitHub'ning HTTPS manzillaridan yuklanadi. Manifest bo'lmagan eski release'lar uchun butun fayl yuklanadi (1.0.0 dan 1.1.0 ga o'tishda ham shunday).
+
+Yangilangandan keyin birinchi ishga tushishda bir marta "Что нового" oynasi chiqadi.
 
 ## Manba koddan ishga tushirish
 
