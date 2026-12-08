@@ -51,7 +51,7 @@ T = {
                    "{e} Dasturni qayta ishga tushiring yoki adb ishlatayotgan boshqa dasturlarni yoping."),
 
     # overview
-    "ov.title": ("Обзор устройства", "Qurilma haqida umumiy"),
+    "ov.title": ("Обзор устройства", "Qurilma haqida umumiy ma'lumot"),
     "ov.sub": ("Управляйте Android-устройством легко", "Android qurilmangizni oson boshqaring"),
     "ov.device": ("Устройство", "Qurilma"),
     "ov.android": ("Версия Android", "Android versiyasi"),

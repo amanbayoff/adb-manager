@@ -262,15 +262,18 @@ class App:
         inner = ttk.Frame(cv, style="Bg.TFrame")
         win = cv.create_window(0, 0, window=inner, anchor="nw")
         cv.configure(yscrollcommand=sb.set)
-        sb.pack(side="right", fill="y")
-        cv.pack(side="left", fill="both", expand=True)
+        cv.pack(fill="both", expand=True)
 
         def fit(e=None):
             self.layout_overview(cv.winfo_width() < 620)
             inner.update_idletasks()  # reqheight of the new layout, not of the old one
+            need = inner.winfo_reqheight() > cv.winfo_height()
             h = max(inner.winfo_reqheight(), cv.winfo_height())  # fits: fill the view, the last table grows
-            cv.itemconfigure(win, width=cv.winfo_width(), height=h)
-            cv.configure(scrollregion=(0, 0, cv.winfo_width(), h))
+            # scrollbar laid over the canvas edge, only when needed: packing it would resize the canvas (loop)
+            sb.place(in_=cv, relx=1, relheight=1, anchor="ne") if need else sb.place_forget()
+            w = cv.winfo_width() - (sb.winfo_reqwidth() + 2 if need else 0)
+            cv.itemconfigure(win, width=w, height=h)
+            cv.configure(scrollregion=(0, 0, w, h))
         cv.bind("<Configure>", fit)
 
         def wheel(e):
@@ -323,7 +326,7 @@ class App:
         ttk.Label(info, text=t("ov.info"), font=self.fonts["bold"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
         for r, key in enumerate(("model", "serial", "android", "rom", "conn"), 1):
             ttk.Label(info, text=t("prop." + key) + ":", style="Dim.TLabel").grid(row=r, column=0, sticky="w", padx=(0, 10))
-            self.ov["i." + key] = ttk.Label(info, text="—")
+            self.ov["i." + key] = ttk.Label(info, text="—", wraplength=200)  # long ROM names wrap
             self.ov["i." + key].grid(row=r, column=1, sticky="w")
         quick = self.ov_quick = ttk.Frame(mid, style="Card.TFrame", padding=(12, 8))
         ttk.Label(quick, text=t("ov.quick"), font=self.fonts["bold"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
