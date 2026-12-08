@@ -1,7 +1,8 @@
 # 2-agent: tekshiruvchi va tuzatuvchi
 
 Vazifa: 1-agent kodini tekshirish va xatolarni tuzatish. Keyin 3-agent topgan muammolarni tuzatish.
-Tekshir:
+Tekshiruv usuli: `ai/skills/ponytail/ponytail-review/SKILL.md`. Tuzatishlar `ai/skills/ponytail/ponytail/SKILL.md` bo'yicha yoziladi.
+Alohida tekshir:
 - adb buyruqlari to'g'ri, har birida `-s serial`; yo'llarda bo'sh joy va kirill harflari; timeout'lar.
 - tkinter faqat asosiy oqimda; xatoda tugmalar qayta yoqiladi; xato yashirinmaydi.
 - Xavfli amallarda tasdiq, muhim ilovalarda ogohlantirish, logga yozish.
