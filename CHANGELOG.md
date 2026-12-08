@@ -14,3 +14,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - Xavfli amaldan oldin tasdiq, muhim tizim ilovalarida ogohlantirish, amallar logi.
 - Tungi va kunduzgi rejim.
 - Yangilanishni tekshirish va o'rnatish (GitHub Releases).
+- Split APK: bir nechta faylni birga o'rnatish va saqlash.
+- Xato bo'lsa, sababi bilan oyna chiqadi; uzoq amallarda "Выполняется…" holati ko'rinadi.
+- Dastur papkasiga yozib bo'lmasa, sozlamalar va log %APPDATA%\adb-manager papkasiga yoziladi.
+- Muhim ilova ogohlantirishida tanlangan barcha ilovalar ko'rsatiladi, muhimlari belgilangan; adb ishlamasa qurilma ro'yxati tozalanadi va nima qilish kerakligi yoziladi; xato oynasida xato kodi uzun yo'l sababli kesilmaydi.

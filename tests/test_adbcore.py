@@ -89,8 +89,8 @@ def test_other_actions_commands(fake_run):
 def test_backup_pull_commands(fake_run, tmp_path):
     table, calls = fake_run
     table["-s S shell pm path com.x"] = (True, "package:/data/app/x/base.apk\npackage:/data/app/x/split_config.ru.apk")
-    ok, _ = core.backup("S", "com.x", str(tmp_path))
-    assert ok
+    ok, _, saved = core.backup("S", "com.x", str(tmp_path))
+    assert ok and len(saved) == 2
     assert calls[1:] == [["-s", "S", "pull", "/data/app/x/base.apk", os.path.join(str(tmp_path), "com.x.apk")],
                          ["-s", "S", "pull", "/data/app/x/split_config.ru.apk",
                           os.path.join(str(tmp_path), "com.x-split_config.ru.apk")]]
@@ -142,14 +142,23 @@ def test_check_update_newer(monkeypatch):
 
 def test_check_update_same(monkeypatch):
     fake_release(monkeypatch, "v1.0.0")
-    assert core.check_update("1.0.0") is None
+    assert core.check_update("1.0.0") == "latest"
 
 
 def test_check_update_network_error(monkeypatch):
     def boom(*a, **k):
         raise OSError("no network")
     monkeypatch.setattr(core.urllib.request, "urlopen", boom)
-    assert core.check_update() is None
+    assert core.check_update() == "offline"
+
+
+def test_check_update_github_403_and_bad_json(monkeypatch):
+    def forbidden(*a, **k):
+        raise core.urllib.error.HTTPError("u", 403, "rate limit", {}, None)
+    monkeypatch.setattr(core.urllib.request, "urlopen", forbidden)
+    assert core.check_update() == "error"
+    monkeypatch.setattr(core.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"<html>"))
+    assert core.check_update() == "error"
 
 
 def test_pm_failure_raises_not_all_removed(fake_run):
@@ -178,18 +187,16 @@ def test_long_timeouts_and_pull_trusts_exit_code(monkeypatch, tmp_path):
     assert ("install", 1800) in seen and ("pull", 1800) in seen
 
 
-def test_devices_failure_logged(fake_run, monkeypatch):
-    lines = []
-    monkeypatch.setattr(core, "on_log", lines.append)
-    monkeypatch.setattr(core, "base_dir", lambda: "/nonexistent-dir")
-    fake_run[0]["devices -l"] = (False, "cannot connect to daemon")
-    assert core.devices() == [] and "cannot connect to daemon" in lines[-1]
+def test_devices_adb_failure_is_an_error_not_no_device(fake_run):
+    fake_run[0]["devices -l"] = (False, "* daemon not running\nerror: could not install *smartsocket* listener")
+    with pytest.raises(RuntimeError, match="^Ошибка adb: error: could not install"):
+        core.devices()
 
 
 def test_ver_edge_cases(monkeypatch):
     assert core.ver("1.0.10") > core.ver("1.0.9")
     fake_release(monkeypatch, "nightly")
-    assert core.check_update("1.0.0") is None
+    assert core.check_update("1.0.0") == "latest"
 
 
 def test_download_update_not_frozen_opens_browser(monkeypatch):
@@ -214,3 +221,40 @@ def test_download_update_bat_in_parenthesized_dir(monkeypatch, tmp_path):
     bat = (d / "adb-manager-update.bat").read_text(encoding="utf-8")
     assert f'move /y "{exe[:-4]}.new.exe" "{exe}"' in bat and f'start "" "{exe}"' in bat and 'del "%~f0"' in bat
     assert (d / "adb-manager.new.exe").read_bytes() == b"MZ"
+
+
+def test_short():
+    assert core.short("Performing Streamed Install\nadb: failed to install a.apk: Failure [INSTALL_FAILED_OLDER_SDK]\n") \
+        == "adb: failed to install a.apk: Failure [INSTALL_FAILED_OLDER_SDK]"
+    assert core.short("x: 1 file pulled\r\n\r\n") == "x: 1 file pulled"
+    assert core.short("") == "" and len(core.short("a" * 500)) == 201
+
+
+def test_install_multiple_for_split(fake_run):
+    _, calls = fake_run
+    core.install_apk("S", "C:\\Мои файлы\\base.apk", "C:\\Мои файлы\\split_config.arm64_v8a.apk")
+    assert calls[-1] == ["-s", "S", "install-multiple", "-r", "C:\\Мои файлы\\base.apk",
+                         "C:\\Мои файлы\\split_config.arm64_v8a.apk"]
+
+
+def test_data_dir_falls_back_when_exe_dir_readonly(monkeypatch, tmp_path):
+    ro = tmp_path / "ro"
+    ro.mkdir()
+    monkeypatch.setattr(core, "base_dir", lambda: str(ro))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    real_open = open
+    monkeypatch.setattr("builtins.open", lambda f, *a, **k: (_ for _ in ()).throw(PermissionError(f))
+                        if str(f).startswith(str(ro)) else real_open(f, *a, **k))
+    assert core.data_dir() == str(tmp_path / "appdata" / "adb-manager")
+    monkeypatch.setattr(core, "on_log", None)
+    core.log("hello")
+    assert "hello" in (tmp_path / "appdata" / "adb-manager" / "adb-manager.log").read_text(encoding="utf-8")
+
+
+def test_short_keeps_error_code_after_long_path():
+    path = "C:\\Users\\Пользователь\\Downloads\\" + "очень длинное имя " * 12 + ".apk"
+    out = f"Performing Streamed Install\nadb: failed to install {path}: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]"
+    assert core.short(out).startswith("…Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]")
+    pull = f"adb: error: cannot create '{path}': Permission denied"
+    assert core.short(pull).startswith("…error: cannot create")
+    assert core.short("Failure [X] " + "y" * 300).startswith("Failure [X]")

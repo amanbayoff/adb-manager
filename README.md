@@ -6,8 +6,8 @@ Nima qila oladi:
 - ulangan telefonni va uning holatini ko'rsatadi (ulangan / ruxsat berilmagan / offline);
 - ilovalar ro'yxati: foydalanuvchi, tizim, o'chirilgan (muzlatilgan), olib tashlangan yoki hammasi; nomi bo'yicha qidiruv;
 - tanlangan ilovalarni **o'chirish** (`pm uninstall --user 0`), **qaytarish**, **muzlatish** (o'chirib qo'yish) va **yoqish**;
-- APK faylni telefonga **o'rnatish** va ilovaning APK nusxasini kompyuterga **saqlash**;
-- har bir amal ekrandagi log paneliga va `adb-manager.log` fayliga yoziladi;
+- APK faylni telefonga **o'rnatish** (bir nechta fayl yoki split APK ham) va ilovaning APK nusxasini kompyuterga **saqlash**;
+- har bir amal ekrandagi log paneliga va `adb-manager.log` fayliga yoziladi (pastda qarang: [Log va sozlamalar](#log-va-sozlamalar));
 - tungi va kunduzgi mavzu; yangilanishni tekshirish.
 
 Dastur interfeysi rus tilida.
@@ -28,7 +28,7 @@ Agar faqat `adb-manager.exe` ni yuklasangiz, `adb.exe` va ikki DLL faylni (Googl
 4. **USB orqali tuzatish** (USB debugging) ni yoqing.
 5. Telefonni kabel bilan kompyuterga ulang va telefonda chiqqan oynada **ruxsat bering** ("Doim ruxsat berish" belgisini qo'yish mumkin).
 
-Agar dasturda "Разрешите отладку на телефоне" yozuvi chiqsa — telefon ekranidagi so'rovni tasdiqlang va **Обновить** tugmasini bosing.
+Agar qurilma yonida "нет разрешения" va "Нет разрешения: подтвердите запрос на экране телефона…" yozuvi chiqsa — telefon ekranidagi so'rovni tasdiqlang va **Обновить** tugmasini bosing. "не в сети" bo'lsa — kabelni qayta ulang.
 
 ## Foydalanish
 
@@ -37,17 +37,27 @@ Agar dasturda "Разрешите отладку на телефоне" yozuvi c
 3. Ro'yxatdan bir yoki bir nechta ilovani belgilang (Ctrl/Shift bilan).
 4. Kerakli tugmani bosing: **Удалить**, **Восстановить**, **Отключить**, **Включить**, **Установить APK**, **Сохранить APK**.
 
+Amal bajarilayotganda yuqorida "Выполняется: …" yozuvi turadi. Biror ilova bo'yicha xato bo'lsa, qisqa sababi bilan oyna chiqadi.
+
+### Split APK
+
+Ba'zi ilovalar bir nechta APK fayldan iborat (split). **Сохранить APK** ularning hammasini saqlaydi va nechta fayl saqlanganini aytadi. Qayta o'rnatish uchun **Установить APK** da shu ilovaning barcha fayllarini birga tanlang va "Это части одного приложения (split APK)?" savoliga **Да** deb javob bering (`adb install-multiple`). **Нет** — har bir fayl alohida ilova sifatida o'rnatiladi.
+
 ### Qaytarish
 
 Ilova faqat joriy foydalanuvchi uchun o'chiriladi, telefon xotirasidan butunlay yo'qolmaydi. Qaytarish uchun **Показать → Удалённые** ni tanlang, ilovani belgilang va **Восстановить** ni bosing. Muzlatilgan ilova **Включить** bilan yoqiladi. Nima o'chirilganini `adb-manager.log` faylidan ko'rish mumkin. Zavod sozlamalariga qaytarish (factory reset) ham barcha tizim ilovalarini qaytaradi.
 
 ## Ogohlantirish
 
-Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizmatlari, klaviatura, `com.android.providers.*` va boshqalar) telefon ishlashi uchun zarur. Ro'yxatda ular qizil rangda ko'rsatiladi. Ularni o'chirsangiz yoki muzlatsangiz, telefon **yuklanmay qolishi** (bootloop) mumkin — dastur buning uchun alohida ogohlantirish chiqaradi va ikkinchi tasdiqni so'raydi. Nima qilayotganingizni bilmasangiz, ularga tegmang. Barcha amallar o'z xavf-xataringizga.
+Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizmatlari, klaviatura, `com.android.providers.*` va boshqalar) telefon ishlashi uchun zarur. Ro'yxatda ular qizil rangda ko'rsatiladi. Ularni o'chirsangiz yoki muzlatsangiz, telefon **yuklanmay qolishi** (bootloop) mumkin — tanlanganlar orasida shunday ilova bo'lsa, dastur darhol "ВНИМАНИЕ" ogohlantirishini chiqaradi (standart javob — **Нет**). Nima qilayotganingizni bilmasangiz, ularga tegmang. Barcha amallar o'z xavf-xataringizga.
+
+## Log va sozlamalar
+
+`adb-manager.log` (amallar tarixi) va `settings.json` (mavzu) dastur papkasida saqlanadi. Agar u papkaga yozib bo'lmasa (masalan, `C:\Program Files`), ular `%APPDATA%\adb-manager` papkasiga yoziladi (Windows'da Win+R → `%APPDATA%\adb-manager`).
 
 ## Yangilash
 
-Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки → Проверить обновления**. Rozilik bersangiz, yangi `adb-manager.exe` yuklab olinadi, eski fayl almashtiriladi va dastur qayta ishga tushadi.
+Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки → Проверить обновления** — "у вас последняя версия", "нет соединения" yoki GitHub xatosi haqida aniq javob beradi. Rozilik bersangiz, yangi `adb-manager.exe` yuklab olinadi, eski fayl almashtiriladi va dastur qayta ishga tushadi.
 
 ## Manba koddan ishga tushirish
 
