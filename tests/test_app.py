@@ -1121,3 +1121,68 @@ def test_apps_critical_mark_size_column_and_undo_text(gui):
     ys = {b.winfo_y() for b in gui.tabs.values()}
     first = [b for b in gui.tabs.values() if b.winfo_y() == min(ys)]
     assert first[0].winfo_x() == 0 and all(b.winfo_ismapped() for b in gui.tabs.values())
+
+
+LS_SD = ("total 8\ndrwxrwx--x 4 root sdcard_rw 3488 2024-05-01 10:00 .\n"
+         "drwxrwx--x 2 root sdcard_rw 3488 2024-05-01 10:00 DCIM\n"
+         "-rw-rw---- 1 root sdcard_rw 2500000 2024-05-02 11:30 song.mp3\n"
+         "-rw-rw---- 1 root sdcard_rw 1200 2024-05-02 11:31 note.txt\n")
+
+
+def test_files_page_browse_search_upload_download(gui, monkeypatch, tmp_path):
+    tb = gui.t["table"]
+    tb["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    tb["-s S shell ls -la /sdcard/DCIM/"] = (True, "-rw-rw---- 1 root sdcard_rw 3000 2024-05-03 09:00 a.jpg\n")
+    gui.show("files")
+    pump(gui)
+    assert gui.ftable.get_children() == ("DCIM", "note.txt", "song.mp3")  # folders first
+    assert gui.ftable.set("song.mp3", "size") == "2.5 МБ" and gui.ftable.set("note.txt", "size") == "1 КБ"
+    # the tree lists subfolders when opened
+    gui.ftree.item(app.ROOT, open=True)
+    gui.open_dir(app.ROOT)
+    pump(gui)
+    assert gui.ftree.get_children(app.ROOT) == ("/sdcard/DCIM",)
+    # into a folder and back up
+    gui.ftable.selection_set("DCIM")
+    gui.enter_dir()
+    pump(gui)
+    assert gui.path.get() == "/sdcard/DCIM" and gui.ftable.get_children() == ("a.jpg",)
+    gui.files_up()
+    pump(gui)
+    assert gui.path.get() == "/sdcard" and len(gui.ftable.get_children()) == 3
+    # search on this page filters files, stays here
+    gui.q.set("song")
+    assert gui.page == "files" and gui.ftable.get_children() == ("song.mp3",)
+    gui.q.set("")
+    # upload: a name that exists asks first; "no" sends nothing
+    up = tmp_path / "note.txt"
+    up.write_text("x")
+    monkeypatch.setattr(app.filedialog, "askopenfilenames", lambda **k: (str(up),))
+    gui.t["answers"][:] = [False]
+    gui.upload()
+    assert gui.t["asks"][-1] == "Загрузка на телефон" and not any(c[2:3] == ["push"] for c in gui.t["calls"])
+    gui.t["answers"][:] = [True]
+    gui.upload()
+    pump(gui)
+    assert ["-s", "S", "push", str(up), "/sdcard/"] in gui.t["calls"]
+    # download: selected files to a chosen folder
+    dest = tmp_path / "out"
+    dest.mkdir()
+    monkeypatch.setattr(app.filedialog, "askdirectory", lambda **k: str(dest))
+    gui.ftable.selection_set(["song.mp3", "DCIM"])
+    gui.download()
+    pump(gui)
+    assert ["-s", "S", "pull", "/sdcard/song.mp3", str(dest)] in gui.t["calls"]
+    assert ["-s", "S", "pull", "/sdcard/DCIM", str(dest)] in gui.t["calls"]
+    assert "Скачивание song.mp3: OK" in gui.logbox.get("1.0", "end")
+
+
+def test_files_cleared_when_phone_gone(gui):
+    gui.t["table"]["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    gui.show("files")
+    pump(gui)
+    assert gui.ftable.get_children()
+    gui.t["table"]["devices -l"] = (True, "List of devices attached\n")
+    gui.refresh()
+    pump(gui)
+    assert gui.ftable.get_children() == () and gui.files_for is None
