@@ -13,7 +13,7 @@ import webbrowser
 
 from i18n import T, t
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

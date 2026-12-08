@@ -3,6 +3,8 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+
+## [1.2.0] - 2026-12-08
 ### Qo'shildi
 - Interfeys ikki tilda: rus va o'zbek (lotin). Til "Настройки → Общие"da almashtiriladi, saqlanadi va dastur qayta ishga tushmasdan qo'llanadi. Barcha matnlar (tasdiq oynalari, xatolar, log, "Что нового") `i18n.py` lug'atida.
 - Mavzu: yorug', qorong'i yoki tizimdagi (Windows sozlamasiga qarab); yuqori panelda mavzu tugmasi; 7 ta asosiy rangdan birini tanlash.
