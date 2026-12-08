@@ -50,6 +50,26 @@ T = {
     "adb.server": ("{e} Перезапустите программу или закройте другие программы, использующие adb.",
                    "{e} Dasturni qayta ishga tushiring yoki adb ishlatayotgan boshqa dasturlarni yoping."),
 
+    # overview
+    "ov.title": ("Обзор устройства", "Qurilma haqida umumiy ma'lumot"),
+    "ov.sub": ("Управляйте Android-устройством легко", "Android qurilmangizni oson boshqaring"),
+    "ov.device": ("Устройство", "Qurilma"),
+    "ov.android": ("Версия Android", "Android versiyasi"),
+    "ov.battery": ("Батарея", "Batareya"),
+    "ov.storage": ("Память", "Xotira"),
+    "ov.info": ("Информация об устройстве", "Qurilma ma'lumotlari"),
+    "ov.quick": ("Быстрые действия", "Tezkor amallar"),
+    "ov.recent": ("Последние действия", "So'nggi amallar"),
+    "ov.all": ("Все →", "Hammasi →"),
+    "prop.conn": ("Подключение", "Ulanish"),
+    "col.time": ("Время", "Vaqt"),
+    "col.action": ("Действие", "Amal"),
+    "col.status": ("Статус", "Holat"),
+    "st.ok": ("Успешно", "Bajarildi"),
+    "st.err": ("Ошибка", "Xato"),
+    "gb": ("{n:.1f} ГБ", "{n:.1f} GB"),
+    "storage.of": ("{used} из {total}", "{used} / {total}"),
+
     # devices and Wi-Fi
     "col.device": ("Устройство", "Qurilma"),
     "col.serial": ("Серийный номер / адрес", "Seriya raqami / manzil"),

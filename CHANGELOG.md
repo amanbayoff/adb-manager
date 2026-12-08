@@ -8,6 +8,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - Mavzu: yorug', qorong'i yoki tizimdagi (Windows sozlamasiga qarab); yuqori panelda mavzu tugmasi; 7 ta asosiy rangdan birini tanlash.
 - "Устройства" bo'limi: ulangan qurilmalar jadvali va Wi‑Fi ulanish.
 - Yuqori qidiruv (Ctrl+K) ilovalar ro'yxatini filtrlaydi.
+- "Обзор" bo'limi: qurilma holati, Android versiyasi, batareya foizi va xotira (ishlatilgan/jami) kartochkalari, qurilma ma'lumoti, tezkor amallar (qayta yuklash, APK o'rnatish, skrinshot, terminal) va so'nggi amallar jadvali ("Все" Журнал'ga o'tadi). Kichik oynada kartochkalar 2×2 joylashadi va sahifa aylantiriladi.
 ### O'zgardi
 - Yangi dizayn (`docs/design/design.png`): chap panelda 8 bo'lim (Обзор, Устройства, Приложения, Файлы, Трансляция экрана, Инструменты, Журнал, Настройки) va "Статус ADB"; yuqori panelda qurilma, holat belgisi, yangilash, qidiruv; kartochkalar va ko'k ranglar.
 - "Консоль" endi "Инструменты → Терминал"da, amallar logi "Журнал" bo'limida, scrcpy "Трансляция экрана"da, "О программе" esa "Настройки" ichida.

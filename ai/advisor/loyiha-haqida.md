@@ -1,6 +1,7 @@
 # adb-manager: loyiha haqida (holat: 2026-12-08)
 
 Repo: https://github.com/amanbayoff/adb-manager (ochiq)
+Ishda: v1.2.0 (dizayn bo'yicha yangi interfeys, rus+o'zbek tili, yangi ikonka), `ai/PROGRESS.md`ga qarang. 1-bosqich (qobiq, i18n) merge qilindi.
 Oxirgi release: v1.1.0 (2026-12-08), unda `adb-manager-setup.exe`, `adb-manager.exe`, `adb-manager.exe.json` (delta manifest) va `adb-manager-windows.zip` bor.
 Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichida `ai/skills/ponytail/`.
 

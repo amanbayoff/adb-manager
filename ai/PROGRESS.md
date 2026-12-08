@@ -17,8 +17,8 @@ Qarorlar:
 - Sinov: python3.12 + xvfb (konteynerda python3.13'da tkinter yo'q).
 
 ## Bosqichlar (v1.2.0)
-- [ ] 1. Qobiq, dizayn tizimi, i18n (8 bo'lim, yuqori panel, mavzu, accent, Устройства, Журнал, Трансляция, Настройки sub-bo'limlar)
-- [ ] 2. Обзор
+- [x] 1. Qobiq, dizayn tizimi, i18n (8 bo'lim, yuqori panel, mavzu, accent, Устройства, Журнал, Трансляция, Настройки sub-bo'limlar)
+- [x] 2. Обзор (kod; agentlar tekshiruvi kutilmoqda)
 - [ ] 3. Приложения (vkladkalar, jadval, menyu)
 - [ ] 4. Файлы
 - [ ] 5. Инструменты (vkladkalar) va Журнал (LogCat)
@@ -29,6 +29,9 @@ Qarorlar:
 
 ## Jurnal
 - 2026-12-08: v1.2.0 rejasi tasdiqlandi. 1-bosqich: kod yozildi, 155 test o'tadi (xvfb).
+
+- 1-bosqich: 2-agent 4 xato, 3-agent 1 major + 4 minor tuzatildi. PR #18 merge qilindi (CI o'tdi).
+- 2-bosqich: Обзор, adbcore battery/storage/ls/push/pull, fakeadb kengaytirildi (dumpsys battery, df, ls, push; scope'dan farq, hisobotda aytiladi). 163 test.
 
 ## Oldingi ish: v1.1.0 — TUGADI (2026-12-08), tafsilot git tarixida.
 

@@ -37,6 +37,8 @@ Agar qurilma yonida "нет разрешения" va "Нет разрешени�
 
 Chap panelda bo'limlar: **Обзор**, **Устройства**, **Приложения**, **Файлы**, **Трансляция экрана**, **Инструменты**, **Журнал**, **Настройки**; pastda "Статус ADB" (adb topildimi). Yuqori panelda qurilma tanlash ("nom • seriya/IP"), holat belgisi, yangilash tugmasi (↻), qidiruv va mavzu tugmasi bor. **Ctrl+K** qidiruv maydoniga o'tadi; qidiruv ilovalar ro'yxatini filtrlaydi.
 
+**Обзор** (boshlang'ich bo'lim): qurilma holati, Android versiyasi, batareya va xotira kartochkalari, qurilma ma'lumoti (model, seriya, Android, ROM, USB yoki Wi‑Fi), tezkor amallar va so'nggi amallar ro'yxati (**Все** — to'liq jurnal).
+
 1. Yuqoridagi ro'yxatdan qurilmani tanlang (bitta bo'lsa o'zi tanlanadi) yoki **Устройства** bo'limida qatorni bosing.
 2. **Приложения** bo'limida **Показать** ro'yxatidan turini tanlang, yuqoridagi qidiruvga nomning bir qismini yozing.
 3. Ro'yxatdan bir yoki bir nechta ilovani belgilang (Ctrl/Shift bilan).
