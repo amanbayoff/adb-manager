@@ -134,6 +134,13 @@ def main(a):
         return 0
     if a[:2] == ["shell", "screenrecord"]:
         import time; time.sleep(180); return 0
+    if a[:1] == ["logcat"]:
+        import time
+        for i in range(100000):
+            print(f"12-08 10:00:{i % 60:02d}.000  1234  1234 {'EIW'[i % 3]} FakeTag: line {i}", flush=True); time.sleep(0.2)
+        return 0
+    if a[:1] == ["shell"] and len(a) == 2:  # console: any other one-string command
+        print(f"fake shell: {a[1]}"); return 0
     if a[:1] == ["reboot"]:
         return 0
     if a[:1] == ["pull"]:

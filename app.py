@@ -1,6 +1,7 @@
 """ADB Manager: GUI for managing Android apps over adb."""
 import json
 import os
+import queue
 import threading
 import time
 import tkinter as tk
@@ -19,6 +20,9 @@ THEMES = {  # one accent (amber) for both; dark is the default
 }
 SECTIONS = ["▦ Приложения", "✦ Инструменты", "› Консоль", "⚙ Настройки", "ⓘ О программе"]
 URL = f"https://github.com/{core.REPO}"
+QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
+NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
+MAX_LINES = 5000  # console keeps the tail only: logcat never ends
 SETTINGS = os.path.join(core.data_dir(), "settings.json")
 ACTIONS = {  # key: (button text, log title, function)
     "uninstall": ("Удалить", "Удаление", core.uninstall),
@@ -100,7 +104,7 @@ class App:
         self.build_settings(self.pages[SECTIONS[3]])
         self.build_about(self.pages[SECTIONS[4]])
         self.build_tools(self.pages[SECTIONS[1]])
-        ttk.Label(self.pages[SECTIONS[2]], text="Скоро.").pack(anchor="w")
+        self.build_console(self.pages[SECTIONS[2]])
         self.page, self.info_for, self.rec = None, None, None
         self.show(SECTIONS[0])
 
@@ -109,7 +113,14 @@ class App:
         core.log(f"Запуск ADB Manager {core.VERSION}")
         core.ADB = core.find_adb()
         root.after(100, self.refresh)
+        root.protocol("WM_DELETE_WINDOW", self.close)
         threading.Thread(target=self.auto_update, daemon=True).start()
+
+    def close(self):
+        self.stop_logcat()
+        if self.rec:  # the adb client only; the phone stops screenrecord itself within 3 minutes
+            self.rec[1].kill()
+        self.root.destroy()
 
     def show(self, name):
         if self.page:
@@ -195,6 +206,55 @@ class App:
         self.size.pack(side="left", padx=(0, 4))
         self.btn(f, "Применить", lambda: self.set_size(self.size.get().strip())).pack(side="left", padx=(0, 4))
         self.btn(f, "Сбросить", lambda: self.set_size("reset")).pack(side="left")
+
+    def build_console(self, pg):
+        top = ttk.Frame(pg)
+        top.pack(fill="x")
+        self.mode = tk.StringVar(value="shell")
+        for text, val in (("Shell", "shell"), ("LogCat", "logcat"), ("Fastboot", "fastboot")):
+            rb = ttk.Radiobutton(top, text=text, value=val, variable=self.mode, command=self.set_mode)
+            rb.pack(side="left", padx=(0, 6))
+            if val == "fastboot" and not core.find_tool("fastboot"):
+                rb.state(["disabled"])
+                self.fb_note = "— Fastboot недоступен: положите fastboot в папку программы или добавьте в PATH."
+        self.find_q = ttk.Entry(top, width=12)
+        self.find_q.bind("<Return>", lambda e: self.find())
+        self.btn(top, "Найти", self.find).pack(side="right")
+        self.find_q.pack(side="right", padx=4, fill="x", expand=True)
+        bottom = ttk.Frame(pg, padding=(0, 4, 0, 0))
+        bottom.pack(side="bottom", fill="x")
+        self.cmd = ttk.Entry(bottom)
+        self.cmd.bind("<Return>", lambda e: self.run_cmd())
+        self.run_btn = self.btn(bottom, "Выполнить", self.run_cmd)
+        for b in (self.btn(bottom, "Копировать", self.copy_out), self.btn(bottom, "Очистить", self.clear_out),
+                  self.run_btn):
+            b.pack(side="right", padx=(4, 0))
+        self.cmd.pack(side="left", fill="x", expand=True)
+        mid = ttk.Frame(pg, padding=(0, 4, 0, 0))
+        mid.pack(fill="both", expand=True)
+        q = ttk.Frame(mid)
+        q.pack(side="right", fill="y", padx=(6, 0))
+        ttk.Label(q, text="Быстрые команды:").pack(anchor="w")
+        qb = ttk.Frame(q)
+        qb.pack(side="bottom", fill="x")
+        self.btn(qb, "+", self.add_quick).pack(side="left", fill="x", expand=True)
+        self.btn(qb, "−", self.del_quick).pack(side="left", fill="x", expand=True, padx=(4, 0))
+        self.quick = tk.Listbox(q, width=18, height=4, activestyle="none", relief="flat", exportselection=False)
+        self.quick.pack(fill="both", expand=True)
+        quick = self.cfg.get("quick")
+        for c in quick if isinstance(quick, list) and all(isinstance(c, str) for c in quick) else QUICK:
+            self.quick.insert("end", c)
+        self.quick.bind("<Double-Button-1>", lambda e: self.pick_quick())
+        self.quick.bind("<Return>", lambda e: self.pick_quick())
+        osb = ttk.Scrollbar(mid, orient="vertical")
+        osb.pack(side="right", fill="y")
+        self.out = tk.Text(mid, width=1, height=1, wrap="word", relief="flat", borderwidth=1, yscrollcommand=osb.set)
+        osb.configure(command=self.out.yview)
+        self.out.pack(side="left", fill="both", expand=True)
+        self.out.bind("<Key>", self.out_key)
+        self.logproc = None
+        if hasattr(self, "fb_note"):
+            self.write_out(self.fb_note)
 
     def build_settings(self, pg):
         self.theme_btn = self.btn(pg, "", self.toggle_theme)
@@ -330,6 +390,8 @@ class App:
         self.on_device()
 
     def on_device(self):
+        if self.logproc and self.serial() != self.log_for:  # logcat of another (or gone) phone
+            self.stop_logcat()
         st = self.dev_state()
         self.state_lbl.config(text="● " + (STATES.get(st, st) if st else "нет устройства").capitalize(),
                               style="StateOk.TLabel" if st == "device" else "State.TLabel")
@@ -554,6 +616,159 @@ class App:
                                "может стать неудобным. Вернуть: кнопка «Сбросить».", icon="warning", default="no"):
             self.run_act("Размер экрана " + ("(сброс)" if size == "reset" else size), core.wm_size, s, size, done=self.load_info)
 
+    # --- console ---
+    def write_out(self, text):
+        follow = self.out.yview()[1] >= 0.999  # user scrolled up to read: do not jump to the end
+        self.out.insert("end", text if text.endswith("\n") else text + "\n")
+        extra = int(self.out.index("end-1c").split(".")[0]) - MAX_LINES
+        if extra > 0:
+            self.out.delete("1.0", f"{extra + 1}.0")
+        if follow:
+            self.out.see("end")
+
+    def out_key(self, e):
+        """Output is read-only: only copy, select all and moving around (Ctrl+V/X/H/D would edit it)."""
+        ctrl = e.state & 4
+        # Cyrillic_es/ef: the same C/A keys with the Russian layout on
+        if ctrl and e.keysym.lower() in ("c", "a", "cyrillic_es", "cyrillic_ef") or not ctrl and e.keysym in NAV_KEYS:
+            return None
+        return "break"
+
+    def set_mode(self):
+        self.stop_logcat()
+        self.run_btn.config(text="Старт" if self.mode.get() == "logcat" else "Выполнить")
+        hint = {"shell": "Команда выполняется в оболочке телефона (adb shell).",
+                "logcat": "Журнал телефона. В поле можно указать фильтр, например *:E. «Старт» / «Стоп».",
+                "fastboot": "Команды fastboot, телефон должен быть в режиме Bootloader. Пример: devices"}
+        self.write_out(f"— {hint[self.mode.get()]}")
+
+    def run_cmd(self):
+        mode, cmd = self.mode.get(), self.cmd.get().strip()
+        if mode == "logcat":
+            return self.stop_logcat() if self.logproc else self.start_logcat(cmd)
+        if not cmd:
+            return
+        if mode == "fastboot":
+            # any word: "-s SERIAL flash ..." or "--slot all erase ..." must also ask
+            if any(w.lower() in core.DANGER_FB for w in cmd.split()) and not messagebox.askyesno(
+                    "Fastboot", f"Команда «{cmd}» меняет разделы или загрузчик телефона.\n\nОшибка может "
+                    "сделать телефон незагружаемым. Выполнить?", icon="warning", default="no"):
+                return
+            work = lambda: core.fastboot(cmd)
+        else:
+            s = self.need_serial()
+            if not s:
+                return
+            work = lambda: core.shell(s, cmd)
+        self.write_out(f"$ {cmd}")
+        core.log(f"Консоль ({mode}): {cmd}")
+
+        def done(r):
+            ok, out = r
+            if "timed out" in out:
+                out = ("Команда не завершилась за отведённое время и была прервана. Непрерывные команды "
+                       "(top, logcat, ping без -c) здесь не поддерживаются; для журнала используйте режим LogCat.")
+            self.write_out(out or ("(пусто)" if ok else "Ошибка"))
+            if not ok:
+                self.write_out("[команда завершилась с ошибкой]")
+        self.task(work, done, busy=f"{cmd} (до {60 if mode == 'shell' else 120} с)")
+
+    def start_logcat(self, args):
+        s = self.need_serial()
+        if not s:
+            return
+        try:
+            self.logproc = proc = core.logcat(s, args)
+        except (OSError, ValueError) as e:
+            self.write_out(f"Не удалось запустить logcat: {e}")
+            return
+        self.log_for = s
+        self.run_btn.config(text="Стоп")
+        core.log("LogCat запущен." + (f" Фильтр: {args}" if args else ""))
+        q = queue.SimpleQueue()
+
+        def reader():
+            for line in proc.stdout:
+                q.put(line)
+            q.put(None)  # end of stream
+        threading.Thread(target=reader, daemon=True).start()
+        self.root.after(100, self.poll_logcat, proc, q)
+
+    def poll_logcat(self, proc, q):
+        """UI thread, every 100 ms: one insert for all new lines, so a fast logcat cannot freeze the window."""
+        lines = []
+        while not q.empty():
+            lines.append(q.get())
+        end = lines[-1:] == [None]
+        if proc is self.logproc:  # lines of a stopped logcat are dropped
+            text = "".join(lines[:-1] if end else lines)
+            if text:
+                self.write_out(text)
+            if end:  # ended by itself (phone gone)
+                self.logproc = None
+                self.run_btn.config(text="Старт" if self.mode.get() == "logcat" else "Выполнить")
+                self.write_out("— LogCat остановлен.")
+        if not end:
+            self.root.after(100, self.poll_logcat, proc, q)
+
+    def stop_logcat(self):
+        proc, self.logproc = self.logproc, None
+        if proc:
+            proc.kill()
+            self.run_btn.config(text="Старт")
+            self.write_out("— LogCat остановлен.")
+
+    def clear_out(self):
+        self.out.delete("1.0", "end")
+
+    def copy_out(self):
+        try:
+            text = self.out.get("sel.first", "sel.last")
+        except tk.TclError:  # nothing selected: copy everything
+            text = self.out.get("1.0", "end-1c")
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+
+    def find(self):
+        q = self.find_q.get()
+        start = "insert+1c" if self.out.tag_ranges("found") else "1.0"  # next match on repeated «Найти»
+        self.out.tag_remove("found", "1.0", "end")
+        if not q:
+            return
+        pos = self.out.search(q, start, nocase=True, stopindex="end") or self.out.search(q, "1.0", nocase=True)
+        if not pos:
+            self.status.config(text=f"«{q}» не найдено.")
+            return
+        end = f"{pos}+{len(q)}c"
+        self.out.tag_add("found", pos, end)
+        self.out.mark_set("insert", pos)
+        self.out.see(pos)
+
+    def pick_quick(self):
+        sel = self.quick.curselection()
+        if sel:
+            self.cmd.delete(0, "end")
+            self.cmd.insert(0, self.quick.get(sel[0]))
+            self.cmd.focus_set()
+
+    def add_quick(self):
+        cmd = self.cmd.get().strip()
+        if not cmd:
+            messagebox.showinfo("Быстрые команды", "Введите команду в поле внизу, затем нажмите «+».")
+        elif cmd not in self.quick.get(0, "end"):
+            self.quick.insert("end", cmd)
+            self.save_quick()
+
+    def del_quick(self):
+        sel = self.quick.curselection()
+        if sel:
+            self.quick.delete(sel[0])
+            self.save_quick()
+
+    def save_quick(self):
+        self.cfg["quick"] = list(self.quick.get(0, "end"))
+        self.save_cfg()
+
     # --- Wi-Fi ---
     def connect(self):
         addr = self.addr.get().strip()
@@ -620,6 +835,7 @@ class App:
         st.map("NavSel.TButton", background=[("active", c["sel"])], foreground=[("active", c["selfg"])])
         st.configure("Dim.TLabel", foreground=c["dim"])
         st.configure("Link.TLabel", foreground=c["acc"])  # amber text is unreadable on light bg
+        st.map("TRadiobutton", background=[("active", c["bg"])], indicatorbackground=[("selected", c["sel"])])
         st.map("TCheckbutton", background=[("active", c["bg"])], indicatorbackground=[("selected", c["sel"])])
         st.map("TCombobox", fieldbackground=[("readonly", c["field"])], foreground=[("readonly", c["fg"])],
                selectbackground=[("readonly", c["field"])], selectforeground=[("readonly", c["fg"])],
@@ -636,6 +852,11 @@ class App:
         for cb in (self.dev, self.kind, self.addr):  # option_add would miss already-created dropdowns
             lb = cb.tk.eval(f"ttk::combobox::PopdownWindow {cb}") + ".f.l"
             cb.tk.call(lb, "configure", "-background", c["field"], "-foreground", c["fg"])
+        for w in (self.out, self.quick):
+            w.configure(bg=c["field"], fg=c["fg"], highlightbackground=c["btn"], selectbackground=c["sel"],
+                        selectforeground=c["selfg"])
+        self.out.configure(insertbackground=c["fg"])
+        self.out.tag_configure("found", background=c["sel"], foreground=c["selfg"])
         self.logbox.configure(bg=c["field"], fg=c["fg"], insertbackground=c["fg"], highlightbackground=c["btn"])
         self.tree.tag_configure("crit", foreground=c["crit"])
         self.theme_btn.configure(text="Светлая тема" if dark else "Тёмная тема")
