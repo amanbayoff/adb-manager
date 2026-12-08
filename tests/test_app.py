@@ -990,3 +990,31 @@ def test_overview_cards_info_quick_and_recent(gui, monkeypatch):
     assert gui.page == "tools" and gui.tools_nb.index("current") == 1
     gui.show_devices([])  # phone gone: cards cleared
     assert gui.ov["battery"].cget("text") == "—" and gui.ov["device"].cget("text") == "Нет устройства"
+
+
+@pytest.mark.parametrize("size", ["700x480", "920x640"])
+def test_overview_scroll_height_after_layout_switch(gui, size):
+    gui.root.geometry("920x640" if size == "700x480" else "700x480")  # the layout switches on the resize below
+    pump(gui)
+    gui.root.geometry(size)
+    pump(gui)
+    inner = gui.ov_row.master
+    cv = inner.master
+    assert inner.winfo_height() == max(inner.winfo_reqheight(), cv.winfo_height())  # nothing cut off at the bottom
+    assert cv.cget("scrollregion").split()[-1] == str(inner.winfo_height())
+
+
+def test_overview_ignores_info_of_gone_phone(gui):
+    gui.t["table"]["-s S shell dumpsys battery"] = (True, "  level: 82\n")
+    gui.show("overview")
+    gui.load_info()  # worker done, result still queued
+    gui.show_devices([])  # phone unplugged before the result arrives
+    pump(gui)
+    assert gui.ov["battery"].cget("text") == "—" and gui.ov["device"].cget("text") == "Нет устройства"
+    assert gui.info_for is None
+
+
+def test_overview_device_card_after_rebuild_unauthorized(gui):
+    gui.show_devices([("S", "unauthorized", "")])
+    gui.rebuild()
+    assert gui.ov["device"].cget("text") == "Нет разрешения"

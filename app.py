@@ -266,12 +266,12 @@ class App:
         cv.pack(side="left", fill="both", expand=True)
 
         def fit(e=None):
+            self.layout_overview(cv.winfo_width() < 620)
+            inner.update_idletasks()  # reqheight of the new layout, not of the old one
             h = max(inner.winfo_reqheight(), cv.winfo_height())  # fits: fill the view, the last table grows
             cv.itemconfigure(win, width=cv.winfo_width(), height=h)
             cv.configure(scrollregion=(0, 0, cv.winfo_width(), h))
-            self.layout_overview(cv.winfo_width() < 620)
         cv.bind("<Configure>", fit)
-        inner.bind("<Configure>", lambda e: e.height < inner.winfo_reqheight() and fit())
 
         def wheel(e):
             cv.yview_scroll(-1 if e.num == 4 or e.delta > 0 else 1, "units")
@@ -369,8 +369,6 @@ class App:
         """r: (info, battery, storage) of the current phone, or None."""
         info, bat, store = r or ([], None, None)
         v = dict(zip((k for k, _ in core.PROPS), (x for _, x in info)))
-        st = self.dev_state()
-        self.ov["device"].config(text=self.state_text(st).capitalize())
         self.ov["device.sub"].config(text=v.get("model", ""))
         self.ov["android"].config(text=v.get("android", "—"))
         self.ov["android.sub"].config(text=f"SDK {v['sdk']}" if "sdk" in v else "")
@@ -836,6 +834,7 @@ class App:
         st = self.dev_state()
         self.state_lbl.config(text="● " + self.state_text(st).capitalize(),
                               style="Ok.TLabel" if st == "device" else "Warn.TLabel" if st else "Err.TLabel")
+        self.ov["device"].config(text=self.state_text(st).capitalize())
         self.paint_adb()
         if st and self.dtree.exists(self.devs[self.dev.current()][0]):
             self.dtree.selection_set(self.devs[self.dev.current()][0])
@@ -985,6 +984,8 @@ class App:
             return core.device_info(s), core.wm_size(s), core.battery(s), core.storage(s)
 
         def done(r):
+            if self.serial() != s:  # phone switched or gone meanwhile: this info is stale
+                return
             info, (phys, over), bat, store = r
             self.info_for = s
             self.show_overview((info, bat, store))
