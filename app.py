@@ -24,7 +24,7 @@ SECTIONS = ["▦ Приложения", "✦ Инструменты", "› Ко�
 URL = f"https://github.com/{core.REPO}"
 DEFAULTS = dict(auto_update=True, dark=True, font_size=9, alpha=100, quiet=False, adb="folder", kill_adb=False,
                 keep_history=True)
-LIMITS = dict(font_size=(8, 11), alpha=(50, 100))  # font above 11 clips buttons at the 700x480 minimum size
+LIMITS = dict(font_size=(8, 10), alpha=(50, 100))  # font above 10 clips buttons at the 700x480 minimum size
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
@@ -136,6 +136,9 @@ class App:
             core.run(["kill-server"], timeout=10)  # shortcut: process lingers (no window) up to 10 s if adb hangs
 
     def show(self, name):
+        if self.page == SECTIONS[3] and name != self.page:  # leaving settings: unsaved edits are dropped
+            for k, var in self.var.items():
+                var.set(self.cfg.get(k, DEFAULTS[k]))
         if self.page:
             self.pages[self.page].pack_forget()
             self.nav[self.page].configure(style="Nav.TButton")
@@ -339,6 +342,9 @@ class App:
         except tk.TclError:
             pass
         adb = shutil.which("adb") if self.cfg.get("adb") == "path" else core.find_adb()
+        if not adb and self.cfg.get("adb") == "path":
+            core.log("adb в PATH не найден, используется adb из папки программы.")
+            adb = core.find_adb()
         changed, core.ADB = adb != core.ADB, adb
         return changed
 

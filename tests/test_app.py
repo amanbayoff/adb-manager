@@ -742,3 +742,18 @@ def test_settings_out_of_range_clamped(gui):
         json.dump({"alpha": 0, "font_size": 40}, f)  # alpha 0: invisible window nobody can fix from the UI
     a = app.App(tk.Toplevel(gui.root))
     assert a.cfg["alpha"] == 50 and a.cfg["font_size"] == app.LIMITS["font_size"][1]
+
+
+def test_settings_path_adb_missing_falls_back(gui, monkeypatch):
+    monkeypatch.setattr(app.shutil, "which", lambda n: None)
+    gui.var["adb"].set("path")
+    gui.save_settings()
+    pump(gui)
+    assert core.ADB == "/fake/adb" and "adb в PATH не найден" in gui.logbox.get("1.0", "end")
+
+
+def test_settings_unsaved_dropped_on_leave(gui):
+    gui.show(app.SECTIONS[3])
+    gui.var["quiet"].set(True)
+    gui.show(app.SECTIONS[0])
+    assert gui.var["quiet"].get() is False and not gui.cfg.get("quiet")

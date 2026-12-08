@@ -50,7 +50,7 @@ Amal bajarilayotganda pastda "Выполняется: …" yozuvi turadi. Biror 
 2. Chap paneldagi maydonga telefon IP manzilini yozing (masalan `192.168.1.5`; port ko'rsatilmasa 5555) va **Подключить** ni bosing.
 3. Uzish: **Разорвать** (maydon bo'sh bo'lsa, barcha Wi‑Fi ulanishlar uziladi).
 
-Muvaffaqiyatli manzillar ro'yxatda saqlanadi. **Настройки** da tarixni o'chirish ("Сохранять историю подключений Wi‑Fi") va tozalash (**Очистить историю**) mumkin.
+Muvaffaqiyatli manzillar ro'yxatda saqlanadi. **Настройки** da tarixni o'chirish ("Сохранять историю Wi‑Fi") va tozalash (**Очистить историю**) mumkin.
 
 ### Инструменты
 
@@ -86,12 +86,12 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 
 - **Проверять обновления при запуске**, **Проверить сейчас**.
 - **Тёмная тема** (birlamchi) yoki kunduzgi.
-- **Размер шрифта** (8–11) va **Прозрачность окна** (50–100%, Windows'da ishlaydi).
+- **Размер шрифта** (8–10) va **Прозрачность окна** (50–100%, Windows'da ishlaydi).
 - **Тихий режим**: oddiy ilovalarni o'chirish va muzlatishda tasdiq so'ralmaydi. Muhim tizim ilovalari, qayta yuklash va ekran o'lchami baribir tasdiq so'raydi.
 - **adb**: dastur papkasidagi yoki tizimdagi (PATH) adb.
 - **Останавливать adb при выходе**: dastur yopilganda `adb kill-server`.
 - **Сохранять историю Wi‑Fi**, **Очистить историю**.
-- O'zgarishlar **Сохранить** bosilganda qo'llanadi; **Сброс** hammasini boshlang'ich holatga qaytaradi (Wi‑Fi tarixi va tezkor buyruqlar qoladi).
+- O'zgarishlar **Сохранить** bosilganda qo'llanadi (saqlamasdan boshqa bo'limga o'tilsa, bekor bo'ladi); **Сброс** hammasini boshlang'ich holatga qaytaradi (Wi‑Fi tarixi va tezkor buyruqlar qoladi).
 
 **О программе** bo'limida versiya, litsenziya (MIT, `LICENSE` fayli) va GitHub havolasi bor. Barcha funksiyalar bepul va ochiq.
 
@@ -101,7 +101,7 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 
 ## Yangilash
 
-Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки** bo'limidagi **Проверить обновления** — "у вас последняя версия", "нет соединения" yoki GitHub xatosi haqida aniq javob beradi. Rozilik bersangiz, yangi `adb-manager.exe` yuklab olinadi, eski fayl almashtiriladi va dastur qayta ishga tushadi.
+Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки** bo'limidagi **Проверить сейчас** — "у вас последняя версия", "нет соединения" yoki GitHub xatosi haqida aniq javob beradi. Rozilik bersangiz, yangi `adb-manager.exe` yuklab olinadi, eski fayl almashtiriladi va dastur qayta ishga tushadi.
 
 ## Manba koddan ishga tushirish
 

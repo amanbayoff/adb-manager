@@ -44,7 +44,7 @@ jobs:
           Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
           Expand-Archive pt.zip -DestinationPath pt
           New-Item -ItemType Directory pkg | Out-Null
-          Copy-Item dist/adb-manager.exe, pt/platform-tools/adb.exe, pt/platform-tools/AdbWinApi.dll, pt/platform-tools/AdbWinUsbApi.dll pkg/
+          Copy-Item dist/adb-manager.exe, LICENSE, pt/platform-tools/adb.exe, pt/platform-tools/AdbWinApi.dll, pt/platform-tools/AdbWinUsbApi.dll pkg/
           Compress-Archive pkg/* adb-manager-windows.zip
       - name: Installer (Inno Setup)
         shell: pwsh

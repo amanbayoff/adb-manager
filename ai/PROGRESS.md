@@ -32,7 +32,7 @@ Qarorlar (egasi tasdiqlagan):
 - 1-bosqich: kod + 2-agent (5 tuzatish) + 3-agent (8 muammo, muhim yo'q; 7 tasi tuzatildi, uzun nomlarning kesilishi qoldi) tugadi; README/CHANGELOG yozildi. PR #11 merge qilindi (CI o'tdi).
 - 2-bosqich: kod va testlar commit qilindi (312af12). 2-agent 3 xato + 3-agent 6 muammo (muhim yo'q) tuzatildi. PR #12 merge qilindi.
 - 3-bosqich: kod; 2-agent 6 xato, 3-agent 5 muammo (1 muhim — fastboot tasdiqni chetlab o'tish, 2-agent tuzatgan) tuzatildi. PR #13 merge qilindi.
-- 4-bosqich: kod, LICENSE, README commit qilindi. Keyingi: 2- va 3-agent, PR.
+- 4-bosqich: kod, LICENSE; 2-agent 3 xato, 3-agent 5 muammo (1 muhim: katta shriftda tugmalar yo'qolardi → shrift 8–10) tuzatildi. updater.py + testlar + build.yml manifest ham shu PR'da (app'ga hali ulanmagan). Keyingi: PR, CI, merge, so'ng 5-bosqich (app'ga ulash, Что нового).
 
 ## To'xtash
 (hozircha yo'q)
