@@ -1,0 +1,179 @@
+"""ADB logic: devices, packages, actions, log, updater. No GUI here."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+import webbrowser
+
+VERSION = "1.0.0"
+REPO = "amanbayoff/adb-manager"
+WIN = os.name == "nt"
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+ADB = None  # set by the app after find_adb()
+on_log = None  # optional callback(line) for the GUI
+
+CRITICAL = {
+    "android", "com.android.systemui", "com.android.settings", "com.android.launcher3",
+    "com.google.android.apps.nexuslauncher", "com.android.phone", "com.android.server.telecom",
+    "com.android.providers.telephony", "com.google.android.gms", "com.google.android.gsf",
+    "com.android.packageinstaller", "com.google.android.packageinstaller",
+    "com.android.permissioncontroller", "com.google.android.permissioncontroller",
+    "com.android.inputmethod.latin", "com.google.android.inputmethod.latin",
+    "com.android.shell", "com.android.externalstorage", "com.android.documentsui",
+    "com.android.networkstack", "com.google.android.networkstack", "com.android.bluetooth",
+    "com.android.nfc", "com.android.keychain", "com.android.location.fused",
+    "com.android.se", "com.android.vending", "com.android.webview", "com.google.android.webview",
+    "com.android.wifi.resources", "com.android.extservices", "com.google.android.ext.services",
+    "com.android.carrierconfig", "com.android.mms.service", "com.android.ims",
+}
+FAIL_RE = re.compile(r"Failure|Exception|Error|doesn't exist")
+
+
+def base_dir():
+    return os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+
+
+def log(msg):
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {msg}"
+    try:
+        with open(os.path.join(base_dir(), "adb-manager.log"), "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+    if on_log:
+        on_log(line)
+    return line
+
+
+def find_adb(base=None):
+    p = os.path.join(base or base_dir(), "adb.exe" if WIN else "adb")
+    return p if os.path.isfile(p) else shutil.which("adb")
+
+
+def run(args, adb=None, timeout=120):
+    adb = adb or ADB or find_adb()
+    if not adb:
+        return False, "adb не найден"
+    try:
+        r = subprocess.run([adb, *args], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout, creationflags=NO_WINDOW)
+        return r.returncode == 0, (r.stdout + r.stderr).strip()
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, str(e)
+
+
+def devices():
+    ok, out = run(["devices", "-l"])
+    res = []
+    for line in out.splitlines() if ok else []:
+        parts = line.split()
+        if len(parts) < 2 or line.startswith(("List of", "*")):
+            continue
+        model = next((p[6:] for p in parts[2:] if p.startswith("model:")), "")
+        res.append((parts[0], parts[1], model.replace("_", " ")))
+    return res
+
+
+def _pm(serial, *flags):
+    ok, out = run(["-s", serial, "shell", "pm", "list", "packages", *flags])
+    return {l[8:].strip() for l in out.splitlines() if l.startswith("package:")} if ok else set()
+
+
+def packages(serial, kind="user"):
+    inst, every = _pm(serial), _pm(serial, "-u")
+    system, disabled = _pm(serial, "-s", "-u"), _pm(serial, "-d")
+    removed = every - inst
+    names = {"user": inst - system, "system": inst & system, "disabled": disabled,
+             "removed": removed, "all": every | inst}[kind]
+    return [{"name": n, "system": n in system, "disabled": n in disabled, "removed": n in removed}
+            for n in sorted(names)]
+
+
+def _act(serial, *cmd):
+    ok, out = run(["-s", serial, *cmd])
+    return ok and not FAIL_RE.search(out), out
+
+
+def uninstall(serial, pkg):
+    return _act(serial, "shell", "pm", "uninstall", "-k", "--user", "0", pkg)
+
+
+def restore(serial, pkg):
+    return _act(serial, "shell", "cmd", "package", "install-existing", pkg)
+
+
+def disable(serial, pkg):
+    return _act(serial, "shell", "pm", "disable-user", "--user", "0", pkg)
+
+
+def enable(serial, pkg):
+    return _act(serial, "shell", "pm", "enable", pkg)
+
+
+def install_apk(serial, path):
+    return _act(serial, "install", "-r", path)
+
+
+def backup(serial, pkg, folder):
+    ok, out = run(["-s", serial, "shell", "pm", "path", pkg])
+    paths = [l[8:].strip() for l in out.splitlines() if l.startswith("package:")]
+    if not paths:
+        return False, out or "APK не найден"
+    outs, good = [], True
+    for p in paths:
+        name = os.path.basename(p)
+        dest = os.path.join(folder, f"{pkg}.apk" if name == "base.apk" else f"{pkg}-{name}")
+        ok, o = _act(serial, "pull", p, dest)
+        good &= ok
+        outs.append(o)
+    return good, "\n".join(outs)
+
+
+def is_critical(pkg):
+    return pkg in CRITICAL or pkg.startswith("com.android.providers.")
+
+
+def ver(s):
+    return tuple(int(x) for x in re.findall(r"\d+", s))
+
+
+def check_update(current=VERSION):
+    """Return (new_version, download_url) or None. Never raises."""
+    try:
+        req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
+                                     headers={"User-Agent": "adb-manager"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = json.load(r)
+        tag = data["tag_name"].lstrip("vV")
+        if ver(tag) <= ver(current):
+            return None
+        url = next((a["browser_download_url"] for a in data.get("assets", [])
+                    if a.get("name") == "adb-manager.exe"), data.get("html_url"))
+        return tag, url
+    except Exception:
+        return None
+
+
+def download_update(url):
+    """Frozen Windows exe: download, swap via .bat, restart. Returns True if the app must exit."""
+    exe = sys.executable
+    if not (getattr(sys, "frozen", False) and WIN and url.endswith(".exe")):
+        webbrowser.open(f"https://github.com/{REPO}/releases/latest")
+        return False
+    new = os.path.splitext(exe)[0] + ".new.exe"
+    req = urllib.request.Request(url, headers={"User-Agent": "adb-manager"})
+    with urllib.request.urlopen(req, timeout=120) as r, open(new, "wb") as f:
+        shutil.copyfileobj(r, f)
+    bat = os.path.join(os.path.dirname(exe), "adb-manager-update.bat")
+    with open(bat, "w", encoding="utf-8") as f:
+        f.write("@echo off\r\nchcp 65001 >nul\r\nping -n 3 127.0.0.1 >nul\r\n:retry\r\n"
+                f'move /y "{new}" "{exe}" >nul || (ping -n 2 127.0.0.1 >nul & goto retry)\r\n'
+                f'start "" "{exe}"\r\ndel "%~f0"\r\n')
+    # reset env so the restarted onefile exe unpacks itself fresh
+    subprocess.Popen(["cmd", "/c", bat], creationflags=NO_WINDOW, close_fds=True,
+                     env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))
+    return True

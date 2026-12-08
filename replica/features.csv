@@ -1,0 +1,15 @@
+feature,area,priority,original,clone,notes
+adb topish (papka/PATH),core,must,yes,no,
+qurilmani aniqlash va holat,core,must,yes,no,unauthorized/offline
+ilovalar ro'yxati + filtr,core,must,yes,no,
+qidiruv,core,must,yes,no,
+o'chirish --user 0,core,must,yes,no,tasdiq bilan
+qaytarish install-existing,core,must,yes,no,
+muzlatish/yoqish,core,must,yes,no,
+APK o'rnatish,core,must,yes,no,
+APK nusxa olish,core,must,yes,no,
+muhim ilova ogohlantirishi,safety,must,partial,no,
+log fayl,safety,must,partial,no,
+tungi/kunduzgi rejim,ui,must,yes,no,
+yangilanishni tekshirish,ui,must,yes,no,GitHub Releases
+root amallar,core,skip,no,no,root talab qiladi
