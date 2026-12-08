@@ -1,4 +1,5 @@
 """ADB Manager: GUI for managing Android apps over adb."""
+import http.client
 import json
 import os
 import shutil
@@ -65,7 +66,11 @@ class App:
             self.cfg = {}
         if not isinstance(self.cfg, dict):  # e.g. settings.json holding [] or "dark"
             self.cfg = {}
-        updated = bool(self.cfg) and self.cfg.get("seen_version") != core.VERSION  # fresh install: no settings
+        try:  # 1.0.x wrote settings.json only on a theme change, but always logged: a non-empty log = used before
+            used = bool(self.cfg) or os.path.getsize(os.path.join(core.data_dir(), "adb-manager.log")) > 0
+        except OSError:
+            used = False
+        updated = used and self.cfg.get("seen_version") != core.VERSION  # fresh install: nothing shown
         self.cfg.setdefault("dark", self.cfg.get("theme", "dark") == "dark")  # "theme": 1.0.x settings
         for k, v in DEFAULTS.items():  # a hand-edited value of the wrong type falls back to the default
             if type(self.cfg.get(k, v)) is not type(v):
@@ -994,6 +999,9 @@ class App:
                 raise
             core.log("Манифест обновления не найден, загружается весь файл.")
             return core.download_update(url) and "exit"
+        except (OSError, http.client.HTTPException) as e:  # network gone mid-way; parts already saved stay
+            raise RuntimeError("Ошибка: нет соединения с GitHub или загрузка прервалась. Попробуйте ещё раз: "
+                               f"загрузка продолжится с места остановки. ({e})") from e
         finally:
             self.later(self.bar.pack_forget)
         core.log(f"Загружено {got / 1e6:.1f} МБ из {size / 1e6:.1f} МБ (сэкономлено {(size - got) / 1e6:.1f} МБ).")

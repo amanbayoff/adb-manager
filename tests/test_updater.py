@@ -202,3 +202,9 @@ def test_install_swap_fails_restores_exe(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="Не удалось заменить"):
         updater.install(str(exe), b"new", selftest=False)
     assert exe.read_bytes() == b"old" and not os.path.exists(str(exe) + ".new")
+
+
+def test_manifest_not_json(env):
+    env["srv"].files[URL + ".json"] = b"<html>"
+    with pytest.raises(ValueError, match="манифест"):
+        updater.update(URL, env["exe"], env["cache"], selftest=False)

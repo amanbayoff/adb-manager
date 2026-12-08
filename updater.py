@@ -75,7 +75,10 @@ def _open(url, start=None, end=None, timeout=60):
 
 def fetch_manifest(url):
     with _open(url, timeout=30) as r:
-        m = json.loads(r.read(5_000_000))
+        try:
+            m = json.loads(r.read(5_000_000))
+        except ValueError:
+            raise ValueError("Повреждённый манифест обновления") from None
     try:  # untrusted input: chunks must tile the file, ids are hex (they become file names in the cache)
         pos = 0
         for o, n, cid in m["chunks"]:

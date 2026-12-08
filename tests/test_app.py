@@ -763,8 +763,9 @@ def test_settings_unsaved_dropped_on_leave(gui):
                                        ({"dark": True, "seen_version": "X"}, True)])
 def test_whats_new_once_after_update(gui, monkeypatch, old, shown):
     monkeypatch.setattr(app.updater, "WHATS_NEW", {core.VERSION: "• Новое"})
-    if old is None:
+    if old is None:  # fresh install: no settings, empty log
         os.path.exists(app.SETTINGS) and os.remove(app.SETTINGS)
+        (gui.t["tmp"] / "adb-manager.log").write_text("")
     else:
         json.dump(old, open(app.SETTINGS, "w"))
     gui.t["infos"].clear()
@@ -802,3 +803,22 @@ def test_delta_update_flow(gui, monkeypatch):
     gui.restart(None)  # failed or cancelled: keep running
     gui.root = root
     assert started == ["1"] and destroyed == [1]
+
+
+def test_whats_new_for_10x_user_without_settings(gui, monkeypatch):
+    monkeypatch.setattr(app.updater, "WHATS_NEW", {core.VERSION: "• Новое"})
+    os.path.exists(app.SETTINGS) and os.remove(app.SETTINGS)
+    (gui.t["tmp"] / "adb-manager.log").write_text("2026-12-01 Запуск ADB Manager 1.0.0\n", encoding="utf-8")
+    gui.t["infos"].clear()
+    app.App(tk.Toplevel(gui.root))
+    gui.root.after(900)
+    pump(gui)
+    assert [i for i in gui.t["infos"] if "Что нового" in str(i[0])]
+
+
+def test_delta_update_network_error_russian(gui, monkeypatch):
+    def down(*a):
+        raise OSError("[Errno 11001] getaddrinfo failed")
+    monkeypatch.setattr(app.updater, "update", down)
+    with pytest.raises(RuntimeError, match="продолжится с места остановки"):
+        gui.delta_update("https://github.com/x/adb-manager.exe")
