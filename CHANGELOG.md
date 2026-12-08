@@ -13,6 +13,8 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - "Файлы" bo'limi: telefon papkalari daraxti, fayllar jadvali (nomi, hajmi, sanasi), manzil qatori va ↑, kompyuterdan telefonga yuborish va telefondan yuklab olish (bor faylni almashtirishdan oldin so'raydi). Qidiruv shu bo'limda fayllarni filtrlaydi.
 - "Инструменты" vkladkalarga bo'lindi: Основные (skrinshot, ekranni yoqish, video, qayta yuklash, tugmalar), Дополнительно (ekran o'lchami, ilovalar keshini tozalash, telefon jurnalini faylga saqlash), Информация, Терминал.
 - "Журнал": LogCat tugmasi (terminalni LogCat rejimida ochadi) va telefon jurnalini (`logcat -d`) faylga saqlash.
+- "Настройки → Общие": "Запускать вместе с Windows" (faqat o'rnatilgan exe'da).
+- Yangi ikonka: oyna, vazifalar paneli, chap panel, exe va o'rnatuvchi.
 ### O'zgardi
 - "Приложения": "Показать" ro'yxati o'rniga vkladkalar; nom va paket alohida ustunlarda, qidiruv paket nomi bo'yicha ham ishlaydi; "Установить APK" yuqoriga ko'chdi.
 - Yangi dizayn (`docs/design/design.png`): chap panelda 8 bo'lim (Обзор, Устройства, Приложения, Файлы, Трансляция экрана, Инструменты, Журнал, Настройки) va "Статус ADB"; yuqori panelda qurilma, holat belgisi, yangilash, qidiruv; kartochkalar va ko'k ranglar.

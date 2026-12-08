@@ -36,6 +36,10 @@ Name: "{userdesktop}\ADB Manager"; Filename: "{app}\adb-manager.exe"; Tasks: des
 [Run]
 Filename: "{app}\adb-manager.exe"; Description: "{cm:LaunchProgram,ADB Manager}"; Flags: nowait postinstall skipifsilent
 
+[Registry]
+; "Start with Windows" is set by the app itself; uninstall removes it so no dead entry stays
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "ADB Manager"; Flags: uninsdeletevalue
+
 [UninstallDelete]
 Type: files; Name: "{app}\settings.json"
 Type: files; Name: "{app}\adb-manager.log"

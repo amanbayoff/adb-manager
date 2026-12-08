@@ -97,6 +97,7 @@ Sozlamalar to'rt qismga bo'lingan: **Общие**, **Внешний вид**, **
 
 - **Язык**: Русский yoki O'zbekcha.
 - **Тема**: **Светлая**, **Тёмная** yoki **Системная** (Windows sozlamasiga qarab; aniqlab bo'lmasa yorug'). Yuqori paneldagi ☀ tugmasi ham mavzuni almashtiradi.
+- **Запускать вместе с Windows**: Windows ishga tushganda dastur ham ochiladi (`HKCU\...\CurrentVersion\Run` yozuvi). Faqat o'rnatilgan `adb-manager.exe`da ishlaydi; dastur papkasi ko'chirilsa, belgini qayta qo'ying.
 - **Цвет акцента**: 7 ta rangdan biri (tugmalar, tanlangan bo'lim).
 - **Размер шрифта** (8–10) va **Прозрачность окна** (50–100%, Windows'da ishlaydi).
 - **Тихий режим**: oddiy ilovalarni o'chirish va muzlatishda tasdiq so'ralmaydi. Muhim tizim ilovalari, qayta yuklash va ekran o'lchami baribir tasdiq so'raydi.
