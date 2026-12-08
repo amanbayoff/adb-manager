@@ -166,6 +166,60 @@ def is_critical(pkg):
     return pkg in CRITICAL or pkg.startswith("com.android.providers.")
 
 
+# shortcut: names only for common apps (no aapt on the PC), extend the dict when users ask
+NAMES = {
+    "android": "Система Android", "com.android.systemui": "Системный интерфейс",
+    "com.android.settings": "Настройки", "com.android.phone": "Телефон", "com.android.vending": "Play Маркет",
+    "com.google.android.gms": "Сервисы Google Play", "com.google.android.gsf": "Сервисы Google",
+    "com.android.chrome": "Chrome", "com.google.android.youtube": "YouTube", "com.google.android.apps.maps": "Карты",
+    "com.google.android.gm": "Gmail", "com.google.android.apps.photos": "Google Фото",
+    "com.google.android.googlequicksearchbox": "Google", "com.google.android.apps.docs": "Google Диск",
+    "com.google.android.calendar": "Google Календарь", "com.google.android.dialer": "Телефон Google",
+    "com.google.android.apps.messaging": "Сообщения", "com.google.android.inputmethod.latin": "Gboard",
+    "com.android.inputmethod.latin": "Клавиатура", "com.android.bluetooth": "Bluetooth",
+    "com.android.providers.telephony": "Хранилище телефонии", "com.android.providers.media": "Хранилище медиа",
+    "com.whatsapp": "WhatsApp", "org.telegram.messenger": "Telegram", "com.instagram.android": "Instagram",
+    "com.facebook.katana": "Facebook", "com.facebook.orca": "Messenger", "com.facebook.appmanager": "Facebook App Manager",
+    "com.facebook.services": "Facebook Services", "com.facebook.system": "Facebook App Installer",
+    "com.zhiliaoapp.musically": "TikTok", "com.spotify.music": "Spotify", "com.twitter.android": "X (Twitter)",
+    "com.viber.voip": "Viber", "com.snapchat.android": "Snapchat", "ru.sberbankmobile": "СберБанк",
+    "com.yandex.browser": "Яндекс Браузер", "ru.yandex.searchplugin": "Яндекс", "com.vkontakte.android": "ВКонтакте",
+    "com.miui.analytics": "MIUI Analytics", "com.miui.msa.global": "MIUI Ads (MSA)", "com.miui.weather2": "Погода MIUI",
+    "com.miui.videoplayer": "Видео MIUI", "com.xiaomi.mipicks": "GetApps",
+}
+GENERIC = {"com", "org", "ru", "net", "android", "app", "apps", "mobile", "client", "lite", "free", "release"}
+
+
+def app_name(pkg):
+    """Readable name: from NAMES, else the last meaningful part of the package name."""
+    if pkg in NAMES:
+        return NAMES[pkg]
+    parts = [p for p in pkg.split(".") if p.lower() not in GENERIC]
+    return parts[-1].replace("_", " ").capitalize() if parts else pkg
+
+
+ADDR_RE = re.compile(r"^[\w.-]+(:\d{1,5})?$")
+
+
+def connect(addr):
+    """adb connect host[:port] (default port 5555). adb exits 0 even on failure, so read the text."""
+    addr = addr.strip()
+    if not ADDR_RE.match(addr):
+        return False, "Неверный адрес. Пример: 192.168.1.5 или 192.168.1.5:5555"
+    if ":" not in addr:
+        addr += ":5555"
+    ok, out = run(["connect", addr], timeout=20)
+    return ok and "connected to" in out and "cannot" not in out, out
+
+
+def disconnect(addr):
+    addr = addr.strip()
+    if addr and ":" not in addr:
+        addr += ":5555"
+    ok, out = run(["disconnect", addr] if addr else ["disconnect"], timeout=20)
+    return ok and "disconnected" in out, out
+
+
 def ver(s):
     return tuple(int(x) for x in re.findall(r"\d+", s))
 

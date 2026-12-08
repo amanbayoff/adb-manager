@@ -3,8 +3,8 @@
 Windows uchun oddiy dastur: telefoningizdagi Android ilovalarini kompyuter orqali (ADB yordamida) boshqarish. Root kerak emas.
 
 Nima qila oladi:
-- ulangan telefonni va uning holatini ko'rsatadi (ulangan / ruxsat berilmagan / offline);
-- ilovalar ro'yxati: foydalanuvchi, tizim, o'chirilgan (muzlatilgan), olib tashlangan yoki hammasi; nomi bo'yicha qidiruv;
+- ulangan telefonni va uning holatini ko'rsatadi (ulangan / ruxsat berilmagan / offline); Wi‑Fi orqali ulanish va ulanish tarixi;
+- ilovalar ro'yxati "Nom (paket)" ko'rinishida: foydalanuvchi, tizim, o'chirilgan (muzlatilgan), olib tashlangan yoki hammasi; nomi bo'yicha qidiruv;
 - tanlangan ilovalarni **o'chirish** (`pm uninstall --user 0`), **qaytarish**, **muzlatish** (o'chirib qo'yish) va **yoqish**;
 - APK faylni telefonga **o'rnatish** (bir nechta fayl yoki split APK ham) va ilovaning APK nusxasini kompyuterga **saqlash**;
 - har bir amal ekrandagi log paneliga va `adb-manager.log` fayliga yoziladi (pastda qarang: [Log va sozlamalar](#log-va-sozlamalar));
@@ -35,12 +35,22 @@ Agar qurilma yonida "нет разрешения" va "Нет разрешени�
 
 ## Foydalanish
 
-1. Yuqoridan qurilmani tanlang (bitta bo'lsa o'zi tanlanadi).
+Oynaning chap panelida qurilma holati, qurilma tanlash, **Обновить**, Wi‑Fi ulanish va bo'limlar (**Приложения**, **Инструменты**, **Консоль**, **Настройки**, **О программе**) joylashgan.
+
+1. Chap paneldan qurilmani tanlang (bitta bo'lsa o'zi tanlanadi).
 2. **Показать** ro'yxatidan turini tanlang, **Поиск** maydoniga nomning bir qismini yozing.
 3. Ro'yxatdan bir yoki bir nechta ilovani belgilang (Ctrl/Shift bilan).
 4. Kerakli tugmani bosing: **Удалить**, **Восстановить**, **Отключить**, **Включить**, **Установить APK**, **Сохранить APK**.
 
-Amal bajarilayotganda yuqorida "Выполняется: …" yozuvi turadi. Biror ilova bo'yicha xato bo'lsa, qisqa sababi bilan oyna chiqadi.
+Amal bajarilayotganda pastda "Выполняется: …" yozuvi turadi. Biror ilova bo'yicha xato bo'lsa, qisqa sababi bilan oyna chiqadi.
+
+### Wi‑Fi orqali ulanish
+
+1. Telefon va kompyuter bitta Wi‑Fi tarmog'ida bo'lsin. Telefonda **Dasturchi sozlamalari → Wi‑Fi orqali tuzatish** ni yoqing (yoki avval USB orqali `adb tcpip 5555` buyrug'ini bering).
+2. Chap paneldagi maydonga telefon IP manzilini yozing (masalan `192.168.1.5`; port ko'rsatilmasa 5555) va **Подключить** ni bosing.
+3. Uzish: **Разорвать** (maydon bo'sh bo'lsa, barcha Wi‑Fi ulanishlar uziladi).
+
+Muvaffaqiyatli manzillar ro'yxatda saqlanadi. **Настройки** da tarixni o'chirish ("Сохранять историю подключений Wi‑Fi") va tozalash (**Очистить историю**) mumkin.
 
 ### Split APK
 
@@ -56,11 +66,11 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 
 ## Log va sozlamalar
 
-`adb-manager.log` (amallar tarixi) va `settings.json` (mavzu) dastur papkasida saqlanadi. Agar u papkaga yozib bo'lmasa (masalan, `C:\Program Files`), ular `%APPDATA%\adb-manager` papkasiga yoziladi (Windows'da Win+R → `%APPDATA%\adb-manager`).
+`adb-manager.log` (amallar tarixi) va `settings.json` (mavzu, Wi‑Fi tarixi) dastur papkasida saqlanadi. Agar u papkaga yozib bo'lmasa (masalan, `C:\Program Files`), ular `%APPDATA%\adb-manager` papkasiga yoziladi (Windows'da Win+R → `%APPDATA%\adb-manager`).
 
 ## Yangilash
 
-Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки → Проверить обновления** — "у вас последняя версия", "нет соединения" yoki GitHub xatosi haqida aniq javob beradi. Rozilik bersangiz, yangi `adb-manager.exe` yuklab olinadi, eski fayl almashtiriladi va dastur qayta ishga tushadi.
+Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки** bo'limidagi **Проверить обновления** — "у вас последняя версия", "нет соединения" yoki GitHub xatosi haqida aniq javob beradi. Rozilik bersangiz, yangi `adb-manager.exe` yuklab olinadi, eski fayl almashtiriladi va dastur qayta ishga tushadi.
 
 ## Manba koddan ishga tushirish
 

@@ -3,16 +3,21 @@ import json
 import os
 import threading
 import tkinter as tk
+import webbrowser
 from tkinter import filedialog, messagebox, ttk
 
 import adbcore as core
 
 KINDS = {"Пользовательские": "user", "Системные": "system", "Отключённые": "disabled",
          "Удалённые": "removed", "Все": "all"}
-THEMES = {
-    "light": dict(bg="#f3f3f3", fg="#1e1e1e", field="#ffffff", btn="#e2e2e2", sel="#3874d8", crit="#c62828"),
-    "dark": dict(bg="#1f2023", fg="#e8eaed", field="#2a2b2f", btn="#3a3b40", sel="#3d6bc4", crit="#ff6b6b"),
+THEMES = {  # one accent (amber) for both; dark is the default
+    "dark": dict(bg="#1c1c1c", side="#141414", fg="#e7e5e4", field="#262626", btn="#333333",
+                 sel="#f59e0b", selfg="#1c1c1c", crit="#f87171", dim="#8a8a8a", acc="#f59e0b", ok="#4ade80"),
+    "light": dict(bg="#f5f5f4", side="#e7e5e4", fg="#1c1917", field="#ffffff", btn="#d6d3d1",
+                  sel="#f59e0b", selfg="#1c1917", crit="#b91c1c", dim="#78716c", acc="#92400e", ok="#15803d"),
 }
+SECTIONS = ["▦ Приложения", "✦ Инструменты", "› Консоль", "⚙ Настройки", "ⓘ О программе"]
+URL = f"https://github.com/{core.REPO}"
 SETTINGS = os.path.join(core.data_dir(), "settings.json")
 ACTIONS = {  # key: (button text, log title, function)
     "uninstall": ("Удалить", "Удаление", core.uninstall),
@@ -49,66 +54,53 @@ class App:
         self.style = ttk.Style(root)
         self.style.theme_use("clam")
 
-        self.menu = tk.Menu(root)
-        self.opts = tk.Menu(self.menu, tearoff=0)
-        self.opts.add_command(label="", command=self.toggle_theme)
-        self.opts.add_command(label="Проверить обновления", command=self.manual_update)
-        self.menu.add_cascade(label="Настройки", menu=self.opts)
-        root.config(menu=self.menu)
-
-        top = ttk.Frame(root, padding=(8, 8, 8, 4))
-        top.pack(fill="x")
-        ttk.Label(top, text="Устройство:").pack(side="left")
-        self.dev = ttk.Combobox(top, state="readonly", width=42)
-        self.dev.pack(side="left", padx=4)
+        # left: device + Wi-Fi + navigation; right: the chosen section, hint line and log
+        side = self.side = ttk.Frame(root, padding=8, style="Side.TFrame")  # width: its widest child
+        side.pack(side="left", fill="y")
+        self.state_lbl = ttk.Label(side, text="", style="State.TLabel")
+        self.state_lbl.pack(fill="x")
+        self.dev = ttk.Combobox(side, state="readonly", width=1)  # width=1: the sidebar sets it
+        self.dev.pack(fill="x", pady=(4, 4))
         self.dev.bind("<<ComboboxSelected>>", lambda e: self.on_device())
-        self.btn(top, "Обновить", self.refresh).pack(side="left")
-        # own full-width row: long hints wrap instead of being cut off
-        self.status = ttk.Label(root, text="", padding=(8, 0, 8, 4), justify="left")
-        self.status.pack(fill="x")
-        self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(e.width - 16, 100)))
+        self.btn(side, "Обновить", self.refresh).pack(fill="x")
+        ttk.Label(side, text="Wi‑Fi: IP-адрес (порт 5555 по умолчанию)", style="Side.TLabel",
+                  wraplength=170).pack(fill="x", pady=(10, 2))
+        self.addr = ttk.Combobox(side, values=self.cfg.get("history", []), width=1)
+        self.addr.pack(fill="x")
+        self.addr.bind("<Return>", lambda e: self.connect())
+        row = ttk.Frame(side, style="Side.TFrame")
+        row.pack(fill="x", pady=(4, 0))
+        for i, (text, cmd) in enumerate((("Подключить", self.connect), ("Разорвать", self.disconnect))):
+            self.btn(row, text, cmd).configure(width=0, padding=(1, 4))  # no 11-char minimum, but never clip the text
+            self.btns[-1].pack(side="left", fill="x", expand=True, padx=(2 * i, 0))
+        ttk.Separator(side).pack(fill="x", pady=10)
+        self.nav = {}
+        for name in SECTIONS:
+            b = ttk.Button(side, text=name, style="Nav.TButton", command=lambda n=name: self.show(n))
+            b.pack(fill="x", pady=1)
+            self.nav[name] = b
 
-        bar = ttk.Frame(root, padding=(8, 0, 8, 4))
-        bar.pack(fill="x")
-        ttk.Label(bar, text="Показать:").pack(side="left")
-        self.kind = ttk.Combobox(bar, state="readonly", values=list(KINDS), width=18)
-        self.kind.set("Пользовательские")
-        self.kind.pack(side="left", padx=4)
-        self.kind.bind("<<ComboboxSelected>>", lambda e: self.load())
-        self.count = ttk.Label(bar, text="")
-        self.count.pack(side="right")
-        ttk.Label(bar, text="Поиск:").pack(side="left", padx=(12, 0))
-        self.q = tk.StringVar()
-        self.q.trace_add("write", lambda *a: self.fill())
-        ttk.Entry(bar, textvariable=self.q).pack(side="left", fill="x", expand=True, padx=4)
-
-        mid = ttk.Frame(root, padding=(8, 0))
-        mid.pack(fill="both", expand=True)
-        self.tree = ttk.Treeview(mid, columns=("pkg", "type", "state"), show="headings", selectmode="extended")
-        for col, text, w in (("pkg", "Пакет", 480), ("type", "Тип", 150), ("state", "Состояние", 120)):
-            self.tree.heading(col, text=text)
-            self.tree.column(col, width=w, stretch=col == "pkg")
-        sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=sb.set)
-        self.tree.pack(side="left", fill="both", expand=True)
-        sb.pack(side="right", fill="y")
-
-        acts = ttk.Frame(root, padding=(8, 8, 8, 0))  # two rows: one row does not fit in 700 px
-        acts.pack(fill="x")
-        for key, (text, _, _) in ACTIONS.items():
-            self.btn(acts, text, lambda k=key: self.do(k)).pack(side="left", padx=(0, 4))
-        apk = ttk.Frame(root, padding=(8, 4, 8, 8))
-        apk.pack(fill="x")
-        self.btn(apk, "Установить APK", self.install).pack(side="left", padx=(0, 4))
-        self.btn(apk, "Сохранить APK", self.backup).pack(side="left")
-
-        lf = ttk.Frame(root, padding=(8, 0, 8, 8))
-        lf.pack(fill="x")
-        self.logbox = tk.Text(lf, height=6, state="disabled", wrap="word", relief="flat", borderwidth=1)
+        right = ttk.Frame(root)
+        right.pack(side="left", fill="both", expand=True)
+        lf = ttk.Frame(right, padding=(8, 0, 8, 8))
+        lf.pack(side="bottom", fill="x")
+        self.logbox = tk.Text(lf, height=4, state="disabled", wrap="word", relief="flat", borderwidth=1)
         lsb = ttk.Scrollbar(lf, orient="vertical", command=self.logbox.yview)
         self.logbox.configure(yscrollcommand=lsb.set)
         self.logbox.pack(side="left", fill="x", expand=True)
         lsb.pack(side="right", fill="y")
+        # own full-width row: long hints wrap instead of being cut off
+        self.status = ttk.Label(right, text="", padding=(8, 4), justify="left")
+        self.status.pack(side="bottom", fill="x")
+        self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(e.width - 16, 100)))
+        self.pages = {n: ttk.Frame(right, padding=(8, 8, 8, 0)) for n in SECTIONS}
+        self.build_apps(self.pages[SECTIONS[0]])
+        self.build_settings(self.pages[SECTIONS[3]])
+        self.build_about(self.pages[SECTIONS[4]])
+        ttk.Label(self.pages[SECTIONS[1]], text="Скоро.").pack(anchor="w")
+        ttk.Label(self.pages[SECTIONS[2]], text="Скоро.").pack(anchor="w")
+        self.page = None
+        self.show(SECTIONS[0])
 
         self.apply_theme()
         core.on_log = lambda line: self.later(self.add_log, line)
@@ -116,6 +108,69 @@ class App:
         core.ADB = core.find_adb()
         root.after(100, self.refresh)
         threading.Thread(target=self.auto_update, daemon=True).start()
+
+    def show(self, name):
+        if self.page:
+            self.pages[self.page].pack_forget()
+            self.nav[self.page].configure(style="Nav.TButton")
+        self.page = name
+        self.pages[name].pack(fill="both", expand=True)
+        self.nav[name].configure(style="NavSel.TButton")
+
+    # --- sections ---
+    def build_apps(self, pg):
+        bar = ttk.Frame(pg)
+        bar.pack(fill="x")
+        ttk.Label(bar, text="Показать:").pack(side="left")
+        self.kind = ttk.Combobox(bar, state="readonly", values=list(KINDS), width=17)
+        self.kind.set("Пользовательские")
+        self.kind.pack(side="left", padx=4)
+        self.kind.bind("<<ComboboxSelected>>", lambda e: self.load())
+        ttk.Label(bar, text="Поиск:").pack(side="left", padx=(8, 0))
+        self.q = tk.StringVar()
+        self.q.trace_add("write", lambda *a: self.fill())
+        ttk.Entry(bar, textvariable=self.q).pack(side="left", fill="x", expand=True, padx=4)
+        self.count = ttk.Label(pg, text="", style="Dim.TLabel")
+        self.count.pack(anchor="e")
+
+        acts = ttk.Frame(pg, padding=(0, 6, 0, 0))  # two rows: one row does not fit in 700 px
+        acts.pack(side="bottom", fill="x")
+        for key, (text, _, _) in ACTIONS.items():
+            self.btn(acts, text, lambda k=key: self.do(k)).pack(side="left", padx=(0, 4))
+        apk = ttk.Frame(pg, padding=(0, 4, 0, 4))
+        apk.pack(side="bottom", fill="x", before=acts)
+        self.btn(apk, "Установить APK", self.install).pack(side="left", padx=(0, 4))
+        self.btn(apk, "Сохранить APK", self.backup).pack(side="left")
+        apk.pack_forget()
+        apk.pack(side="bottom", fill="x")
+
+        mid = ttk.Frame(pg)
+        mid.pack(fill="both", expand=True)
+        self.tree = ttk.Treeview(mid, columns=("pkg", "type", "state"), show="headings", selectmode="extended")
+        for col, text, w in (("pkg", "Приложение (пакет)", 220), ("type", "Тип", 150), ("state", "Состояние", 90)):
+            self.tree.heading(col, text=text)
+            self.tree.column(col, width=w, minwidth=60, stretch=col == "pkg")
+        sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=sb.set)
+        self.tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+
+    def build_settings(self, pg):
+        self.theme_btn = self.btn(pg, "", self.toggle_theme)
+        self.theme_btn.pack(anchor="w")
+        self.btn(pg, "Проверить обновления", self.manual_update).pack(anchor="w", pady=4)
+        self.keep = tk.BooleanVar(value=self.cfg.get("keep_history", True))
+        ttk.Checkbutton(pg, text="Сохранять историю подключений Wi‑Fi", variable=self.keep,
+                        command=self.set_keep).pack(anchor="w", pady=(8, 4))
+        self.btn(pg, "Очистить историю", self.clear_history).pack(anchor="w")
+
+    def build_about(self, pg):
+        for text in (f"ADB Manager {core.VERSION}", "Управление приложениями Android через adb. Без root.",
+                     "Лицензия: MIT. Все функции бесплатны и открыты."):
+            ttk.Label(pg, text=text, wraplength=420, justify="left").pack(anchor="w", pady=2)
+        link = ttk.Label(pg, text=URL, style="Link.TLabel", cursor="hand2")
+        link.pack(anchor="w", pady=2)
+        link.bind("<Button-1>", lambda e: webbrowser.open(URL))
 
     # --- helpers ---
     def btn(self, parent, text, cmd):
@@ -225,8 +280,7 @@ class App:
     def show_devices(self, devs):
         old = self.serial()
         self.devs = devs
-        self.dev["values"] = [(f"{m} ({s})" if m else s) + f" — {STATES.get(st, st)}"
-                              for s, st, m in devs]
+        self.dev["values"] = [f"{m or s} ({s})" if m else s for s, st, m in devs]  # state: label above
         idx = next((i for i, d in enumerate(devs) if d[0] == old), 0)
         if devs:
             self.dev.current(idx)
@@ -236,6 +290,8 @@ class App:
 
     def on_device(self):
         st = self.dev_state()
+        self.state_lbl.config(text="● " + (STATES.get(st, st) if st else "нет устройства").capitalize(),
+                              style="StateOk.TLabel" if st == "device" else "State.TLabel")
         self.hint = HINTS.get(st, f"Состояние устройства: {st}.")
         self.status.config(text=self.hint)
         if st == "device":
@@ -262,13 +318,14 @@ class App:
         self.tree.delete(*self.tree.get_children())
         n = 0
         for p in self.pkgs:
-            if q and q not in p["name"].lower():
+            label = f"{core.app_name(p['name'])} ({p['name']})"
+            if q and q not in label.lower():
                 continue
             state = "Удалено" if p["removed"] else "Отключено" if p["disabled"] else "Включено"
             kind = "Системное" if p["system"] else "Пользовательское"
             if core.is_critical(p["name"]):
                 kind += " (важное)"
-            self.tree.insert("", "end", iid=p["name"], values=(p["name"], kind, state),
+            self.tree.insert("", "end", iid=p["name"], values=(label, kind, state),
                              tags=("crit",) if core.is_critical(p["name"]) else ())
             n += 1
         self.count.config(text=f"Приложений: {n}")
@@ -284,10 +341,11 @@ class App:
         _, title, fn = ACTIONS[key]
         if key in CONFIRM:
             ask, undo = CONFIRM[key]
-            lst = "\n".join(pkgs[:15]) + (f"\n… и ещё {len(pkgs) - 15}." if len(pkgs) > 15 else "")
+            nm = {p: f"{core.app_name(p)} ({p})" for p in pkgs}
+            lst = "\n".join(nm[p] for p in pkgs[:15]) + (f"\n… и ещё {len(pkgs) - 15}." if len(pkgs) > 15 else "")
             crit = [p for p in pkgs if core.is_critical(p)]
             if crit:  # straight to the strong warning, default "No"; all names, critical first and marked
-                names = [f"{p}  ← ВАЖНОЕ" for p in crit] + [p for p in pkgs if p not in crit]
+                names = [f"{nm[p]}  ← ВАЖНОЕ" for p in crit] + [nm[p] for p in pkgs if p not in crit]
                 lst = "\n".join(names[:15]) + (f"\n… и ещё {len(names) - 15}." if len(names) > 15 else "")
                 ok = messagebox.askyesno(
                     "ВНИМАНИЕ: важные системные приложения",
@@ -358,45 +416,103 @@ class App:
             self.report("Сохранение APK", fails, reload=False)
         self.task(work, done, busy="Сохранение APK")
 
+    # --- Wi-Fi ---
+    def connect(self):
+        addr = self.addr.get().strip()
+        if not addr:
+            messagebox.showinfo("Wi‑Fi", "Введите IP-адрес телефона, например 192.168.1.5 (порт 5555 по умолчанию).\n\n"
+                                "На телефоне: «Для разработчиков» → «Отладка по Wi‑Fi» или сначала по USB: adb tcpip 5555.")
+            return
+
+        def work():
+            ok, out = core.connect(addr)
+            core.log(f"Подключение {addr}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+            return ok, out
+
+        def done(r):
+            ok, out = r
+            if ok and self.keep.get():
+                hist = [addr] + [h for h in self.cfg.get("history", []) if h != addr]
+                self.cfg["history"] = hist[:10]
+                self.addr["values"] = self.cfg["history"]
+                self.save_cfg()
+            if not ok:
+                messagebox.showerror("Wi‑Fi", f"Не удалось подключиться к {addr}.\n\n{core.short(out)}")
+            self.refresh()
+        self.task(work, done, busy=f"Подключение {addr}")
+
+    def disconnect(self):
+        addr = self.addr.get().strip()
+
+        def work():
+            ok, out = core.disconnect(addr)
+            core.log(f"Отключение {addr or 'всех Wi‑Fi'}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+            return ok
+        self.task(work, lambda ok: self.refresh(), busy="Отключение")
+
+    def set_keep(self):
+        self.cfg["keep_history"] = self.keep.get()
+        self.save_cfg()
+
+    def clear_history(self):
+        self.cfg["history"] = []
+        self.addr["values"] = []
+        self.save_cfg()
+        core.log("История подключений очищена.")
+
     # --- theme and updates ---
     def apply_theme(self):
-        dark = self.cfg.get("theme") == "dark"
+        dark = self.cfg.get("theme", "dark") == "dark"
         c = THEMES["dark" if dark else "light"]
         st = self.style
         st.configure(".", background=c["bg"], foreground=c["fg"], fieldbackground=c["field"],
                      bordercolor=c["btn"], lightcolor=c["bg"], darkcolor=c["bg"], troughcolor=c["bg"],
-                     selectbackground=c["sel"], selectforeground="#ffffff", insertcolor=c["fg"],
+                     selectbackground=c["sel"], selectforeground=c["selfg"], insertcolor=c["fg"],
                      arrowcolor=c["fg"])
-        st.configure("TButton", background=c["btn"], padding=(10, 4))
+        st.configure("TButton", background=c["btn"], padding=(6, 4))
         st.map("TButton", background=[("disabled", c["bg"]), ("active", c["sel"])],
-               foreground=[("disabled", "#888888"), ("active", "#ffffff")])
+               foreground=[("disabled", c["dim"]), ("active", c["selfg"])])
+        st.configure("Side.TFrame", background=c["side"])
+        st.configure("Side.TLabel", background=c["side"], foreground=c["dim"])
+        st.configure("State.TLabel", background=c["side"], foreground=c["crit"], font=("TkDefaultFont", 10, "bold"))
+        st.configure("StateOk.TLabel", background=c["side"], foreground=c["ok"], font=("TkDefaultFont", 10, "bold"))
+        st.configure("Nav.TButton", background=c["side"], anchor="w", padding=(10, 5), relief="flat")
+        st.map("Nav.TButton", background=[("active", c["btn"])], foreground=[("active", c["fg"])])
+        st.configure("NavSel.TButton", background=c["sel"], foreground=c["selfg"], anchor="w", padding=(10, 5))
+        st.map("NavSel.TButton", background=[("active", c["sel"])], foreground=[("active", c["selfg"])])
+        st.configure("Dim.TLabel", foreground=c["dim"])
+        st.configure("Link.TLabel", foreground=c["acc"])  # amber text is unreadable on light bg
+        st.map("TCheckbutton", background=[("active", c["bg"])], indicatorbackground=[("selected", c["sel"])])
         st.map("TCombobox", fieldbackground=[("readonly", c["field"])], foreground=[("readonly", c["fg"])],
                selectbackground=[("readonly", c["field"])], selectforeground=[("readonly", c["fg"])],
                background=[("readonly", c["btn"])])
         st.configure("Treeview", background=c["field"], fieldbackground=c["field"], foreground=c["fg"], rowheight=22)
         st.configure("Treeview.Heading", background=c["btn"], foreground=c["fg"])
-        st.map("Treeview", background=[("selected", c["sel"])], foreground=[("selected", "#ffffff")])
+        st.map("Treeview", background=[("selected", c["sel"])], foreground=[("selected", c["selfg"])])
         st.map("Treeview.Heading", background=[("active", c["sel"])])
         st.configure("Vertical.TScrollbar", background=c["btn"], troughcolor=c["bg"], bordercolor=c["bg"],
                      lightcolor=c["btn"], darkcolor=c["btn"], arrowcolor=c["fg"])
         st.map("Vertical.TScrollbar", background=[("disabled", c["bg"]), ("active", c["sel"])],
                arrowcolor=[("disabled", c["btn"])])
         self.root.configure(bg=c["bg"])
-        for cb in (self.dev, self.kind):  # option_add would miss already-created dropdowns
+        for cb in (self.dev, self.kind, self.addr):  # option_add would miss already-created dropdowns
             lb = cb.tk.eval(f"ttk::combobox::PopdownWindow {cb}") + ".f.l"
             cb.tk.call(lb, "configure", "-background", c["field"], "-foreground", c["fg"])
         self.logbox.configure(bg=c["field"], fg=c["fg"], insertbackground=c["fg"], highlightbackground=c["btn"])
         self.tree.tag_configure("crit", foreground=c["crit"])
-        self.opts.entryconfig(0, label="Светлая тема" if dark else "Тёмная тема")
+        self.theme_btn.configure(text="Светлая тема" if dark else "Тёмная тема")
 
     def toggle_theme(self):
-        self.cfg["theme"] = "light" if self.cfg.get("theme") == "dark" else "dark"
+        self.cfg["theme"] = "light" if self.cfg.get("theme", "dark") == "dark" else "dark"
         self.apply_theme()
+        self.save_cfg()
+
+    def save_cfg(self):
         try:
             with open(SETTINGS, "w", encoding="utf-8") as f:
                 json.dump(self.cfg, f)
-        except OSError:
-            pass
+        except OSError as e:
+            core.log(f"Не удалось сохранить настройки: {e}")
 
     def auto_update(self):
         r = core.check_update()
