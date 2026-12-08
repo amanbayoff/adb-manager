@@ -5,7 +5,7 @@ Oxirgi release: V1.0.0, unda `adb-manager-setup.exe`, `adb-manager.exe` va `adb-
 Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichida `ai/skills/ponytail/`.
 
 ## Dastur nima qiladi
-- v1.1.0 ishlanmoqda (main'da, release qilinmagan): chap yon panel + 5 bo'lim (Приложения, Инструменты, Консоль, Настройки, О программе), tungi mavzu birlamchi, aksent #f59e0b; Wi‑Fi ulanish (`adb connect`, tarix); ro'yxatda "Nom (paket)"; "Инструменты" (ma'lumot, skrinshot, ekran yozish, qayta yuklash, tugmalar, wm size, scrcpy); "Консоль" (Shell, LogCat, Fastboot, tezkor buyruqlar). Jarayon: `ai/PROGRESS.md` (5 bosqich + "Что нового" + release).
+- v1.1.0 ishlanmoqda (main'da, release qilinmagan): chap yon panel + 5 bo'lim (Приложения, Инструменты, Консоль, Настройки, О программе), tungi mavzu birlamchi, aksent #f59e0b; Wi‑Fi ulanish (`adb connect`, tarix); ro'yxatda "Nom (paket)"; "Инструменты" (ma'lumot, skrinshot, ekran yozish, qayta yuklash, tugmalar, wm size, scrcpy); "Консоль" (Shell, LogCat, Fastboot, tezkor buyruqlar); "Настройки" (shrift 8–10, shaffoflik, tihiy rejim, adb manbai va b.), MIT LICENSE; delta yangilanish (`updater.py`, release'da `adb-manager.exe.json`) va "Что нового" (`updater.WHATS_NEW`, release'da shart). Jarayon: `ai/PROGRESS.md` (5 bosqich + "Что нового" + release).
 - Ulangan telefonni topadi va holatini ko'rsatadi (подключено / нет разрешения / не в сети).
 - Ilovalar ro'yxati: 5 ta filtr (foydalanuvchi, tizim, o'chirilgan, olib tashlangan, hammasi) va qidiruv.
 - Ilovani o'chiradi (`pm uninstall -k --user 0`) va qaytaradi (`cmd package install-existing`).
