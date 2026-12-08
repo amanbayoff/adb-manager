@@ -613,6 +613,7 @@ def test_console_output_read_only(gui):
         gui.root.update()
     assert gui.out.get("1.0", "end-1c") == "hello\n"
     assert gui.out_key(type("E", (), {"state": 4, "keysym": "c"})()) is None  # Ctrl+C still copies
+    assert gui.out_key(type("E", (), {"state": 4, "keysym": "Cyrillic_es"})()) is None  # Russian layout
 
 
 def test_console_bad_quick_in_settings(gui):

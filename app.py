@@ -628,7 +628,8 @@ class App:
     def out_key(self, e):
         """Output is read-only: only copy, select all and moving around (Ctrl+V/X/H/D would edit it)."""
         ctrl = e.state & 4
-        if ctrl and e.keysym.lower() in ("c", "a") or not ctrl and e.keysym in NAV_KEYS:
+        # Cyrillic_es/ef: the same C/A keys with the Russian layout on
+        if ctrl and e.keysym.lower() in ("c", "a", "cyrillic_es", "cyrillic_ef") or not ctrl and e.keysym in NAV_KEYS:
             return None
         return "break"
 
