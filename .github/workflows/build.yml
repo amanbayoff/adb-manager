@@ -35,7 +35,7 @@ jobs:
       - name: Release notes from CHANGELOG.md (fails if the version has no section)
         if: env.TAG != ''
         run: python release_notes.py ${{ env.TAG }}
-      - run: pyinstaller --onefile --windowed --name adb-manager app.py
+      - run: pyinstaller --onefile --windowed --name adb-manager --icon icon.ico --add-data "icon.png;." app.py
       - name: Delta update manifest (chunks + SHA-256 of the exe)
         run: python updater.py manifest dist/adb-manager.exe dist/adb-manager.exe.json
       - name: Package with platform-tools
