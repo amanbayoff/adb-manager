@@ -17,6 +17,9 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - Kod yozish qoidasi sifatida asl Ponytail skill'i (MIT) `ai/skills/ponytail/`ga qo'shildi; agentlar shu bo'yicha ishlaydi.
 - AI uchun barcha qoidalar, agentlar va vositalar `ai/` papkasiga jamlandi; README'ga "AI bilan ishlash" bo'limi qo'shildi.
 
+### Tuzatildi
+- Tor oynada log panelining aylantirish chizig'i ko'rinmay qolardi.
+
 ## [1.0.0] - 2026-12-08
 ### Qo'shildi
 - Release build `v1.0.0`, `V1.0.0` va `1.0.0` teglarida ham ishlaydi, qo'lda ham ishga tushiriladi.

@@ -88,8 +88,9 @@ class App:
         self.logbox = tk.Text(lf, height=4, state="disabled", wrap="word", relief="flat", borderwidth=1)
         lsb = ttk.Scrollbar(lf, orient="vertical", command=self.logbox.yview)
         self.logbox.configure(yscrollcommand=lsb.set)
+        lsb.pack(side="right", fill="y")  # first, so a narrow window squeezes the text, not the scrollbar
+        self.logbox.configure(width=1)
         self.logbox.pack(side="left", fill="x", expand=True)
-        lsb.pack(side="right", fill="y")
         # own full-width row: long hints wrap instead of being cut off
         self.status = ttk.Label(right, text="", padding=(8, 4), justify="left")
         self.status.pack(side="bottom", fill="x")
@@ -166,9 +167,10 @@ class App:
             f.grid(row=r, column=1, sticky="w", pady=3)
             return f
         f = box("Устройство:")
-        self.info = ttk.Label(f, text="Нет данных.", justify="left", wraplength=360)
+        f.grid_configure(rowspan=2)
+        self.btn(pg, "Обновить", self.load_info).grid(row=1, column=0, sticky="nw")  # under the label: saves width
+        self.info = ttk.Label(f, text="Нет данных.", justify="left", wraplength=400)
         self.info.pack(side="left")
-        self.btn(f, "Обновить", self.load_info).pack(side="left", anchor="n", padx=(8, 0))
         f = box("Экран:")
         self.btn(f, "Скриншот", self.screenshot).pack(side="left", padx=(0, 4))
         self.rec_btn = self.btn(f, "Начать запись", self.record)
@@ -181,7 +183,7 @@ class App:
             self.scr_btn.state(["disabled"])
             self.scr_note.config(text="«Управление с ПК» недоступно: не найдена программа scrcpy. Положите scrcpy "
                                       "в папку программы или добавьте в PATH, затем перезапустите программу.")
-            self.scr_note.grid(row=2, column=0, columnspan=2, sticky="w")
+            self.scr_note.grid(row=len(pg.grid_slaves(column=0)), column=0, columnspan=2, sticky="w")
         f = box("Перезагрузка:")
         for text, mode in (("Обычная", ""), ("Recovery", "recovery"), ("Bootloader", "bootloader")):
             self.btn(f, text, lambda m=mode, t=text: self.reboot(m, t)).pack(side="left", padx=(0, 4))
@@ -340,6 +342,8 @@ class App:
         else:
             self.pkgs = []
             self.fill()
+            self.info_for = None
+            self.info.config(text="Нет данных.")
 
     def load(self):
         s = self.serial()
@@ -483,7 +487,10 @@ class App:
             return ok, out
 
         def fin(r):
-            if not r[0]:
+            if not r[0] and ("not found" in r[1] or "offline" in r[1]):
+                messagebox.showerror(title, "Телефон не отвечает: он отключён или не в сети. Список устройств обновлён.")
+                self.refresh()
+            elif not r[0]:
                 messagebox.showerror(title, f"Не удалось.\n\n{core.short(r[1])}")
             elif done:
                 done()
@@ -545,7 +552,7 @@ class App:
         what = "вернуть исходный размер экрана" if size == "reset" else f"установить размер экрана {size}"
         if messagebox.askyesno("Размер экрана", f"Вы хотите {what}?\n\nПри неверном размере изображение "
                                "может стать неудобным. Вернуть: кнопка «Сбросить».", icon="warning", default="no"):
-            self.run_act(f"Размер экрана {size}", core.wm_size, s, size, done=self.load_info)
+            self.run_act("Размер экрана " + ("(сброс)" if size == "reset" else size), core.wm_size, s, size, done=self.load_info)
 
     # --- Wi-Fi ---
     def connect(self):

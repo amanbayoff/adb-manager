@@ -30,7 +30,7 @@ Qarorlar (egasi tasdiqlagan):
 - 1-bosqich WIP commit qilindi: adbcore.py (NAMES, app_name, connect, disconnect) tayyor; app.py qobig'i yarim: connect/disconnect/set_keep/clear_history metodlari va yangi apply_theme (Side/Nav/NavSel/State/Dim/Link uslublari) hali yozilmagan, testlar moslanmagan.
 
 - 1-bosqich: kod + 2-agent (5 tuzatish) + 3-agent (8 muammo, muhim yo'q; 7 tasi tuzatildi, uzun nomlarning kesilishi qoldi) tugadi; README/CHANGELOG yozildi. PR #11 merge qilindi (CI o'tdi).
-- 2-bosqich: kod va testlar commit qilindi (312af12). Keyingi: 2- va 3-agent, PR.
+- 2-bosqich: kod va testlar commit qilindi (312af12). 2-agent 3 xato + 3-agent 6 muammo (muhim yo'q) tuzatildi. Keyingi: PR, CI, merge.
 
 ## To'xtash
 (hozircha yo'q)

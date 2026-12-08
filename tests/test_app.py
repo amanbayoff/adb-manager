@@ -487,3 +487,17 @@ def test_tools_info_follows_device_change(gui):
     gui.on_device()
     pump(gui)
     assert "Phone B" in gui.info.cget("text")
+
+
+def test_tools_device_gone_and_stale_info(gui):
+    t = gui.t
+    t["table"]["-s S shell getprop"] = (True, "[ro.product.model]: [Pixel 7]\n")
+    gui.show(app.SECTIONS[1])
+    pump(gui)
+    assert "Pixel 7" in gui.info.cget("text")
+    t["table"]["-s S shell input keyevent 26"] = (False, "adb: device 'S' not found")
+    t["table"]["devices -l"] = (True, "List of devices attached\n")
+    gui.key(26, "Питание")
+    pump(gui)
+    assert "Телефон не отвечает" in t["infos"][-1][2] and gui.serial() is None
+    assert gui.info.cget("text") == "Нет данных." and gui.state_lbl.cget("text") == "● Нет устройства"
