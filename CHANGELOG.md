@@ -4,6 +4,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 
 ## [Chiqmagan]
 ### O'zgardi
+- Maslahatchi jurnalni o'zi yozadi (ko'rsatma versiyasi 3); faylni qo'lda almashtirish shart emas.
 - Yangilash eslatmasi: Claude Code har bir merge'dan keyin, maslahatchi esa repoda yangi ko'rsatma versiyasini ko'rganda `yangilan` deb yozishni eslatadi.
 - Claude Project maslahatchisi uchun materiallar (`ai/advisor/`, `ai/PROMPT.md`) va prompt engineering skill'i (MIT) qo'shildi; Claude Code maslahatchi yozgan promptni tekshirib, kamchiliklarini aytadi.
 - Kod yozish qoidasi sifatida asl Ponytail skill'i (MIT) `ai/skills/ponytail/`ga qo'shildi; agentlar shu bo'yicha ishlaydi.
