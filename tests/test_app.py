@@ -585,3 +585,63 @@ def test_close_stops_logcat_and_recording(gui):
     gui.close()
     gui.root = root
     assert killed == ["logcat", "rec", "destroy"]
+
+
+def test_console_fastboot_danger_after_options(gui, monkeypatch):
+    ran = []
+    monkeypatch.setattr(core, "fastboot", lambda cmd: ran.append(cmd) or (True, "OKAY"))
+    gui.mode.set("fastboot")
+    for cmd in ("-s ABC flash boot boot.img", "--slot all erase userdata", "-w", "update img.zip"):
+        gui.t["answers"][:] = [False]
+        gui.cmd.delete(0, "end")
+        gui.cmd.insert(0, cmd)
+        gui.run_cmd()
+        pump(gui)
+    assert not ran and len(gui.t["asks"]) == 4
+
+
+def test_console_output_read_only(gui):
+    gui.clear_out()
+    gui.write_out("hello")
+    gui.root.clipboard_clear()
+    gui.root.clipboard_append("PASTED")
+    gui.show(app.SECTIONS[2])
+    gui.out.focus_force()
+    gui.root.update()
+    for key in ("<Control-v>", "<Control-x>", "<Control-h>", "<Control-d>", "<Shift-Insert>", "<Key-a>"):
+        gui.out.event_generate(key)
+        gui.root.update()
+    assert gui.out.get("1.0", "end-1c") == "hello\n"
+    assert gui.out_key(type("E", (), {"state": 4, "keysym": "c"})()) is None  # Ctrl+C still copies
+
+
+def test_console_bad_quick_in_settings(gui):
+    for bad in (5, "abc", {"a": 1}, [1, None]):
+        with open(app.SETTINGS, "w") as f:
+            json.dump({"quick": bad}, f)
+        top = tk.Toplevel(gui.root)
+        a = app.App(top)
+        assert a.quick.get(0, "end") == tuple(app.QUICK)
+        top.destroy()
+
+
+def test_console_logcat_batched_and_device_switch(gui, monkeypatch):
+    class P:
+        def __init__(self, n):
+            self.stdout, self.killed = iter([f"l{i}\n" for i in range(n)]), False
+
+        def kill(self):
+            self.killed = True
+    proc = P(2000)
+    monkeypatch.setattr(core, "logcat", lambda s, a: proc)
+    writes = []
+    real = gui.write_out
+    monkeypatch.setattr(gui, "write_out", lambda t: writes.append(t) or real(t))
+    gui.mode.set("logcat")
+    gui.run_cmd()
+    pump(gui)
+    assert len(writes) < 10 and "l1999" in gui.out.get("1.0", "end") and gui.logproc is None
+    # running logcat of phone S; the user picks no / another device: it stops
+    gui.logproc = proc = P(0)
+    gui.show_devices([("T", "device", "")])
+    assert proc.killed and gui.logproc is None

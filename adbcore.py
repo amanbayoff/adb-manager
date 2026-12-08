@@ -258,7 +258,14 @@ def scrcpy(serial):
 
 
 # --- console ---
-DANGER_FB = ("flash", "erase", "format", "oem", "flashing", "boot", "set_active", "wipe")
+DANGER_FB = ("flash", "flashall", "update", "erase", "format", "oem", "flashing", "boot", "set_active", "wipe", "-w")
+
+
+def split_args(cmd):
+    """Windows: posix=False keeps backslashes in paths, but also the quotes, so strip them here."""
+    if not WIN:
+        return shlex.split(cmd)
+    return [a[1:-1] if len(a) > 1 and a[0] == a[-1] and a[0] in "\"'" else a for a in shlex.split(cmd, posix=False)]
 
 
 def shell(serial, cmd):
@@ -270,7 +277,7 @@ def fastboot(cmd):
     if not fb:
         return False, "fastboot не найден"
     try:
-        args = shlex.split(cmd, posix=not WIN)
+        args = split_args(cmd)
     except ValueError as e:
         return False, f"Ошибка в команде: {e}"
     return run(args, adb=fb, timeout=120)
@@ -278,7 +285,7 @@ def fastboot(cmd):
 
 def logcat(serial, args=""):
     """Streaming logcat: caller reads proc.stdout lines and kills it to stop."""
-    return subprocess.Popen([ADB or find_adb(), "-s", serial, "logcat", *shlex.split(args, posix=not WIN)],
+    return subprocess.Popen([ADB or find_adb(), "-s", serial, "logcat", *split_args(args)],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                             errors="replace", creationflags=NO_WINDOW)
 

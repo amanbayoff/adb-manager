@@ -1,6 +1,7 @@
 """ADB Manager: GUI for managing Android apps over adb."""
 import json
 import os
+import queue
 import threading
 import time
 import tkinter as tk
@@ -21,6 +22,7 @@ SECTIONS = ["▦ Приложения", "✦ Инструменты", "› Ко�
 URL = f"https://github.com/{core.REPO}"
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density",
          "devices", "getvar all"]
+NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
 SETTINGS = os.path.join(core.data_dir(), "settings.json")
 ACTIONS = {  # key: (button text, log title, function)
@@ -240,7 +242,8 @@ class App:
         self.btn(qb, "−", self.del_quick).pack(side="left", fill="x", expand=True, padx=(4, 0))
         self.quick = tk.Listbox(q, width=18, height=4, activestyle="none", relief="flat", exportselection=False)
         self.quick.pack(fill="both", expand=True)
-        for c in self.cfg.get("quick", QUICK):
+        quick = self.cfg.get("quick")
+        for c in quick if isinstance(quick, list) and all(isinstance(c, str) for c in quick) else QUICK:
             self.quick.insert("end", c)
         self.quick.bind("<Double-Button-1>", lambda e: self.pick_quick())
         self.quick.bind("<Return>", lambda e: self.pick_quick())
@@ -249,7 +252,7 @@ class App:
         self.out = tk.Text(mid, width=1, height=1, wrap="word", relief="flat", borderwidth=1, yscrollcommand=osb.set)
         osb.configure(command=self.out.yview)
         self.out.pack(side="left", fill="both", expand=True)
-        self.out.bind("<Key>", lambda e: None if e.state & 4 else "break")  # read-only, but Ctrl+C/A work
+        self.out.bind("<Key>", self.out_key)
         self.logproc = None
         if hasattr(self, "fb_note"):
             self.write_out(self.fb_note)
@@ -388,6 +391,8 @@ class App:
         self.on_device()
 
     def on_device(self):
+        if self.logproc and self.serial() != self.log_for:  # logcat of another (or gone) phone
+            self.stop_logcat()
         st = self.dev_state()
         self.state_lbl.config(text="● " + (STATES.get(st, st) if st else "нет устройства").capitalize(),
                               style="StateOk.TLabel" if st == "device" else "State.TLabel")
@@ -620,6 +625,13 @@ class App:
             self.out.delete("1.0", f"{extra + 1}.0")
         self.out.see("end")
 
+    def out_key(self, e):
+        """Output is read-only: only copy, select all and moving around (Ctrl+V/X/H/D would edit it)."""
+        ctrl = e.state & 4
+        if ctrl and e.keysym.lower() in ("c", "a") or not ctrl and e.keysym in NAV_KEYS:
+            return None
+        return "break"
+
     def set_mode(self):
         self.stop_logcat()
         self.run_btn.config(text="Старт" if self.mode.get() == "logcat" else "Выполнить")
@@ -635,8 +647,8 @@ class App:
         if not cmd:
             return
         if mode == "fastboot":
-            first = cmd.split()[0].lower()
-            if first in core.DANGER_FB and not messagebox.askyesno(
+            # any word: "-s SERIAL flash ..." or "--slot all erase ..." must also ask
+            if any(w.lower() in core.DANGER_FB for w in cmd.split()) and not messagebox.askyesno(
                     "Fastboot", f"Команда «{cmd}» меняет разделы или загрузчик телефона.\n\nОшибка может "
                     "сделать телефон незагружаемым. Выполнить?", icon="warning", default="no"):
                 return
@@ -665,20 +677,34 @@ class App:
         except (OSError, ValueError) as e:
             self.write_out(f"Не удалось запустить logcat: {e}")
             return
+        self.log_for = s
         self.run_btn.config(text="Стоп")
         core.log("LogCat запущен." + (f" Фильтр: {args}" if args else ""))
+        q = queue.SimpleQueue()
 
         def reader():
             for line in proc.stdout:
-                self.later(self.write_out, line)
-            self.later(self.logcat_ended, proc)
+                q.put(line)
+            q.put(None)  # end of stream
         threading.Thread(target=reader, daemon=True).start()
+        self.root.after(100, self.poll_logcat, proc, q)
 
-    def logcat_ended(self, proc):
-        if self.logproc is proc:  # ended by itself (phone gone)
-            self.logproc = None
-            self.run_btn.config(text="Старт" if self.mode.get() == "logcat" else "Выполнить")
-            self.write_out("— LogCat остановлен.")
+    def poll_logcat(self, proc, q):
+        """UI thread, every 100 ms: one insert for all new lines, so a fast logcat cannot freeze the window."""
+        lines = []
+        while not q.empty():
+            lines.append(q.get())
+        end = lines[-1:] == [None]
+        if proc is self.logproc:  # lines of a stopped logcat are dropped
+            text = "".join(lines[:-1] if end else lines)
+            if text:
+                self.write_out(text)
+            if end:  # ended by itself (phone gone)
+                self.logproc = None
+                self.run_btn.config(text="Старт" if self.mode.get() == "logcat" else "Выполнить")
+                self.write_out("— LogCat остановлен.")
+        if not end:
+            self.root.after(100, self.poll_logcat, proc, q)
 
     def stop_logcat(self):
         proc, self.logproc = self.logproc, None

@@ -378,3 +378,18 @@ def test_logcat_popen_args(monkeypatch):
     monkeypatch.setattr(core, "ADB", "/x/adb")
     monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: seen.append(args) or "p")
     assert core.logcat("S", "*:E") == "p" and seen == [["/x/adb", "-s", "S", "logcat", "*:E"]]
+
+
+def test_console_windows_quotes_stripped(monkeypatch):
+    # Windows split keeps backslashes; quotes must not reach fastboot/adb as part of the argument
+    monkeypatch.setattr(core, "WIN", True)
+    seen = {}
+    monkeypatch.setattr(core, "find_tool", lambda n, base=None: "fb")
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: seen.update(args=args) or (True, ""))
+    core.fastboot(r'flash boot "C:\my dir\boot.img"')
+    assert seen["args"] == ["flash", "boot", r"C:\my dir\boot.img"]
+    popen = []
+    monkeypatch.setattr(core, "ADB", "adb")
+    monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: popen.append(args))
+    core.logcat("S", '-s "My Tag" *:E')
+    assert popen == [["adb", "-s", "S", "logcat", "-s", "My Tag", "*:E"]]
