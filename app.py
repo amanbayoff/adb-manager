@@ -402,8 +402,15 @@ class App:
 
     def open_terminal(self):
         self.show("tools")
-        self.tools_nb.select(1)
+        self.tools_nb.select(3)
         self.cmd.focus_set()
+
+    def open_logcat(self):
+        """Journal → LogCat: the terminal in LogCat mode (one live log view, not two)."""
+        self.open_terminal()
+        if self.mode.get() != "logcat":
+            self.mode.set("logcat")
+            self.set_mode()
 
     def build_files(self, pg):
         bar = ttk.Frame(pg)
@@ -711,39 +718,46 @@ class App:
     def build_tools(self, pg):
         nb = self.tools_nb = ttk.Notebook(pg)
         nb.pack(fill="both", expand=True)
-        main, term = ttk.Frame(nb, padding=(0, 8, 0, 0)), ttk.Frame(nb, padding=(0, 8, 0, 0))
-        nb.add(main, text=t("tab.main"))
-        nb.add(term, text=t("tab.terminal"))
+        main, more, info, term = (ttk.Frame(nb, padding=(0, 8, 0, 0)) for _ in range(4))
+        for f, key in ((main, "tab.main"), (more, "tab.more"), (info, "tab.info"), (term, "tab.terminal")):
+            nb.add(f, text=t(key))
         self.build_console(term)
 
-        def box(key):  # label + button row: no frame titles, fits 700x480
-            r = len(main.grid_slaves(column=0))
-            ttk.Label(main, text=t(key)).grid(row=r, column=0, sticky="w", pady=3, padx=(0, 8))
-            f = ttk.Frame(main)
+        def box(parent, key):  # label + button row: no frame titles, fits 700x480
+            r = len(parent.grid_slaves(column=0))
+            ttk.Label(parent, text=t(key)).grid(row=r, column=0, sticky="w", pady=3, padx=(0, 8))
+            f = ttk.Frame(parent)
             f.grid(row=r, column=1, sticky="w", pady=3)
             return f
-        f = box("tools.device")
-        f.grid_configure(rowspan=2)
-        self.btn(main, t("refresh"), self.load_info).grid(row=1, column=0, sticky="nw")  # under the label: saves width
-        self.info = ttk.Label(f, text=t("nodata"), justify="left", wraplength=400)
-        self.info.pack(side="left")
-        f = box("tools.screen")
+        f = box(main, "tools.screen")
         self.btn(f, t("screenshot"), self.screenshot).pack(side="left", padx=(0, 4))
+        self.btn(f, t("wake"), lambda: self.key(core.WAKE, t("wake"))).pack(side="left")
+        f = box(main, "tools.video")
         self.rec_btn = self.btn(f, t("rec.stop" if self.rec else "rec.start"), self.record)
         self.rec_btn.pack(side="left")
-        f = box("tools.reboot")
+        f = box(main, "tools.reboot")
         for mode in ("", "recovery", "bootloader"):
             text = t("reboot." + (mode or "normal"))
             self.btn(f, text, lambda m=mode, x=text: self.reboot(m, x)).pack(side="left", padx=(0, 4))
-        f = box("tools.keys")
+        f = box(main, "tools.keys")
         for name, code in core.KEYS.items():
             text = t("key." + name)
             self.btn(f, text, lambda c=code, x=text: self.key(c, x)).pack(side="left", padx=(0, 4))
-        f = box("tools.size")
+
+        f = box(more, "tools.size")
         self.size = ttk.Entry(f, width=10)
         self.size.pack(side="left", padx=(0, 4))
         self.btn(f, t("apply"), lambda: self.set_size(self.size.get().strip())).pack(side="left", padx=(0, 4))
         self.btn(f, t("reset"), lambda: self.set_size("reset")).pack(side="left")
+        f = box(more, "tools.cache")
+        self.btn(f, t("cache.clear"), self.clear_cache).pack(side="left")
+        f = box(more, "tools.logs")
+        self.btn(f, t("dump.save"), self.dump_log).pack(side="left")
+
+        self.btn(info, t("refresh"), self.load_info).pack(side="bottom", anchor="w", pady=(8, 0))
+        self.info = ttk.Label(info, text=t("nodata"), justify="left")
+        self.info.pack(anchor="nw", fill="x")
+        self.info.bind("<Configure>", lambda e: self.info.configure(wraplength=max(e.width, 100)))
 
     def build_console(self, pg):
         top = ttk.Frame(pg)
@@ -800,6 +814,11 @@ class App:
 
     def build_journal(self, pg):
         c = self.c
+        bar = ttk.Frame(pg, padding=(0, 0, 0, 6))
+        bar.pack(fill="x")
+        ttk.Label(bar, text=t("journal.actions"), font=self.fonts["bold"]).pack(side="left")
+        self.btn(bar, t("dump.save"), self.dump_log).pack(side="right")
+        self.btn(bar, "LogCat", self.open_logcat).pack(side="right", padx=4)
         lsb = ttk.Scrollbar(pg, orient="vertical")
         lsb.pack(side="right", fill="y")  # first, so a narrow window squeezes the text, not the scrollbar
         self.logbox = tk.Text(pg, width=1, height=1, state="disabled", wrap="word", relief="flat", borderwidth=1,
@@ -1328,6 +1347,20 @@ class App:
         s = self.need_serial()
         if s and messagebox.askyesno(t("reboot.title"), t("reboot.ask", mode=text), icon="warning", default="no"):
             self.run_act(t("reboot.log", mode=text), core.reboot, s, mode, done=self.refresh)
+
+    def clear_cache(self):
+        s = self.need_serial()
+        if s and messagebox.askyesno(t("cache.clear"), t("cache.ask")):
+            self.run_act(t("cache.clear"), core.clear_cache, s, done=lambda: messagebox.showinfo(
+                t("cache.clear"), t("cache.done")))
+
+    def dump_log(self):
+        s = self.need_serial()
+        path = s and filedialog.asksaveasfilename(title=t("dump.save"), defaultextension=".txt",
+                                                  initialfile=f"logcat-{time.strftime('%Y%m%d-%H%M%S')}.txt")
+        if path:
+            self.run_act(t("dump.save"), core.log_dump, s, path, done=lambda: messagebox.showinfo(
+                t("dump.save"), t("dump.done", path=path)))
 
     def key(self, code, text):
         s = self.need_serial()

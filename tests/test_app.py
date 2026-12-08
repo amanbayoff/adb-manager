@@ -988,7 +988,7 @@ def test_overview_cards_info_quick_and_recent(gui, monkeypatch):
         app.i18n.LANG = "ru"
     gui.open_terminal()  # quick action: tools page, terminal tab, command field
     pump(gui)
-    assert gui.page == "tools" and gui.tools_nb.index("current") == 1
+    assert gui.page == "tools" and gui.tools_nb.index("current") == 3
     gui.show_devices([])  # phone gone: cards cleared
     assert gui.ov["battery"].cget("text") == "—" and gui.ov["device"].cget("text") == "Нет устройства"
 
@@ -1248,3 +1248,30 @@ def test_files_plain_error_and_done_message(gui, monkeypatch, tmp_path):
     pump(gui)
     assert gui.status.cget("text") == "Скачивание: готово (1)."
     assert app.human(5) == "5 Б" and app.human(1500) == "1.5 КБ"
+
+
+def test_tools_tabs_wake_cache_dump_and_journal_logcat(gui, monkeypatch, tmp_path):
+    t = gui.t
+    gui.show("tools")
+    tabs = [gui.tools_nb.tab(i, "text") for i in gui.tools_nb.tabs()]
+    assert tabs == ["Основные", "Дополнительно", "Информация", "Терминал"]
+    gui.key(core.WAKE, "x")
+    pump(gui)
+    assert ["-s", "S", "shell", "input", "keyevent", "224"] in t["calls"]
+    t["answers"][:] = [False]  # clearing the cache asks first
+    gui.clear_cache()
+    assert not any("trim-caches" in c for c in t["calls"])
+    t["answers"][:] = [True]
+    gui.clear_cache()
+    pump(gui)
+    assert ["-s", "S", "shell", "pm", "trim-caches", "999G"] in t["calls"] and t["infos"][-1][1] == "Кэш очищен."
+    t["table"]["-s S logcat -d"] = (True, "line one\nline two\n")
+    out = tmp_path / "log.txt"
+    monkeypatch.setattr(app.filedialog, "asksaveasfilename", lambda **k: str(out))
+    gui.dump_log()
+    pump(gui)
+    assert out.read_text(encoding="utf-8") == "line one\nline two\n"
+    gui.show("journal")
+    gui.open_logcat()
+    pump(gui)
+    assert gui.page == "tools" and gui.tools_nb.index("current") == 3 and gui.mode.get() == "logcat"

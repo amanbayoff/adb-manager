@@ -255,6 +255,26 @@ def key(serial, code):
     return _act(serial, "shell", "input", "keyevent", str(code), timeout=15)
 
 
+WAKE = 224  # KEYCODE_WAKEUP: turns the screen on, never off
+
+
+def clear_cache(serial):
+    """Ask Android to free app caches (all apps; no root). A huge size frees as much as it can."""
+    return _act(serial, "shell", "pm", "trim-caches", "999G", timeout=120)
+
+
+def log_dump(serial, path):
+    """Save the phone log (logcat -d) to a file."""
+    ok, out = run(["-s", serial, "logcat", "-d"], timeout=120)
+    if ok:
+        try:
+            with open(path, "w", encoding="utf-8", errors="replace") as f:
+                f.write(out)
+        except OSError as e:
+            return False, str(e)
+    return ok, out[-300:] if not ok else path
+
+
 SIZE_RE = re.compile(r"^\d{2,5}x\d{2,5}$")
 
 
