@@ -68,7 +68,7 @@ def pump(a):
 def test_smoke_list_search_uninstall_theme(gui):
     t = gui.t
     assert gui.serial() == "S" and gui.status.cget("text") == "Подключено."
-    assert gui.dev.get() == "Pixel 7 (S)" and gui.state_lbl.cget("text") == "● Подключено"
+    assert gui.dev.get() == "Pixel 7 • S" and gui.state_lbl.cget("text") == "● Подключено"
     assert gui.tree.set("com.user.app", "pkg") == "User (com.user.app)"
     assert gui.tree.get_children() == ("com.user.app",)
     gui.kind.set("Все")
@@ -108,20 +108,20 @@ def test_smoke_list_search_uninstall_theme(gui):
     pump(gui)
     assert not t["asks"] and ["-s", "S", "shell", "cmd", "package", "install-existing", "com.gone"] in t["calls"]
 
-    assert gui.logbox.cget("bg") == app.THEMES["dark"]["field"]  # dark is the default
-    gui.var["dark"].set(False)
+    assert gui.logbox.cget("bg") == app.THEMES["light"]["field"]  # system theme; not Windows: light
+    gui.var["theme"].set("dark")
     gui.save_settings()
-    assert json.load(open(app.SETTINGS))["dark"] is False
-    assert gui.logbox.cget("bg") == app.THEMES["light"]["field"]
-    assert gui.style.lookup("Treeview", "background") == app.THEMES["light"]["field"]
+    assert json.load(open(app.SETTINGS))["theme"] == "dark"
+    assert gui.logbox.cget("bg") == app.THEMES["dark"]["field"]  # rebuilt with the new colors
+    assert gui.style.lookup("Treeview", "background") == app.THEMES["dark"]["card"]
     assert str(gui.btns[0].instate(["!disabled"]))
 
 
 def test_theme_reaches_open_dropdown(gui):
-    lb = gui.root.tk.eval(f"ttk::combobox::PopdownWindow {gui.kind}") + ".f.l"
-    gui.var["dark"].set(False)
+    gui.var["theme"].set("dark")
     gui.save_settings()
-    assert gui.root.tk.call(lb, "cget", "-background") == app.THEMES["light"]["field"]
+    lb = gui.root.tk.eval(f"ttk::combobox::PopdownWindow {gui.kind}") + ".f.l"
+    assert gui.root.tk.call(lb, "cget", "-background") == app.THEMES["dark"]["field"]
 
 
 @pytest.mark.parametrize("content", ["{broken", "[]", '"dark"'])
@@ -130,7 +130,7 @@ def test_bad_settings_file(gui, content):
         f.write(content)
     top = tk.Toplevel(gui.root)
     a = app.App(top)  # must not crash
-    assert isinstance(a.cfg, dict) and a.style.lookup("Treeview", "background") == app.THEMES["dark"]["field"]
+    assert isinstance(a.cfg, dict) and a.style.lookup("Treeview", "background") == app.THEMES["light"]["card"]
 
 
 def test_buttons_stay_disabled_while_another_task_runs(gui):
@@ -162,7 +162,7 @@ def test_action_without_device_explains(gui):
     gui.devs = []
     gui.dev.set("")
     gui.do("uninstall")
-    assert gui.t["infos"][-1][1] == app.HINTS[None]
+    assert gui.t["infos"][-1][1] == app.t("hint.none")
 
 
 def test_worker_error_logged_and_buttons_back(gui):
@@ -225,7 +225,7 @@ def test_action_failure_dialog_and_device_gone(gui, monkeypatch):
     gui.tree.selection_set("com.user.app")
     gui.do("uninstall")
     pump(gui)
-    assert t["infos"][-1][0] == "error" and gui.status.cget("text") == app.HINTS[None]
+    assert t["infos"][-1][0] == "error" and gui.status.cget("text") == app.t("hint.none")
     assert not any(c[-3:] == ["pm", "list", "packages"] for c in t["calls"][-3:])  # no futile reload
     assert gui.dev.get() == "" and not gui.tree.get_children()
 
@@ -241,7 +241,7 @@ def test_adb_server_error_shown(gui):
 
 def test_device_labels_russian(gui):
     gui.show_devices([("S", "device", "Pixel 7"), ("X9", "unauthorized", ""), ("Y", "offline", "")])
-    assert list(gui.dev["values"]) == ["Pixel 7 (S)", "X9", "Y"]
+    assert list(gui.dev["values"]) == ["Pixel 7 • S", "X9", "Y"]
     gui.dev.current(1)
     gui.on_device()
     assert gui.state_lbl.cget("text") == "● Нет разрешения"
@@ -300,35 +300,44 @@ def test_auto_update_silent(gui, monkeypatch):
 
 
 def test_dark_scrollbars(gui):
+    gui.cfg["theme"] = "dark"
+    gui.apply_theme()
     d = app.THEMES["dark"]
-    assert gui.style.lookup("Vertical.TScrollbar", "background") == d["btn"]
-    assert gui.style.lookup("Vertical.TScrollbar", "background", ["disabled"]) == d["bg"]
+    assert gui.style.lookup("Vertical.TScrollbar", "background") == d["border"]
+    assert gui.style.lookup("Vertical.TScrollbar", "background", ["disabled"]) == d["card"]
 
 
+def walk(w):
+    return [w] + [d for c in w.winfo_children() for d in walk(c)]
+
+
+@pytest.mark.parametrize("lang", ["ru", "uz"])
 @pytest.mark.parametrize("font", ["default", "max"])
 @pytest.mark.parametrize("theme", ["dark", "light"])
 @pytest.mark.parametrize("size", ["920x640", "700x480"])
-def test_everything_fits(gui, size, theme, font):
-    gui.cfg["dark"] = theme == "dark"
+def test_everything_fits(gui, size, theme, font, lang):
+    gui.cfg.update(theme=theme, lang=lang)
     gui.cfg["font_size"] = app.LIMITS["font_size"][1] if font == "max" else app.DEFAULTS["font_size"]
     gui.apply_settings()
-    gui.status.config(text="Нет разрешения: подтвердите запрос на экране телефона и нажмите «Обновить».")
+    gui.rebuild()
+    gui.status.config(text=app.t("hint.unauthorized"))
     gui.root.geometry(size)
+    r = gui.root
     for page in app.SECTIONS:  # every section, its buttons mapped, not squeezed, inside the window
-        gui.show(page)
-        pump(gui)
-        r = gui.root
-        def walk(w):
-            return [w] + [d for c in w.winfo_children() for d in walk(c)]
-        checks = [w for w in walk(gui.pages[page]) if w.winfo_class() in ("TCheckbutton", "TRadiobutton")]
-        shown = [w for w in gui.btns + list(gui.nav.values()) + [gui.count, gui.status, gui.state_lbl] + checks
-                 if w.winfo_ismapped()]
-        assert shown and all(gui.nav[p].winfo_ismapped() for p in app.SECTIONS)
-        for b in shown:
-            assert b.winfo_width() >= b.winfo_reqwidth() and b.winfo_height() >= b.winfo_reqheight(), b.cget("text")
-            assert b.winfo_rootx() + b.winfo_width() <= r.winfo_rootx() + r.winfo_width(), b.cget("text")
-            assert b.winfo_rooty() + b.winfo_height() <= r.winfo_rooty() + r.winfo_height(), b.cget("text")
-    gui.show(app.SECTIONS[0])
+        for sub in (app.SUBS if page == "settings" else [None]):
+            gui.show(page)
+            if sub:
+                gui.show_sub(sub)
+            pump(gui)
+            checks = [w for w in walk(gui.pages[page]) if w.winfo_class() in ("TCheckbutton", "TRadiobutton", "TLabel")]
+            nav = [w for ws in gui.nav.values() for w in ws]
+            shown = [w for w in gui.btns + nav + [gui.count, gui.status, gui.state_lbl] + checks if w.winfo_ismapped()]
+            assert shown and all(w.winfo_ismapped() for w in nav)
+            for b in shown:
+                assert b.winfo_width() >= b.winfo_reqwidth() and b.winfo_height() >= b.winfo_reqheight(), b.cget("text")
+                assert b.winfo_rootx() + b.winfo_width() <= r.winfo_rootx() + r.winfo_width(), b.cget("text")
+                assert b.winfo_rooty() + b.winfo_height() <= r.winfo_rooty() + r.winfo_height(), b.cget("text")
+    gui.show("apps")
     pump(gui)
     assert gui.tree.winfo_height() > 60
 
@@ -363,17 +372,18 @@ def test_wifi_connect_history(gui):
 
 
 def test_nav_switches_sections(gui):
-    gui.show(app.SECTIONS[4])
+    gui.nav["mirror"][2].event_generate("<Button-1>")  # click on the text
     pump(gui)
-    assert not gui.tree.winfo_ismapped() and gui.nav[app.SECTIONS[4]].cget("style") == "NavSel.TButton"
-    gui.show(app.SECTIONS[0])
+    assert gui.page == "mirror" and not gui.tree.winfo_ismapped() and gui.nav["mirror"][0].cget("bg") == gui.c["acc"]
+    gui.show("apps")
     pump(gui)
-    assert gui.tree.winfo_ismapped() and gui.nav[app.SECTIONS[4]].cget("style") == "Nav.TButton"
+    assert gui.tree.winfo_ismapped() and gui.nav["mirror"][0].cget("bg") == gui.c["side"]
 
 
 def test_sidebar_and_columns_not_clipped_at_min_size(gui):
     from tkinter import font
     gui.root.geometry("700x480")
+    gui.show("apps")
     pump(gui)
     f = font.nametofont("TkDefaultFont")
     todo = [gui.side]
@@ -381,36 +391,38 @@ def test_sidebar_and_columns_not_clipped_at_min_size(gui):
         w = todo.pop()
         todo += w.winfo_children()
         assert w.winfo_width() >= w.winfo_reqwidth(), w
-        if w.winfo_class() == "TButton":
-            assert w.winfo_width() >= f.measure(w.cget("text")) + 8, w.cget("text")
+        if w.winfo_class() in ("TButton", "Label"):
+            assert w.winfo_width() >= f.measure(w.cget("text")) + (8 if w.winfo_class() == "TButton" else 0), w.cget("text")
     cols = sum(gui.tree.column(c, "width") for c in gui.tree["columns"])
     assert cols <= gui.tree.winfo_width(), "last column («Состояние») cut off"
 
 
 def test_checkbutton_accent_and_settings_save_error_logged(gui):
-    assert gui.style.lookup("TCheckbutton", "indicatorbackground", ["selected"]) == app.THEMES["dark"]["sel"]
+    assert gui.style.lookup("TCheckbutton", "indicatorbackground", ["selected"]) == app.ACCENTS[0]
     os.remove(app.SETTINGS) if os.path.exists(app.SETTINGS) else None
     os.mkdir(app.SETTINGS)  # cannot be written
-    gui.var["dark"].set(False)
+    gui.var["quiet"].set(True)
     gui.save_settings()
     pump(gui)
     assert "Не удалось сохранить настройки" in gui.logbox.get("1.0", "end")
 
 
 def test_state_colors_and_light_contrast(gui):
-    assert gui.state_lbl.cget("style") == "StateOk.TLabel"
+    assert gui.state_lbl.cget("style") == "Ok.TLabel"
     gui.show_devices([("X9", "unauthorized", "")])
-    assert gui.state_lbl.cget("style") == "State.TLabel"
-    gui.cfg["dark"] = False
+    assert gui.state_lbl.cget("style") == "Warn.TLabel"
+    gui.show_devices([])
+    assert gui.state_lbl.cget("style") == "Err.TLabel" and gui.adb_lbl.cget("text") == "● Готов к подключению"
+    gui.cfg["accent"] = app.ACCENTS[3]
     gui.apply_theme()
-    assert gui.style.lookup("Link.TLabel", "foreground") == app.THEMES["light"]["acc"] != app.THEMES["light"]["sel"]
+    assert gui.style.lookup("Link.TLabel", "foreground") == app.ACCENTS[3]
 
 
 def test_tools_info_and_size(gui):
     t = gui.t
     t["table"]["-s S shell getprop"] = (True, "[ro.product.model]: [Pixel 7]\n")
     t["table"]["-s S shell wm size"] = (True, "Physical size: 1080x2400")
-    gui.show(app.SECTIONS[1])
+    gui.show("tools")
     pump(gui)
     assert "Модель: Pixel 7" in gui.info.cget("text") and gui.size.get() == "1080x2400"
     gui.set_size("abc")
@@ -489,7 +501,7 @@ def test_tools_info_follows_device_change(gui):
     t["table"]["-s T shell getprop"] = (True, "[ro.product.model]: [Phone B]\n")
     gui.refresh()
     pump(gui)
-    gui.show(app.SECTIONS[1])
+    gui.show("tools")
     pump(gui)
     gui.dev.current(1)
     gui.on_device()
@@ -500,7 +512,7 @@ def test_tools_info_follows_device_change(gui):
 def test_tools_device_gone_and_stale_info(gui):
     t = gui.t
     t["table"]["-s S shell getprop"] = (True, "[ro.product.model]: [Pixel 7]\n")
-    gui.show(app.SECTIONS[1])
+    gui.show("tools")
     pump(gui)
     assert "Pixel 7" in gui.info.cget("text")
     t["table"]["-s S shell input keyevent 26"] = (False, "adb: device 'S' not found")
@@ -513,7 +525,7 @@ def test_tools_device_gone_and_stale_info(gui):
 
 def test_console_shell_quick_find_copy(gui):
     t = gui.t
-    gui.show(app.SECTIONS[2])
+    gui.show("tools")
     t["table"]["-s S shell dumpsys battery"] = (True, "level: 87\nAC powered: false")
     gui.cmd.insert(0, "dumpsys battery")
     gui.run_cmd()
@@ -613,7 +625,8 @@ def test_console_output_read_only(gui):
     gui.write_out("hello")
     gui.root.clipboard_clear()
     gui.root.clipboard_append("PASTED")
-    gui.show(app.SECTIONS[2])
+    gui.show("tools")
+    gui.out.master.master.master.select(1)  # the Terminal tab
     gui.out.focus_force()
     gui.root.update()
     for key in ("<Control-v>", "<Control-x>", "<Control-h>", "<Control-d>", "<Shift-Insert>", "<Key-a>"):
@@ -728,13 +741,16 @@ def test_settings_kill_adb_on_close_and_no_auto_update(gui, monkeypatch):
     assert not checked
 
 
-@pytest.mark.parametrize("old,dark", [({"theme": "light"}, False), ({"theme": "dark"}, True), ({}, True),
-                                      ({"font_size": "big", "dark": "yes"}, True)])
-def test_settings_from_old_or_broken_file(gui, old, dark):
+@pytest.mark.parametrize("old,theme", [({"theme": "light"}, "light"), ({"theme": "dark"}, "dark"), ({}, "system"),
+                                       ({"dark": True}, "dark"), ({"dark": False}, "light"),
+                                       ({"theme": "light", "dark": True}, "dark"),  # 1.0.x -> 1.1.0 -> now
+                                       ({"font_size": "big", "dark": "yes", "lang": "en", "accent": 5}, "system")])
+def test_settings_from_old_or_broken_file(gui, old, theme):
     with open(app.SETTINGS, "w", encoding="utf-8") as f:
         json.dump(old, f)
-    a = app.App(tk.Toplevel(gui.root))  # must not crash
-    assert a.cfg["dark"] is dark and a.var["dark"].get() is dark and a.cfg.get("font_size", 9) == app.DEFAULTS["font_size"]
+    a = app.App(tk.Toplevel(gui.root))  # must not crash; 1.0.x "theme" and 1.1.0 "dark" kept
+    assert a.cfg["theme"] == a.var["theme"].get() == theme and a.cfg["font_size"] == app.DEFAULTS["font_size"]
+    assert a.cfg["lang"] == "ru" and a.cfg["accent"] == app.ACCENTS[0]
 
 
 def test_settings_out_of_range_clamped(gui):
@@ -753,16 +769,16 @@ def test_settings_path_adb_missing_falls_back(gui, monkeypatch):
 
 
 def test_settings_unsaved_dropped_on_leave(gui):
-    gui.show(app.SECTIONS[3])
+    gui.show("settings")
     gui.var["quiet"].set(True)
-    gui.show(app.SECTIONS[0])
+    gui.show("apps")
     assert gui.var["quiet"].get() is False and not gui.cfg.get("quiet")
 
 
 @pytest.mark.parametrize("old,shown", [(None, False), ({"dark": True}, True),
                                        ({"dark": True, "seen_version": "X"}, True)])
 def test_whats_new_once_after_update(gui, monkeypatch, old, shown):
-    monkeypatch.setattr(app.updater, "WHATS_NEW", {core.VERSION: "• Новое"})
+    monkeypatch.setattr(app.updater, "WHATS_NEW", {core.VERSION: {"ru": "• Новое", "uz": "• Yangi"}})
     if old is None:  # fresh install: no settings, empty log
         os.path.exists(app.SETTINGS) and os.remove(app.SETTINGS)
         (gui.t["tmp"] / "adb-manager.log").write_text("")
@@ -806,7 +822,7 @@ def test_delta_update_flow(gui, monkeypatch):
 
 
 def test_whats_new_for_10x_user_without_settings(gui, monkeypatch):
-    monkeypatch.setattr(app.updater, "WHATS_NEW", {core.VERSION: "• Новое"})
+    monkeypatch.setattr(app.updater, "WHATS_NEW", {core.VERSION: {"ru": "• Новое", "uz": "• Yangi"}})
     os.path.exists(app.SETTINGS) and os.remove(app.SETTINGS)
     (gui.t["tmp"] / "adb-manager.log").write_text("2026-12-01 Запуск ADB Manager 1.0.0\n", encoding="utf-8")
     gui.t["infos"].clear()
@@ -822,3 +838,110 @@ def test_delta_update_network_error_russian(gui, monkeypatch):
     monkeypatch.setattr(app.updater, "update", down)
     with pytest.raises(RuntimeError, match="продолжится с места остановки"):
         gui.delta_update("https://github.com/x/adb-manager.exe")
+
+
+def test_language_switch_rebuilds_and_keeps_state(gui):
+    t = gui.t
+    gui.show("apps")
+    gui.kind.set("Все")
+    gui.load()
+    pump(gui)
+    gui.addr.set("1.2.3.4")
+    gui.show("settings")
+    gui.var["lang"].set("uz")
+    gui.save_settings()
+    pump(gui)
+    try:
+        assert json.load(open(app.SETTINGS))["lang"] == "uz" and app.i18n.LANG == "uz"
+        assert gui.nav["apps"][2].cget("text") == "Ilovalar" and gui.page == "settings"
+        assert gui.serial() == "S" and gui.state_lbl.cget("text") == "● Ulangan" and gui.addr.get() == "1.2.3.4"
+        assert gui.kind.get() == "Hammasi" and len(gui.tree.get_children()) == 4
+        assert gui.tree.set("com.gone", "state") == "O'chirilgan"
+        assert "Sozlamalar saqlandi." in gui.logbox.get("1.0", "end")  # log kept, new lines in Uzbek
+        assert "Запуск ADB Manager" in gui.logbox.get("1.0", "end")
+        t["answers"][:] = [False]
+        gui.tree.selection_set("com.vendor.bloat")
+        gui.do("uninstall")
+        assert t["asks"][-1] == "O'chirish"
+        a = app.App(tk.Toplevel(gui.root))  # next start: still Uzbek
+        assert a.nav["devices"][2].cget("text") == "Qurilmalar"
+    finally:
+        app.i18n.LANG = "ru"
+
+
+def test_rebuild_reloads_info_and_keeps_mode_and_hint_language(gui):
+    gui.show("tools")
+    pump(gui)
+    gui.mode.set("fastboot")
+    gui.set_mode()
+    gui.show("settings")
+    gui.var["lang"].set("uz")
+    gui.save_settings()
+    gui.show("tools")
+    pump(gui)
+    try:
+        assert gui.info.cget("text").startswith("Model:")  # not "no data" for the same phone
+        assert gui.mode.get() == "fastboot" and gui.run_btn.cget("text") == "Bajarish"
+        assert gui.status.cget("text") == app.i18n.t("hint.device")  # not the Russian text from before
+    finally:
+        app.i18n.LANG = "ru"
+
+
+def test_theme_system_toggle_and_accent(gui, monkeypatch):
+    monkeypatch.setattr(app, "system_dark", lambda: True)
+    gui.cfg["theme"] = "system"
+    gui.apply_theme()
+    gui.rebuild()
+    assert gui.dark() and gui.logbox.cget("bg") == app.THEMES["dark"]["field"]
+    gui.toggle_theme()  # top bar button: the opposite of what is shown, saved
+    assert gui.cfg["theme"] == "light" and json.load(open(app.SETTINGS))["theme"] == "light"
+    assert gui.logbox.cget("bg") == app.THEMES["light"]["field"]
+    monkeypatch.setattr(app, "system_dark", lambda: False)
+    gui.show("settings")
+    gui.var["accent"].set(app.ACCENTS[1])
+    gui.save_settings()
+    assert gui.style.lookup("Accent.TButton", "background") == app.ACCENTS[1]
+    assert gui.nav["settings"][0].cget("bg") == app.ACCENTS[1]
+
+
+def test_ctrl_k_and_top_search(gui):
+    gui.show("devices")
+    gui.root.focus_force()
+    gui.root.event_generate("<Control-k>")
+    pump(gui)
+    assert gui.root.focus_get() is gui.search
+    gui.q.set("vendor")  # typing on another page: the apps list is shown, filtered
+    assert gui.page == "apps" and gui.tree.get_children() == ()  # user apps only
+    gui.kind.set("Все")
+    gui.load()
+    pump(gui)
+    assert gui.tree.get_children() == ("com.vendor.bloat",)
+
+
+def test_devices_page_lists_and_switches(gui):
+    t = gui.t
+    t["table"]["devices -l"] = (True, "List of devices attached\nS device model:A\nT unauthorized\n")
+    gui.refresh()
+    pump(gui)
+    assert gui.dtree.get_children() == ("S", "T") and gui.dtree.set("T", "state") == "нет разрешения"
+    gui.dtree.selection_set("T")
+    pump(gui)
+    assert gui.dev.current() == 1 and gui.state_lbl.cget("text") == "● Нет разрешения"
+    assert gui.adb_lbl.cget("text") == "● Готов к подключению"  # T is not authorized
+    gui.dtree.selection_set("S")
+    pump(gui)
+    assert gui.adb_lbl.cget("text") == "● Подключено"
+
+
+def test_search_hint_never_covers_theme_button(gui):
+    gui.cfg["font_size"] = app.LIMITS["font_size"][1]
+    gui.apply_settings()
+    gui.rebuild()
+    gui.root.geometry("700x480")
+    gui.root.focus_force()
+    pump(gui)
+    ph = next(w for w in walk(gui.root) if w.winfo_class() == "TLabel" and w.cget("text") == app.t("search"))
+    theme = next(w for w in walk(gui.root) if w.winfo_class() == "TButton" and w.cget("command") and
+                 str(w.cget("command")).endswith("toggle_theme"))
+    assert theme.winfo_ismapped() and theme.winfo_width() >= theme.winfo_reqwidth()
+    assert ph.winfo_rootx() + ph.winfo_width() <= theme.winfo_rootx()

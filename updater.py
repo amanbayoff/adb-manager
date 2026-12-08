@@ -16,22 +16,33 @@ import sys
 import urllib.parse
 import urllib.request
 
+from i18n import t
+
 # shortcut: authenticity = HTTPS from GitHub hosts + SHA-256 in the manifest; no code signature
 # (stdlib has no public-key crypto), add Authenticode signing if a certificate becomes available
 HOSTS = {"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
 FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
-WHATS_NEW = {  # shown once after an update, in the interface language
-    "1.1.0": "• Новый интерфейс: панель слева, разделы «Приложения», «Инструменты», «Консоль», «Настройки», "
-             "«О программе». Тёмная тема по умолчанию.\n"
-             "• Подключение по Wi‑Fi (IP и порт) с историей адресов.\n"
-             "• В списке видны названия приложений, а не только пакеты.\n"
-             "• Инструменты: сведения об устройстве, скриншот, запись экрана, перезагрузка (обычная, Recovery, "
-             "Bootloader), кнопки громкости, питания и камеры, размер экрана, управление через scrcpy.\n"
-             "• Консоль: Shell, LogCat, Fastboot, быстрые команды, поиск.\n"
-             "• Настройки: размер шрифта, прозрачность, тихий режим, выбор adb и другое.\n"
-             "• Обновления теперь скачивают только изменённые части программы.",
+WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.1.0": {"ru": "• Новый интерфейс: панель слева, разделы «Приложения», «Инструменты», «Консоль», «Настройки», "
+                    "«О программе». Тёмная тема по умолчанию.\n"
+                    "• Подключение по Wi‑Fi (IP и порт) с историей адресов.\n"
+                    "• В списке видны названия приложений, а не только пакеты.\n"
+                    "• Инструменты: сведения об устройстве, скриншот, запись экрана, перезагрузка (обычная, Recovery, "
+                    "Bootloader), кнопки громкости, питания и камеры, размер экрана, управление через scrcpy.\n"
+                    "• Консоль: Shell, LogCat, Fastboot, быстрые команды, поиск.\n"
+                    "• Настройки: размер шрифта, прозрачность, тихий режим, выбор adb и другое.\n"
+                    "• Обновления теперь скачивают только изменённые части программы.",
+              "uz": "• Yangi interfeys: chapda panel, «Ilovalar», «Asboblar», «Konsol», «Sozlamalar», «Dastur haqida» "
+                    "bo'limlari. Qorong'i mavzu standart.\n"
+                    "• Wi‑Fi orqali ulanish (IP va port), manzillar tarixi bilan.\n"
+                    "• Ro'yxatda faqat paket emas, ilova nomlari ham ko'rinadi.\n"
+                    "• Asboblar: qurilma ma'lumoti, skrinshot, ekranni yozish, qayta yuklash (oddiy, Recovery, "
+                    "Bootloader), ovoz, quvvat va kamera tugmalari, ekran o'lchami, scrcpy orqali boshqarish.\n"
+                    "• Konsol: Shell, LogCat, Fastboot, tezkor buyruqlar, qidiruv.\n"
+                    "• Sozlamalar: shrift o'lchami, shaffoflik, jim rejim, adb tanlash va boshqalar.\n"
+                    "• Yangilanish endi dasturning faqat o'zgargan qismlarini yuklaydi."},
 }
 
 
@@ -61,7 +72,7 @@ def make_manifest(path, version):
 
 def _open(url, start=None, end=None, timeout=60):
     if urllib.parse.urlparse(url).scheme != "https" or urllib.parse.urlparse(url).hostname not in HOSTS:
-        raise ValueError(f"Недоверенный адрес обновления: {url}")
+        raise ValueError(t("upd.untrusted", u=url))
     hdr = {"User-Agent": "adb-manager"}
     if start is not None:
         hdr["Range"] = f"bytes={start}-{end}"
@@ -69,7 +80,7 @@ def _open(url, start=None, end=None, timeout=60):
     final = urllib.parse.urlparse(r.geturl())
     if final.scheme != "https" or final.hostname not in HOSTS:  # redirect left GitHub
         r.close()
-        raise ValueError(f"Недоверенный адрес обновления: {r.geturl()}")
+        raise ValueError(t("upd.untrusted", u=r.geturl()))
     return r
 
 
@@ -78,7 +89,7 @@ def fetch_manifest(url):
         try:
             m = json.loads(r.read(5_000_000))
         except ValueError:
-            raise ValueError("Повреждённый манифест обновления") from None
+            raise ValueError(t("upd.badmanifest")) from None
     try:  # untrusted input: chunks must tile the file, ids are hex (they become file names in the cache)
         pos = 0
         for o, n, cid in m["chunks"]:
@@ -88,7 +99,7 @@ def fetch_manifest(url):
         if pos != m["size"] or not re.fullmatch("[0-9a-f]{64}", m["sha256"]):
             raise ValueError
     except (KeyError, TypeError, ValueError):
-        raise ValueError("Повреждённый манифест обновления") from None
+        raise ValueError(t("upd.badmanifest")) from None
     return m
 
 
@@ -128,7 +139,7 @@ def download(url, need, cache, progress=None):
             for o, n, cid in run:
                 b = r.read(n)
                 if len(b) != n or digest(b) != cid:
-                    raise ValueError("Загруженная часть обновления повреждена, попробуйте ещё раз")
+                    raise ValueError(t("upd.badpart"))
                 with open(os.path.join(cache, cid + ".tmp"), "wb") as f:
                     f.write(b)
                 os.replace(os.path.join(cache, cid + ".tmp"), os.path.join(cache, cid))
@@ -147,7 +158,7 @@ def build(manifest, old, have, cache):
             parts.append(open(os.path.join(cache, cid), "rb").read())
     data = b"".join(parts)
     if len(data) != manifest["size"] or hashlib.sha256(data).hexdigest() != manifest["sha256"]:
-        raise ValueError("Собранный файл не совпадает с контрольной суммой, обновление не установлено")
+        raise ValueError(t("upd.badsum"))
     return data
 
 
@@ -172,8 +183,7 @@ def install(exe, data, selftest=True):
             os.remove(new)
         except OSError:
             pass
-        raise RuntimeError(f"Не удалось заменить файл программы ({e}). Проверьте свободное место и права на папку "
-                           f"{os.path.dirname(exe)} или переместите программу в другую папку.") from None
+        raise RuntimeError(t("upd.replace", e=e, d=os.path.dirname(exe))) from None
     if selftest:
         try:
             ok = subprocess.run([exe, "--selftest"], timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -182,7 +192,7 @@ def install(exe, data, selftest=True):
             ok = False
         if not ok:
             os.replace(old, exe)  # rollback: the old version stays
-            raise RuntimeError("Новая версия не запустилась, оставлена текущая версия")
+            raise RuntimeError(t("upd.selftest"))
 
 
 def update(exe_url, exe, cache, progress=None, selftest=True):

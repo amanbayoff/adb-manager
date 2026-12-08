@@ -8,9 +8,9 @@ Nima qila oladi:
 - tanlangan ilovalarni **o'chirish** (`pm uninstall --user 0`), **qaytarish**, **muzlatish** (o'chirib qo'yish) va **yoqish**;
 - APK faylni telefonga **o'rnatish** (bir nechta fayl yoki split APK ham) va ilovaning APK nusxasini kompyuterga **saqlash**;
 - har bir amal ekrandagi log paneliga va `adb-manager.log` fayliga yoziladi (pastda qarang: [Log va sozlamalar](#log-va-sozlamalar));
-- tungi va kunduzgi mavzu; yangilanishni tekshirish.
+- yorug', qorong'i yoki Windows'ga mos (tizimdagi) mavzu, asosiy rangni tanlash; yangilanishni tekshirish.
 
-Dastur interfeysi rus tilida.
+Interfeys ikki tilda: rus (birlamchi) va o'zbek (lotin). Til **Настройки → Общие** (**Sozlamalar → Umumiy**) bo'limida almashtiriladi va saqlanadi; dasturni qayta ishga tushirish shart emas.
 
 ## Yuklab olish
 
@@ -35,10 +35,10 @@ Agar qurilma yonida "нет разрешения" va "Нет разрешени�
 
 ## Foydalanish
 
-Oynaning chap panelida qurilma holati, qurilma tanlash, **Обновить**, Wi‑Fi ulanish va bo'limlar (**Приложения**, **Инструменты**, **Консоль**, **Настройки**, **О программе**) joylashgan.
+Chap panelda bo'limlar: **Обзор**, **Устройства**, **Приложения**, **Файлы**, **Трансляция экрана**, **Инструменты**, **Журнал**, **Настройки**; pastda "Статус ADB" (adb topildimi). Yuqori panelda qurilma tanlash ("nom • seriya/IP"), holat belgisi, yangilash tugmasi (↻), qidiruv va mavzu tugmasi bor. **Ctrl+K** qidiruv maydoniga o'tadi; qidiruv ilovalar ro'yxatini filtrlaydi.
 
-1. Chap paneldan qurilmani tanlang (bitta bo'lsa o'zi tanlanadi).
-2. **Показать** ro'yxatidan turini tanlang, **Поиск** maydoniga nomning bir qismini yozing.
+1. Yuqoridagi ro'yxatdan qurilmani tanlang (bitta bo'lsa o'zi tanlanadi) yoki **Устройства** bo'limida qatorni bosing.
+2. **Приложения** bo'limida **Показать** ro'yxatidan turini tanlang, yuqoridagi qidiruvga nomning bir qismini yozing.
 3. Ro'yxatdan bir yoki bir nechta ilovani belgilang (Ctrl/Shift bilan).
 4. Kerakli tugmani bosing: **Удалить**, **Восстановить**, **Отключить**, **Включить**, **Установить APK**, **Сохранить APK**.
 
@@ -47,7 +47,7 @@ Amal bajarilayotganda pastda "Выполняется: …" yozuvi turadi. Biror 
 ### Wi‑Fi orqali ulanish
 
 1. Telefon va kompyuter bitta Wi‑Fi tarmog'ida bo'lsin. Telefonda **Dasturchi sozlamalari → Wi‑Fi orqali tuzatish** ni yoqing (yoki avval USB orqali `adb tcpip 5555` buyrug'ini bering).
-2. Chap paneldagi maydonga telefon IP manzilini yozing (masalan `192.168.1.5`; port ko'rsatilmasa 5555) va **Подключить** ni bosing.
+2. **Устройства** bo'limidagi maydonga telefon IP manzilini yozing (masalan `192.168.1.5`; port ko'rsatilmasa 5555) va **Подключить** ni bosing.
 3. Uzish: **Разорвать** (maydon bo'sh bo'lsa, barcha Wi‑Fi ulanishlar uziladi).
 
 Muvaffaqiyatli manzillar ro'yxatda saqlanadi. **Настройки** da tarixni o'chirish ("Сохранять историю Wi‑Fi") va tozalash (**Очистить историю**) mumkin.
@@ -62,7 +62,7 @@ Muvaffaqiyatli manzillar ro'yxatda saqlanadi. **Настройки** da tarixni 
 - **Кнопки**: ovoz (**Звук +/−**), quvvat, kamera.
 - **Размер экрана**: o'lchamni o'zgartirish (masalan `1080x1920`) va **Сбросить** bilan asliga qaytarish (tasdiq so'raladi).
 
-### Консоль
+### Терминал (Инструменты ichida)
 
 - **Shell**: buyruq telefon qobig'ida bajariladi (`adb shell <buyruq>`), natija oynada chiqadi. Har bir buyruq alohida bajariladi (interaktiv shell emas). To'xtamaydigan buyruqlar (`top`, `ping` `-c`siz) 60 soniyadan keyin to'xtatiladi; jurnal uchun **LogCat** rejimidan foydalaning.
 - **LogCat**: telefon jurnalini jonli ko'rsatadi; maydonga filtr yozish mumkin (masalan `*:E`), **Старт** / **Стоп**.
@@ -85,7 +85,11 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 ## Настройки
 
 - **Проверять обновления при запуске**, **Проверить сейчас**.
-- **Тёмная тема** (birlamchi) yoki kunduzgi.
+Sozlamalar to'rt qismga bo'lingan: **Общие**, **Внешний вид**, **ADB**, **О программе**.
+
+- **Язык**: Русский yoki O'zbekcha.
+- **Тема**: **Светлая**, **Тёмная** yoki **Системная** (Windows sozlamasiga qarab; aniqlab bo'lmasa yorug'). Yuqori paneldagi ☀ tugmasi ham mavzuni almashtiradi.
+- **Цвет акцента**: 7 ta rangdan biri (tugmalar, tanlangan bo'lim).
 - **Размер шрифта** (8–10) va **Прозрачность окна** (50–100%, Windows'da ishlaydi).
 - **Тихий режим**: oddiy ilovalarni o'chirish va muzlatishda tasdiq so'ralmaydi. Muhim tizim ilovalari, qayta yuklash va ekran o'lchami baribir tasdiq so'raydi.
 - **adb**: dastur papkasidagi yoki tizimdagi (PATH) adb.
@@ -93,7 +97,7 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 - **Сохранять историю Wi‑Fi**, **Очистить историю**.
 - O'zgarishlar **Сохранить** bosilganda qo'llanadi (saqlamasdan boshqa bo'limga o'tilsa, bekor bo'ladi); **Сброс** hammasini boshlang'ich holatga qaytaradi (Wi‑Fi tarixi va tezkor buyruqlar qoladi).
 
-**О программе** bo'limida versiya, litsenziya (MIT, `LICENSE` fayli) va GitHub havolasi bor. Barcha funksiyalar bepul va ochiq.
+**О программе** (Настройки ichida): versiya, litsenziya (MIT, `LICENSE` fayli) va GitHub havolasi bor. Barcha funksiyalar bepul va ochiq.
 
 ## Log va sozlamalar
 
@@ -101,7 +105,7 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 
 ## Yangilash
 
-Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки** bo'limidagi **Проверить сейчас** — "у вас последняя версия", "нет соединения" yoki GitHub xatosi haqida aniq javob beradi. Rozilik bersangiz, yangilanish yuklab olinadi va dastur qayta ishga tushadi.
+Dastur ishga tushganda yangi versiyani o'zi tekshiradi. Qo'lda: **Настройки → О программе** dagi **Проверить сейчас** — "у вас последняя версия", "нет соединения" yoki GitHub xatosi haqida aniq javob beradi. Rozilik bersangiz, yangilanish yuklab olinadi va dastur qayta ishga tushadi.
 
 **Faqat o'zgargan qismlar yuklanadi (delta).** Har bir release'da `adb-manager.exe.json` manifesti bor: exe bo'laklarga bo'lingan va har birining SHA-256 qiymati yozilgan. Dastur o'z exe faylini xuddi shunday bo'laklaydi, bor bo'laklarni qayta ishlatadi va faqat yetishmaganlarini yuklaydi (odatda bir necha foiz; sinovda 13 MB dan 0.5 MB). Yuklash uzilsa, keyingi safar qolgan joyidan davom etadi. Har bir bo'lak va yig'ilgan fayl tekshiriladi, mos kelmasa hech narsa o'rnatilmaydi. Yangi versiya avval o'zini sinaydi (`--selftest`); ishga tushmasa, eski versiya qaytariladi. Delta yuklash faqat GitHub'ning HTTPS manzillaridan bo'ladi. Uzilish bo'lsa, "Проверить сейчас" bilan qayta urinib ko'ring: yuklangan qismlar saqlangan. Manifest bo'lmagan eski release'lar uchun butun fayl yuklanadi (1.0.0 dan 1.1.0 ga o'tishda ham shunday).
 

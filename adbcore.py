@@ -11,6 +11,8 @@ import urllib.error
 import urllib.request
 import webbrowser
 
+from i18n import T, t
+
 VERSION = "1.1.0"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
@@ -85,7 +87,7 @@ def find_tool(name, base=None):
 def run(args, adb=None, timeout=120):
     adb = adb or ADB or find_adb()
     if not adb:
-        return False, "adb не найден"
+        return False, t("adb.missing")
     try:
         r = subprocess.run([adb, *args], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=timeout, creationflags=NO_WINDOW)
@@ -97,7 +99,7 @@ def run(args, adb=None, timeout=120):
 def devices():
     ok, out = run(["devices", "-l"])
     if not ok:  # adb server trouble, not "no phone"
-        raise RuntimeError(f"Ошибка adb: {short(out, 120)}")
+        raise RuntimeError(t("core.adb", e=short(out, 120)))
     res = []
     for line in out.splitlines() if ok else []:
         parts = line.split()
@@ -111,7 +113,7 @@ def devices():
 def _pm(serial, *flags):
     ok, out = run(["-s", serial, "shell", "pm", "list", "packages", *flags])
     if not ok:  # a silent empty set would mark every app as removed
-        raise RuntimeError(f"Ошибка adb: {short(out)}")
+        raise RuntimeError(t("core.adb", e=short(out)))
     return {l[8:].strip() for l in out.splitlines() if l.startswith("package:")}
 
 
@@ -156,7 +158,7 @@ def backup(serial, pkg, folder):
     ok, out = run(["-s", serial, "shell", "pm", "path", pkg])
     paths = [l[8:].strip() for l in out.splitlines() if l.startswith("package:")]
     if not paths:
-        return False, out or "APK не найден", []
+        return False, out or t("core.apk_missing"), []
     outs, good, saved = [], True, []
     for p in paths:
         name = os.path.basename(p)
@@ -173,9 +175,9 @@ def is_critical(pkg):
 
 
 # --- tools ---
-PROPS = [("Модель", "ro.product.model"), ("Производитель", "ro.product.manufacturer"),
-         ("Серийный номер", "ro.serialno"), ("CPU", "ro.board.platform"), ("ABI", "ro.product.cpu.abi"),
-         ("Android", "ro.build.version.release"), ("SDK", "ro.build.version.sdk"), ("ROM", "ro.build.display.id")]
+PROPS = [("model", "ro.product.model"), ("maker", "ro.product.manufacturer"),
+         ("serial", "ro.serialno"), ("cpu", "ro.board.platform"), ("abi", "ro.product.cpu.abi"),
+         ("android", "ro.build.version.release"), ("sdk", "ro.build.version.sdk"), ("rom", "ro.build.display.id")]
 REC = "/sdcard/adbm_record.mp4"
 
 
@@ -183,9 +185,9 @@ def device_info(serial):
     """[(label, value)] from one `getprop` call."""
     ok, out = run(["-s", serial, "shell", "getprop"], timeout=30)
     if not ok:
-        raise RuntimeError(f"Ошибка adb: {short(out)}")
+        raise RuntimeError(t("core.adb", e=short(out)))
     props = dict(re.findall(r"^\[([^\]]+)\]: \[(.*)\]\s*$", out, re.M))
-    return [(label, props.get(key) or (serial if key == "ro.serialno" else "—")) for label, key in PROPS]
+    return [(t("prop." + label), props.get(key) or (serial if key == "ro.serialno" else "—")) for label, key in PROPS]
 
 
 def screenshot(serial, dest):
@@ -222,7 +224,7 @@ def reboot(serial, mode=""):
     return run(["-s", serial, "reboot", *([mode] if mode else [])], timeout=30)
 
 
-KEYS = {"Звук +": 24, "Звук −": 25, "Питание": 26, "Камера": 27}
+KEYS = {"vol_up": 24, "vol_down": 25, "power": 26, "camera": 27}  # label: i18n "key.<name>"
 
 
 def key(serial, code):
@@ -240,7 +242,7 @@ def wm_size(serial, size=None):
         over = re.search(r"Override size: (\S+)", out)
         return (phys.group(1) if phys else ""), (over.group(1) if over else "")
     if size != "reset" and not SIZE_RE.match(size):
-        return False, "Неверный размер. Пример: 1080x1920"
+        return False, t("core.bad_size")
     return _act(serial, "shell", "wm", "size", size, timeout=15)
 
 
@@ -248,12 +250,12 @@ def scrcpy(serial):
     """Start scrcpy if it is present; returns error text or None."""
     exe = find_tool("scrcpy")
     if not exe:
-        return "scrcpy не найден"
+        return t("core.no_scrcpy")
     try:
         subprocess.Popen([exe, "-s", serial], close_fds=True,  # own console on purpose: scrcpy prints its errors there
                          env=dict(os.environ, ADB=ADB or find_adb() or "adb"))
     except OSError as e:
-        return f"Не удалось запустить scrcpy: {e}"
+        return t("core.scrcpy_fail", e=e)
     return None
 
 
@@ -275,11 +277,11 @@ def shell(serial, cmd):
 def fastboot(cmd):
     fb = find_tool("fastboot")
     if not fb:
-        return False, "fastboot не найден"
+        return False, t("core.no_fastboot")
     try:
         args = split_args(cmd)
     except ValueError as e:
-        return False, f"Ошибка в команде: {e}"
+        return False, t("core.bad_cmd", e=e)
     return run(args, adb=fb, timeout=120)
 
 
@@ -291,31 +293,24 @@ def logcat(serial, args=""):
 
 
 # shortcut: names only for common apps (no aapt on the PC), extend the dict when users ask
-NAMES = {
-    "android": "Система Android", "com.android.systemui": "Системный интерфейс",
-    "com.android.settings": "Настройки", "com.android.phone": "Телефон", "com.android.vending": "Play Маркет",
-    "com.google.android.gms": "Сервисы Google Play", "com.google.android.gsf": "Сервисы Google",
-    "com.android.chrome": "Chrome", "com.google.android.youtube": "YouTube", "com.google.android.apps.maps": "Карты",
-    "com.google.android.gm": "Gmail", "com.google.android.apps.photos": "Google Фото",
-    "com.google.android.googlequicksearchbox": "Google", "com.google.android.apps.docs": "Google Диск",
-    "com.google.android.calendar": "Google Календарь", "com.google.android.dialer": "Телефон Google",
-    "com.google.android.apps.messaging": "Сообщения", "com.google.android.inputmethod.latin": "Gboard",
-    "com.android.inputmethod.latin": "Клавиатура", "com.android.bluetooth": "Bluetooth",
-    "com.android.providers.telephony": "Хранилище телефонии", "com.android.providers.media": "Хранилище медиа",
-    "com.whatsapp": "WhatsApp", "org.telegram.messenger": "Telegram", "com.instagram.android": "Instagram",
-    "com.facebook.katana": "Facebook", "com.facebook.orca": "Messenger", "com.facebook.appmanager": "Facebook App Manager",
-    "com.facebook.services": "Facebook Services", "com.facebook.system": "Facebook App Installer",
-    "com.zhiliaoapp.musically": "TikTok", "com.spotify.music": "Spotify", "com.twitter.android": "X (Twitter)",
-    "com.viber.voip": "Viber", "com.snapchat.android": "Snapchat", "ru.sberbankmobile": "СберБанк",
-    "com.yandex.browser": "Яндекс Браузер", "ru.yandex.searchplugin": "Яндекс", "com.vkontakte.android": "ВКонтакте",
-    "com.miui.analytics": "MIUI Analytics", "com.miui.msa.global": "MIUI Ads (MSA)", "com.miui.weather2": "Погода MIUI",
-    "com.miui.videoplayer": "Видео MIUI", "com.xiaomi.mipicks": "GetApps",
+NAMES = {  # brands; names that are words live in i18n ("pkg:<name>")
+    "com.android.chrome": "Chrome", "com.google.android.youtube": "YouTube", "com.google.android.gm": "Gmail",
+    "com.google.android.googlequicksearchbox": "Google", "com.google.android.inputmethod.latin": "Gboard",
+    "com.android.bluetooth": "Bluetooth", "com.whatsapp": "WhatsApp", "org.telegram.messenger": "Telegram",
+    "com.instagram.android": "Instagram", "com.facebook.katana": "Facebook", "com.facebook.orca": "Messenger",
+    "com.facebook.appmanager": "Facebook App Manager", "com.facebook.services": "Facebook Services",
+    "com.facebook.system": "Facebook App Installer", "com.zhiliaoapp.musically": "TikTok",
+    "com.spotify.music": "Spotify", "com.twitter.android": "X (Twitter)", "com.viber.voip": "Viber",
+    "com.snapchat.android": "Snapchat", "com.miui.analytics": "MIUI Analytics",
+    "com.miui.msa.global": "MIUI Ads (MSA)", "com.xiaomi.mipicks": "GetApps",
 }
 GENERIC = {"com", "org", "ru", "net", "android", "app", "apps", "mobile", "client", "lite", "free", "release"}
 
 
 def app_name(pkg):
     """Readable name: from NAMES, else the last meaningful part of the package name."""
+    if "pkg:" + pkg in T:  # names that are words get translated
+        return t("pkg:" + pkg)
     if pkg in NAMES:
         return NAMES[pkg]
     parts = [p for p in pkg.split(".") if p.lower() not in GENERIC]
@@ -329,7 +324,7 @@ def connect(addr):
     """adb connect host[:port] (default port 5555). adb exits 0 even on failure, so read the text."""
     addr = addr.strip()
     if not ADDR_RE.match(addr):
-        return False, "Неверный адрес. Пример: 192.168.1.5 или 192.168.1.5:5555"
+        return False, t("core.bad_addr")
     if ":" not in addr:
         addr += ":5555"
     ok, out = run(["connect", addr], timeout=20)
