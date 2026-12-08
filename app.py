@@ -15,47 +15,61 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
 import adbcore as core
+import i18n
 import updater
+from i18n import t
 
-KINDS = {"Пользовательские": "user", "Системные": "system", "Отключённые": "disabled",
-         "Удалённые": "removed", "Все": "all"}
-THEMES = {  # one accent (amber) for both; dark is the default
-    "dark": dict(bg="#1c1c1c", side="#141414", fg="#e7e5e4", field="#262626", btn="#333333",
-                 sel="#f59e0b", selfg="#1c1c1c", crit="#f87171", dim="#8a8a8a", acc="#f59e0b", ok="#4ade80"),
-    "light": dict(bg="#f5f5f4", side="#e7e5e4", fg="#1c1917", field="#ffffff", btn="#d6d3d1",
-                  sel="#f59e0b", selfg="#1c1917", crit="#b91c1c", dim="#78716c", acc="#92400e", ok="#15803d"),
+# --- design system (colors measured from docs/design/design.png) ---
+ACCENTS = ["#1773ee", "#9660ec", "#247eca", "#27a565", "#fe9a2c", "#f6595b", "#667093"]
+THEMES = {
+    "light": dict(bg="#f6f8fe", side="#f3f6fd", card="#ffffff", border="#e3e8f2", fg="#111827", dim="#6b7280",
+                  field="#ffffff", head="#f3f6fb", ok="#15803d", okbg="#dcfce7", warn="#b45309", warnbg="#fef3c7",
+                  err="#dc2626", errbg="#fee2e2", info="#1d4ed8", infobg="#dbeafe"),
+    "dark": dict(bg="#0f1623", side="#141c2b", card="#1a2333", border="#2a3548", fg="#e5e9f0", dim="#8b95a7",
+                 field="#1f2a3c", head="#202b3e", ok="#4ade80", okbg="#14361f", warn="#fbbf24", warnbg="#3b2f0c",
+                 err="#f87171", errbg="#3f1d1d", info="#93c5fd", infobg="#1e3a5f"),
 }
-SECTIONS = ["▦ Приложения", "✦ Инструменты", "› Консоль", "⚙ Настройки", "ⓘ О программе"]
+WHITE = "#ffffff"
+# Segoe MDL2 Assets glyphs (Windows 10/11); elsewhere plain Unicode
+ICONS = {"overview": ("", "⌂"), "devices": ("", "▯"), "apps": ("", "▦"), "files": ("", "▤"),
+         "mirror": ("", "▭"), "tools": ("", "✎"), "journal": ("", "≡"), "settings": ("", "⚙"),
+         "refresh": ("", "↻"), "search": ("", "⌕"), "theme": ("", "☀")}
+SECTIONS = ["overview", "devices", "apps", "files", "mirror", "tools", "journal", "settings"]
+SUBS = ["general", "look", "adb", "about"]
+KINDS = ["user", "system", "disabled", "removed", "all"]
 URL = f"https://github.com/{core.REPO}"
-DEFAULTS = dict(auto_update=True, dark=True, font_size=9, alpha=100, quiet=False, adb="folder", kill_adb=False,
-                keep_history=True)
+DEFAULTS = dict(auto_update=True, theme="system", lang="ru", accent=ACCENTS[0], font_size=9, alpha=100, quiet=False,
+                adb="folder", kill_adb=False, keep_history=True)
+CHOICES = dict(theme=("light", "dark", "system"), lang=tuple(i18n.LANGS), accent=tuple(ACCENTS))
 LIMITS = dict(font_size=(8, 10), alpha=(50, 100))  # font above 10 clips buttons at the 700x480 minimum size
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
 SETTINGS = os.path.join(core.data_dir(), "settings.json")
-ACTIONS = {  # key: (button text, log title, function)
-    "uninstall": ("Удалить", "Удаление", core.uninstall),
-    "restore": ("Восстановить", "Восстановление", core.restore),
-    "disable": ("Отключить", "Отключение", core.disable),
-    "enable": ("Включить", "Включение", core.enable),
-}
-STATES = {"device": "подключено", "unauthorized": "нет разрешения", "offline": "не в сети"}
-HINTS = {None: "Устройство не найдено. Подключите телефон по USB и включите отладку.",
-         "unauthorized": "Нет разрешения: подтвердите запрос на экране телефона и нажмите «Обновить».",
-         "offline": "Устройство не в сети: переподключите кабель и нажмите «Обновить».",
-         "device": "Подключено."}
-CONFIRM = {  # first question, how to undo
-    "uninstall": ("Удалить выбранные приложения ({n})?",
-                  "Вернуть их можно так: «Показать» → «Удалённые», затем кнопка «Восстановить»."),
-    "disable": ("Отключить выбранные приложения ({n})?", "Включить их обратно можно кнопкой «Включить»."),
-}
+ACTIONS = {"uninstall": core.uninstall, "restore": core.restore, "disable": core.disable, "enable": core.enable}
+CONFIRM = ("uninstall", "disable")  # these ask first (i18n confirm.<key>, undo.<key>)
+
+
+def blend(a, b, k):
+    """Color between a (k=0) and b (k=1)."""
+    x, y = int(a[1:], 16), int(b[1:], 16)
+    return "#" + "".join(f"{round((x >> s & 255) * (1 - k) + (y >> s & 255) * k):02x}" for s in (16, 8, 0))
+
+
+def system_dark():
+    """Windows "app mode" setting; anything else (or no such setting) counts as light."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
+    except (ImportError, OSError):
+        return False
 
 
 class App:
     def __init__(self, root):
-        self.root, self.pkgs, self.devs, self.btns, self.busy = root, [], [], [], 0
-        self.hint = ""
+        self.root, self.pkgs, self.devs, self.busy, self.loglines = root, [], [], 0, []
+        self.hint, self.page, self.sub, self.info_for, self.rec, self.logproc = "", "overview", "general", None, None, None
         root.title(f"ADB Manager {core.VERSION}")
         root.geometry("920x640")
         root.minsize(700, 480)
@@ -71,78 +85,137 @@ class App:
         except OSError:
             used = False
         updated = used and self.cfg.get("seen_version") != core.VERSION  # fresh install: nothing shown
-        self.cfg.setdefault("dark", self.cfg.get("theme", "dark") == "dark")  # "theme": 1.0.x settings
+        if self.cfg.get("theme") not in CHOICES["theme"] and isinstance(self.cfg.get("dark"), bool):  # 1.1.0 setting
+            self.cfg["theme"] = "dark" if self.cfg["dark"] else "light"
         for k, v in DEFAULTS.items():  # a hand-edited value of the wrong type falls back to the default
-            if type(self.cfg.get(k, v)) is not type(v):
+            if type(self.cfg.get(k)) is not type(v) or k in CHOICES and self.cfg[k] not in CHOICES[k]:
                 self.cfg[k] = v
         for k, (lo, hi) in LIMITS.items():  # hand-edited alpha 0 would make the window invisible
             self.cfg[k] = min(max(self.cfg.get(k, DEFAULTS[k]), lo), hi)
         self.style = ttk.Style(root)
         self.style.theme_use("clam")
-
-        # left: device + Wi-Fi + navigation; right: the chosen section, hint line and log
-        side = self.side = ttk.Frame(root, padding=8, style="Side.TFrame")  # width: its widest child
-        side.pack(side="left", fill="y")
-        self.state_lbl = ttk.Label(side, text="", style="State.TLabel")
-        self.state_lbl.pack(fill="x")
-        self.dev = ttk.Combobox(side, state="readonly", width=1)  # width=1: the sidebar sets it
-        self.dev.pack(fill="x", pady=(4, 4))
-        self.dev.bind("<<ComboboxSelected>>", lambda e: self.on_device())
-        self.btn(side, "Обновить", self.refresh).pack(fill="x")
-        ttk.Label(side, text="Wi‑Fi: IP-адрес (порт 5555 по умолчанию)", style="Side.TLabel",
-                  wraplength=170).pack(fill="x", pady=(10, 2))
-        self.addr = ttk.Combobox(side, values=self.cfg.get("history", []), width=1)
-        self.addr.pack(fill="x")
-        self.addr.bind("<Return>", lambda e: self.connect())
-        row = ttk.Frame(side, style="Side.TFrame")
-        row.pack(fill="x", pady=(4, 0))
-        for i, (text, cmd) in enumerate((("Подключить", self.connect), ("Разорвать", self.disconnect))):
-            self.btn(row, text, cmd).configure(width=0, padding=(1, 4))  # no 11-char minimum, but never clip the text
-            self.btns[-1].pack(side="left", fill="x", expand=True, padx=(2 * i, 0))
-        ttk.Separator(side).pack(fill="x", pady=10)
-        self.nav = {}
-        for name in SECTIONS:
-            b = ttk.Button(side, text=name, style="Nav.TButton", command=lambda n=name: self.show(n))
-            b.pack(fill="x", pady=1)
-            self.nav[name] = b
-
-        right = ttk.Frame(root)
-        right.pack(side="left", fill="both", expand=True)
-        lf = ttk.Frame(right, padding=(8, 0, 8, 8))
-        lf.pack(side="bottom", fill="x")
-        self.logbox = tk.Text(lf, height=4, state="disabled", wrap="word", relief="flat", borderwidth=1)
-        lsb = ttk.Scrollbar(lf, orient="vertical", command=self.logbox.yview)
-        self.logbox.configure(yscrollcommand=lsb.set)
-        lsb.pack(side="right", fill="y")  # first, so a narrow window squeezes the text, not the scrollbar
-        self.logbox.configure(width=1)
-        self.logbox.pack(side="left", fill="x", expand=True)
-        # own full-width row: long hints wrap instead of being cut off
-        self.status = ttk.Label(right, text="", padding=(8, 4), justify="left")
-        self.status.pack(side="bottom", fill="x")
-        self.bar = ttk.Progressbar(right, maximum=1)  # shown only while an update downloads
-        self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(e.width - 16, 100)))
-        self.pages = {n: ttk.Frame(right, padding=(8, 8, 8, 0)) for n in SECTIONS}
-        self.build_apps(self.pages[SECTIONS[0]])
-        self.build_settings(self.pages[SECTIONS[3]])
-        self.build_about(self.pages[SECTIONS[4]])
-        self.build_tools(self.pages[SECTIONS[1]])
-        self.build_console(self.pages[SECTIONS[2]])
-        self.page, self.info_for, self.rec = None, None, None
-        self.show(SECTIONS[0])
+        self.fonts = {n: tkfont.Font(root=root, name=f"{n}{id(self)}", exists=False) for n in ("h1", "h2", "bold", "icon")}
+        self.mdl2 = "Segoe MDL2 Assets" in tkfont.families(root)
+        self.apply_settings()  # theme first: build() reads the colors; also picks adb
+        self.build()
 
         core.on_log = lambda line: self.later(self.add_log, line)
-        core.log(f"Запуск ADB Manager {core.VERSION}")
-        self.apply_settings()  # also picks adb
-        root.after(100, self.refresh)
+        core.log(t("log.start", v=core.VERSION))
+        self.root.after(100, self.refresh)
         root.protocol("WM_DELETE_WINDOW", self.close)
+        for seq in ("<Control-k>", "<Control-K>", "<Control-Cyrillic_el>", "<Control-Cyrillic_EL>"):  # К on the Russian layout
+            root.bind(seq, lambda e: self.search.focus_set())
         if self.cfg.get("auto_update", True):
             threading.Thread(target=self.auto_update, daemon=True).start()
         if self.cfg.get("seen_version") != core.VERSION:
             self.cfg["seen_version"] = core.VERSION
             self.save_cfg()
             if updated and core.VERSION in updater.WHATS_NEW:
-                root.after(800, lambda: messagebox.showinfo(f"Что нового в версии {core.VERSION}",
-                                                            updater.WHATS_NEW[core.VERSION]))
+                root.after(800, lambda: messagebox.showinfo(t("whatsnew.title", v=core.VERSION),
+                                                            updater.WHATS_NEW[core.VERSION][i18n.LANG]))
+
+    def icon(self, name):
+        return ICONS[name][0 if self.mdl2 else 1]
+
+    def build(self):
+        """The whole window from scratch: language, theme and accent changes rebuild it (see rebuild)."""
+        c, root = self.c, self.root
+        self.btns = []
+        side = self.side = tk.Frame(root, bg=c["side"])
+        side.pack(side="left", fill="y")
+        tk.Frame(root, bg=c["border"], width=1).pack(side="left", fill="y")
+        tk.Label(side, text="ADB Manager", font=self.fonts["h2"], bg=c["side"], fg=c["fg"], anchor="w").pack(
+            fill="x", padx=16, pady=(14, 12))
+        self.nav = {}
+        for key in SECTIONS:
+            f = tk.Frame(side, cursor="hand2")
+            f.pack(fill="x", padx=8, pady=1)
+            ic = tk.Label(f, text=self.icon(key), font=self.fonts["icon"], width=2)
+            tx = tk.Label(f, text=t("nav." + key), anchor="w")
+            ic.pack(side="left", padx=(6, 4), pady=6)
+            tx.pack(side="left", fill="x", expand=True, padx=(0, 12))
+            for w in (f, ic, tx):
+                w.bind("<Button-1>", lambda e, k=key: self.show(k))
+            self.nav[key] = (f, ic, tx)
+        box = tk.Frame(side, bg=c["card"], highlightthickness=1, highlightbackground=c["border"])
+        box.pack(side="bottom", fill="x", padx=8, pady=10)
+        tk.Label(box, text=t("adb.status"), bg=c["card"], fg=c["fg"], anchor="w").pack(fill="x", padx=8, pady=(6, 0))
+        self.adb_lbl = tk.Label(box, text="", bg=c["card"], anchor="w")
+        self.adb_lbl.pack(fill="x", padx=8, pady=(0, 6))
+        self.paint_adb()
+
+        right = ttk.Frame(root, style="Bg.TFrame")
+        right.pack(side="left", fill="both", expand=True)
+        top = ttk.Frame(right, padding=(10, 8), style="Card.TFrame")
+        top.pack(fill="x")
+        self.dev = ttk.Combobox(top, state="readonly", width=22)
+        self.dev.pack(side="left")
+        self.dev.bind("<<ComboboxSelected>>", lambda e: self.on_device())
+        self.state_lbl = ttk.Label(top, text="", style="Err.TLabel")
+        self.state_lbl.pack(side="left", padx=8)
+        self.btn(top, self.icon("refresh"), self.refresh, "Icon.TButton").pack(side="left")
+        ttk.Button(top, text=self.icon("theme"), style="Icon.TButton", command=self.toggle_theme).pack(side="right")
+        self.q = tk.StringVar()
+        self.search = ttk.Entry(top, textvariable=self.q, width=18)
+        self.search.pack(side="right", padx=8, fill="x", expand=True)
+        ttk.Label(top, text=self.icon("search"), font=self.fonts["icon"], style="Dim.TLabel").pack(side="right")
+        ph = ttk.Label(top, text=t("search"), style="Ph.TLabel", cursor="xterm")  # placeholder over the empty entry
+        ph.bind("<Button-1>", lambda e: self.search.focus_set())
+
+        def placeholder(*a):
+            if self.q.get() or self.root.focus_get() is self.search:
+                ph.place_forget()
+            else:
+                ph.place(in_=self.search, x=4, rely=0.5, anchor="w")
+        for ev in ("<FocusIn>", "<FocusOut>"):
+            self.search.bind(ev, placeholder, add="+")
+        self.q.trace_add("write", placeholder)
+        self.q.trace_add("write", lambda *a: self.on_search())
+        self.root.after_idle(placeholder)
+
+        self.status = ttk.Label(right, text=self.hint, padding=(12, 2, 12, 6), justify="left", style="BgDim.TLabel")
+        self.status.pack(side="bottom", fill="x")
+        self.bar = ttk.Progressbar(right, maximum=1)  # shown only while an update downloads
+        self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(e.width - 24, 100)))
+        self.pages = {n: ttk.Frame(right, padding=(12, 12, 12, 0), style="Bg.TFrame") for n in SECTIONS}
+        for n in SECTIONS:
+            getattr(self, "build_" + n)(self.card(self.pages[n]))
+        self.paint_state()
+        self.show(self.page)
+
+    @staticmethod
+    def para(parent, text, style="TLabel", **pack):
+        """Label that wraps to the width it gets: fixed wraplength clips long (Uzbek) text in small windows."""
+        lbl = ttk.Label(parent, text=text, style=style, justify="left", wraplength=200)
+        lbl.pack(fill="x", **pack)
+        lbl.bind("<Configure>", lambda e: lbl.configure(wraplength=max(e.width - 20, 100)))
+        return lbl
+
+    def card(self, parent, **pack):
+        f = ttk.Frame(parent, style="Card.TFrame", padding=12)
+        f.pack(**pack or dict(fill="both", expand=True))
+        return f
+
+    def rebuild(self):
+        """Language, theme or accent changed: new widgets, same state."""
+        self.stop_logcat()
+        i = self.dev.current()
+        keep = (self.q.get(), self.kind.current(), self.out.get("1.0", "end-1c"), self.addr.get(), self.page,
+                self.devs[i][0] if 0 <= i < len(self.devs) else None)
+        for w in self.root.winfo_children():
+            if not isinstance(w, tk.Toplevel):
+                w.destroy()
+        self.build()
+        q, kind, out, addr, page, cur = keep
+        self.kind.current(kind)
+        self.out.insert("end", out)
+        self.addr.set(addr)
+        self.show_devices(self.devs, load=False, old=cur)
+        self.q.set(q)
+        self.show(page)
+        if self.busy:
+            for b in self.btns:
+                b.state(["disabled"])
 
     def close(self):
         self.stop_logcat()
@@ -153,92 +226,130 @@ class App:
             core.run(["kill-server"], timeout=10)  # shortcut: process lingers (no window) up to 10 s if adb hangs
 
     def show(self, name):
-        if self.page == SECTIONS[3] and name != self.page:  # leaving settings: unsaved edits are dropped
+        if self.page == "settings" and name != self.page:  # leaving settings: unsaved edits are dropped
             for k, var in self.var.items():
                 var.set(self.cfg.get(k, DEFAULTS[k]))
-        if self.page:
-            self.pages[self.page].pack_forget()
-            self.nav[self.page].configure(style="Nav.TButton")
+        for p in self.pages.values():
+            p.pack_forget()
         self.page = name
         self.pages[name].pack(fill="both", expand=True)
-        if name == SECTIONS[1] and self.serial() and self.info_for != self.serial():
+        c = self.c
+        for k, (f, ic, tx) in self.nav.items():
+            for w in (f, ic, tx):
+                w.configure(bg=c["acc"] if k == name else c["side"])
+            for w in (ic, tx):
+                w.configure(fg=WHITE if k == name else c["fg"])
+        if name == "tools" and self.serial() and self.info_for != self.serial():
             self.load_info()
-        self.nav[name].configure(style="NavSel.TButton")
+
+    def on_search(self):
+        """Top search box filters the list of the current page (apps for now)."""
+        if self.page != "apps" and self.q.get():
+            self.show("apps")
+        self.fill()
 
     # --- sections ---
+    def build_overview(self, pg):
+        ttk.Label(pg, text=t("soon"), style="Dim.TLabel").pack(anchor="w")
+
+    def build_files(self, pg):
+        ttk.Label(pg, text=t("soon"), style="Dim.TLabel").pack(anchor="w")
+
+    def build_devices(self, pg):
+        wifi = ttk.Frame(pg)
+        wifi.pack(side="bottom", fill="x", pady=(10, 0))
+        ttk.Label(wifi, text=t("wifi.label")).pack(anchor="w", pady=(0, 4))
+        self.addr = ttk.Combobox(wifi, values=self.cfg.get("history", []), width=10)
+        self.addr.bind("<Return>", lambda e: self.connect())
+        self.btn(wifi, t("disconnect"), self.disconnect).pack(side="right")
+        self.btn(wifi, t("connect"), self.connect, "Accent.TButton").pack(side="right", padx=(8, 4))
+        self.addr.pack(side="left", fill="x", expand=True)
+        self.dtree = ttk.Treeview(pg, columns=("name", "serial", "state"), show="headings", selectmode="browse", height=4)
+        for col, key, w in (("name", "col.device", 180), ("serial", "col.serial", 180), ("state", "col.state", 120)):
+            self.dtree.heading(col, text=t(key))
+            self.dtree.column(col, width=w, minwidth=60, stretch=col != "state")
+        self.dtree.pack(fill="both", expand=True)
+        self.dtree.bind("<<TreeviewSelect>>", lambda e: self.pick_device())
+
     def build_apps(self, pg):
         bar = ttk.Frame(pg)
         bar.pack(fill="x")
-        ttk.Label(bar, text="Показать:").pack(side="left")
-        self.kind = ttk.Combobox(bar, state="readonly", values=list(KINDS), width=17)
-        self.kind.set("Пользовательские")
+        ttk.Label(bar, text=t("show")).pack(side="left")
+        self.kind = ttk.Combobox(bar, state="readonly", values=[t("kind." + k) for k in KINDS], width=17)
+        self.kind.current(0)
         self.kind.pack(side="left", padx=4)
         self.kind.bind("<<ComboboxSelected>>", lambda e: self.load())
-        ttk.Label(bar, text="Поиск:").pack(side="left", padx=(8, 0))
-        self.q = tk.StringVar()
-        self.q.trace_add("write", lambda *a: self.fill())
-        ttk.Entry(bar, textvariable=self.q).pack(side="left", fill="x", expand=True, padx=4)
-        self.count = ttk.Label(pg, text="", style="Dim.TLabel")
-        self.count.pack(anchor="e")
+        self.count = ttk.Label(bar, text="", style="Dim.TLabel")
+        self.count.pack(side="right")
 
         acts = ttk.Frame(pg, padding=(0, 6, 0, 0))  # two rows: one row does not fit in 700 px
         acts.pack(side="bottom", fill="x")
-        for key, (text, _, _) in ACTIONS.items():
-            self.btn(acts, text, lambda k=key: self.do(k)).pack(side="left", padx=(0, 4))
-        apk = ttk.Frame(pg, padding=(0, 4, 0, 4))
+        for key in ACTIONS:
+            self.btn(acts, t("act." + key), lambda k=key: self.do(k),
+                     "Danger.TButton" if key == "uninstall" else "TButton").pack(side="left", padx=(0, 4))
+        apk = ttk.Frame(pg, padding=(0, 6, 0, 0))
         apk.pack(side="bottom", fill="x", before=acts)
-        self.btn(apk, "Установить APK", self.install).pack(side="left", padx=(0, 4))
-        self.btn(apk, "Сохранить APK", self.backup).pack(side="left")
-        apk.pack_forget()
-        apk.pack(side="bottom", fill="x")
+        self.btn(apk, t("apk.install"), self.install, "Accent.TButton").pack(side="left", padx=(0, 4))
+        self.btn(apk, t("apk.save"), self.backup).pack(side="left")
 
-        mid = ttk.Frame(pg)
+        mid = ttk.Frame(pg, padding=(0, 8, 0, 0))
         mid.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(mid, columns=("pkg", "type", "state"), show="headings", selectmode="extended")
-        for col, text, w in (("pkg", "Приложение (пакет)", 220), ("type", "Тип", 150), ("state", "Состояние", 90)):
-            self.tree.heading(col, text=text)
+        for col, key, w in (("pkg", "col.app", 220), ("type", "col.type", 150), ("state", "col.state", 90)):
+            self.tree.heading(col, text=t(key))
             self.tree.column(col, width=w, minwidth=60, stretch=col == "pkg")
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
+        self.tree.tag_configure("crit", foreground=self.c["err"])
 
-    def build_tools(self, pg):
-        def box(text):  # label + button row: no frame titles, fits 700x480
-            r = len(pg.grid_slaves(column=0))
-            ttk.Label(pg, text=text).grid(row=r, column=0, sticky="w", pady=3, padx=(0, 8))
-            f = ttk.Frame(pg)
-            f.grid(row=r, column=1, sticky="w", pady=3)
-            return f
-        f = box("Устройство:")
-        f.grid_configure(rowspan=2)
-        self.btn(pg, "Обновить", self.load_info).grid(row=1, column=0, sticky="nw")  # under the label: saves width
-        self.info = ttk.Label(f, text="Нет данных.", justify="left", wraplength=400)
-        self.info.pack(side="left")
-        f = box("Экран:")
-        self.btn(f, "Скриншот", self.screenshot).pack(side="left", padx=(0, 4))
-        self.rec_btn = self.btn(f, "Начать запись", self.record)
-        self.rec_btn.pack(side="left", padx=(0, 4))
-        self.scr_btn = self.btn(f, "Управление с ПК", self.scrcpy)
-        self.scr_btn.pack(side="left")
-        self.scr_note = ttk.Label(pg, text="", style="Dim.TLabel", wraplength=470, justify="left")
+    def build_mirror(self, pg):
+        ttk.Label(pg, text=t("nav.mirror"), font=self.fonts["h2"]).pack(anchor="w")
+        self.para(pg, t("mirror.about"), "Dim.TLabel", pady=(4, 10))
+        self.scr_btn = self.btn(pg, t("mirror.btn"), self.scrcpy, "Accent.TButton")
+        self.scr_btn.pack(anchor="w")
         if not core.find_tool("scrcpy"):  # task() re-enables btns, so keep it out of that list
             self.btns.remove(self.scr_btn)
             self.scr_btn.state(["disabled"])
-            self.scr_note.config(text="«Управление с ПК» недоступно: не найдена программа scrcpy. Положите scrcpy "
-                                      "в папку программы или добавьте в PATH, затем перезапустите программу.")
-            self.scr_note.grid(row=len(pg.grid_slaves(column=0)), column=0, columnspan=2, sticky="w")
-        f = box("Перезагрузка:")
-        for text, mode in (("Обычная", ""), ("Recovery", "recovery"), ("Bootloader", "bootloader")):
-            self.btn(f, text, lambda m=mode, t=text: self.reboot(m, t)).pack(side="left", padx=(0, 4))
-        f = box("Кнопки:")
-        for text, code in core.KEYS.items():
-            self.btn(f, text, lambda c=code, t=text: self.key(c, t)).pack(side="left", padx=(0, 4))
-        f = box("Размер экрана:")
+            self.scr_note = self.para(pg, t("mirror.none"), "Err.TLabel", pady=(10, 0))
+
+    def build_tools(self, pg):
+        nb = ttk.Notebook(pg)
+        nb.pack(fill="both", expand=True)
+        main, term = ttk.Frame(nb, padding=(0, 8, 0, 0)), ttk.Frame(nb, padding=(0, 8, 0, 0))
+        nb.add(main, text=t("tab.main"))
+        nb.add(term, text=t("tab.terminal"))
+        self.build_console(term)
+
+        def box(key):  # label + button row: no frame titles, fits 700x480
+            r = len(main.grid_slaves(column=0))
+            ttk.Label(main, text=t(key)).grid(row=r, column=0, sticky="w", pady=3, padx=(0, 8))
+            f = ttk.Frame(main)
+            f.grid(row=r, column=1, sticky="w", pady=3)
+            return f
+        f = box("tools.device")
+        f.grid_configure(rowspan=2)
+        self.btn(main, t("refresh"), self.load_info).grid(row=1, column=0, sticky="nw")  # under the label: saves width
+        self.info = ttk.Label(f, text=t("nodata"), justify="left", wraplength=400)
+        self.info.pack(side="left")
+        f = box("tools.screen")
+        self.btn(f, t("screenshot"), self.screenshot).pack(side="left", padx=(0, 4))
+        self.rec_btn = self.btn(f, t("rec.stop" if self.rec else "rec.start"), self.record)
+        self.rec_btn.pack(side="left")
+        f = box("tools.reboot")
+        for mode in ("", "recovery", "bootloader"):
+            text = t("reboot." + (mode or "normal"))
+            self.btn(f, text, lambda m=mode, x=text: self.reboot(m, x)).pack(side="left", padx=(0, 4))
+        f = box("tools.keys")
+        for name, code in core.KEYS.items():
+            text = t("key." + name)
+            self.btn(f, text, lambda c=code, x=text: self.key(c, x)).pack(side="left", padx=(0, 4))
+        f = box("tools.size")
         self.size = ttk.Entry(f, width=10)
         self.size.pack(side="left", padx=(0, 4))
-        self.btn(f, "Применить", lambda: self.set_size(self.size.get().strip())).pack(side="left", padx=(0, 4))
-        self.btn(f, "Сбросить", lambda: self.set_size("reset")).pack(side="left")
+        self.btn(f, t("apply"), lambda: self.set_size(self.size.get().strip())).pack(side="left", padx=(0, 4))
+        self.btn(f, t("reset"), lambda: self.set_size("reset")).pack(side="left")
 
     def build_console(self, pg):
         top = ttk.Frame(pg)
@@ -249,17 +360,16 @@ class App:
             rb.pack(side="left", padx=(0, 6))
             if val == "fastboot" and not core.find_tool("fastboot"):
                 rb.state(["disabled"])
-                self.fb_note = "— Fastboot недоступен: положите fastboot в папку программы или добавьте в PATH."
         self.find_q = ttk.Entry(top, width=12)
         self.find_q.bind("<Return>", lambda e: self.find())
-        self.btn(top, "Найти", self.find).pack(side="right")
+        self.btn(top, t("find"), self.find).pack(side="right")
         self.find_q.pack(side="right", padx=4, fill="x", expand=True)
         bottom = ttk.Frame(pg, padding=(0, 4, 0, 0))
         bottom.pack(side="bottom", fill="x")
         self.cmd = ttk.Entry(bottom)
         self.cmd.bind("<Return>", lambda e: self.run_cmd())
-        self.run_btn = self.btn(bottom, "Выполнить", self.run_cmd)
-        for b in (self.btn(bottom, "Копировать", self.copy_out), self.btn(bottom, "Очистить", self.clear_out),
+        self.run_btn = self.btn(bottom, t("run"), self.run_cmd, "Accent.TButton")
+        for b in (self.btn(bottom, t("copy"), self.copy_out), self.btn(bottom, t("clear"), self.clear_out),
                   self.run_btn):
             b.pack(side="right", padx=(4, 0))
         self.cmd.pack(side="left", fill="x", expand=True)
@@ -267,115 +377,187 @@ class App:
         mid.pack(fill="both", expand=True)
         q = ttk.Frame(mid)
         q.pack(side="right", fill="y", padx=(6, 0))
-        ttk.Label(q, text="Быстрые команды:").pack(anchor="w")
+        ttk.Label(q, text=t("quick")).pack(anchor="w")
         qb = ttk.Frame(q)
         qb.pack(side="bottom", fill="x")
         self.btn(qb, "+", self.add_quick).pack(side="left", fill="x", expand=True)
         self.btn(qb, "−", self.del_quick).pack(side="left", fill="x", expand=True, padx=(4, 0))
-        self.quick = tk.Listbox(q, width=18, height=4, activestyle="none", relief="flat", exportselection=False)
+        c = self.c
+        self.quick = tk.Listbox(q, width=18, height=4, activestyle="none", relief="flat", exportselection=False,
+                                bg=c["field"], fg=c["fg"], highlightbackground=c["border"], selectbackground=c["acc"],
+                                selectforeground=WHITE)
         self.quick.pack(fill="both", expand=True)
         quick = self.cfg.get("quick")
-        for c in quick if isinstance(quick, list) and all(isinstance(c, str) for c in quick) else QUICK:
-            self.quick.insert("end", c)
+        for cmd in quick if isinstance(quick, list) and all(isinstance(x, str) for x in quick) else QUICK:
+            self.quick.insert("end", cmd)
         self.quick.bind("<Double-Button-1>", lambda e: self.pick_quick())
         self.quick.bind("<Return>", lambda e: self.pick_quick())
         osb = ttk.Scrollbar(mid, orient="vertical")
         osb.pack(side="right", fill="y")
-        self.out = tk.Text(mid, width=1, height=1, wrap="word", relief="flat", borderwidth=1, yscrollcommand=osb.set)
+        self.out = tk.Text(mid, width=1, height=1, wrap="word", relief="flat", borderwidth=1, yscrollcommand=osb.set,
+                           bg=c["field"], fg=c["fg"], insertbackground=c["fg"], highlightbackground=c["border"],
+                           selectbackground=c["acc"], selectforeground=WHITE)
         osb.configure(command=self.out.yview)
         self.out.pack(side="left", fill="both", expand=True)
+        self.out.tag_configure("found", background=c["acc"], foreground=WHITE)
         self.out.bind("<Key>", self.out_key)
-        self.logproc = None
-        if hasattr(self, "fb_note"):
-            self.write_out(self.fb_note)
+        if not core.find_tool("fastboot"):
+            self.write_out(t("fb.none"))
+
+    def build_journal(self, pg):
+        c = self.c
+        lsb = ttk.Scrollbar(pg, orient="vertical")
+        lsb.pack(side="right", fill="y")  # first, so a narrow window squeezes the text, not the scrollbar
+        self.logbox = tk.Text(pg, width=1, height=1, state="disabled", wrap="word", relief="flat", borderwidth=1,
+                              yscrollcommand=lsb.set, bg=c["field"], fg=c["fg"], insertbackground=c["fg"],
+                              highlightbackground=c["border"])
+        lsb.configure(command=self.logbox.yview)
+        self.logbox.pack(side="left", fill="both", expand=True)
+        for line in self.loglines:
+            self.add_log(line, keep=False)
 
     def build_settings(self, pg):
-        """Controls edit self.var; «Сохранить» applies and stores them, «Сброс» brings back DEFAULTS."""
+        """Controls edit self.var; Save applies and stores them, Reset brings back DEFAULTS."""
         self.var = {k: (tk.BooleanVar if isinstance(v, bool) else tk.IntVar if isinstance(v, int) else tk.StringVar)(
             value=self.cfg.get(k, v)) for k, v in DEFAULTS.items()}
         v = self.var
+        f = ttk.Frame(pg, padding=(0, 10, 0, 0))
+        f.pack(side="bottom", fill="x")
+        self.btn(f, t("save"), self.save_settings, "Accent.TButton").pack(side="left")
+        self.btn(f, t("reset.btn"), self.reset_settings).pack(side="left", padx=8)
+        nav = ttk.Frame(pg)
+        nav.pack(side="left", fill="y", padx=(0, 12))
+        self.subs, self.subnav = {}, {}
+        for key in SUBS:
+            self.subnav[key] = ttk.Button(nav, text=t("set." + key), style="Sub.TButton", command=lambda k=key: self.show_sub(k))
+            self.subnav[key].pack(fill="x", pady=1)
+            self.subs[key] = ttk.Frame(pg)
 
-        def row(pad=3):
-            f = ttk.Frame(pg)
+        def row(key, pad=3):
+            f = ttk.Frame(self.subs[key])
             f.pack(fill="x", pady=pad)
             return f
-        f = row()
-        ttk.Checkbutton(f, text="Проверять обновления при запуске", variable=v["auto_update"]).pack(side="left")
-        self.btn(f, "Проверить сейчас", self.manual_update).pack(side="left", padx=8)
-        ttk.Checkbutton(row(), text="Тёмная тема", variable=v["dark"]).pack(side="left")
-        f = row()
-        ttk.Label(f, text="Размер шрифта:").pack(side="left")
-        ttk.Spinbox(f, from_=LIMITS["font_size"][0], to=LIMITS["font_size"][1], width=4, textvariable=v["font_size"], state="readonly").pack(side="left", padx=4)
+        ttk.Label(row("general"), text=t("lang")).pack(side="left")
+        f = row("general")
+        for code, name in i18n.LANGS.items():
+            ttk.Radiobutton(f, text=name, value=code, variable=v["lang"]).pack(side="left", padx=(0, 10))
+        ttk.Label(row("general", 6), text=t("theme")).pack(side="left")
+        f = row("general")
+        for mode in CHOICES["theme"]:
+            ttk.Radiobutton(f, text=t("theme." + mode), value=mode, variable=v["theme"]).pack(side="left", padx=(0, 10))
+        ttk.Checkbutton(row("general", 10), text=t("auto_update"), variable=v["auto_update"]).pack(side="left")
+
+        f = row("look")
+        ttk.Label(f, text=t("accent")).pack(side="left", padx=(0, 6))
+        for color in ACCENTS:  # the design's colour circles
+            cv = tk.Canvas(f, width=24, height=24, highlightthickness=0, bg=self.c["card"], cursor="hand2")
+            cv.pack(side="left", padx=1)
+            cv.bind("<Button-1>", lambda e, x=color: v["accent"].set(x))
+
+            def draw(*a, cv=cv, color=color):
+                cv.delete("all")
+                if v["accent"].get() == color:
+                    cv.create_oval(1, 1, 23, 23, outline=color, width=2)
+                cv.create_oval(5, 5, 19, 19, fill=color, outline=color)
+            draw()
+            v["accent"].trace_add("write", draw)
+        f = row("look")
+        ttk.Label(f, text=t("font")).pack(side="left")
+        ttk.Spinbox(f, from_=LIMITS["font_size"][0], to=LIMITS["font_size"][1], width=4, textvariable=v["font_size"],
+                    state="readonly").pack(side="left", padx=4)
         try:
             self.root.attributes("-alpha")
-            ttk.Label(f, text="Прозрачность окна, %:").pack(side="left", padx=(12, 0))
+            f = row("look")
+            ttk.Label(f, text=t("alpha")).pack(side="left")
             ttk.Spinbox(f, from_=LIMITS["alpha"][0], to=LIMITS["alpha"][1], increment=10, width=4, textvariable=v["alpha"],
                         state="readonly").pack(side="left", padx=4)
         except tk.TclError:  # platform without window transparency
             pass
-        ttk.Checkbutton(row(), text="Тихий режим (меньше подтверждений)", variable=v["quiet"]).pack(side="left")
-        ttk.Label(pg, text="Обычные приложения удаляются и отключаются без вопроса. Важные системные приложения, "
-                           "перезагрузка и размер экрана всегда требуют подтверждения.",
-                  style="Dim.TLabel", wraplength=470, justify="left").pack(anchor="w")
-        f = row()
-        ttk.Label(f, text="adb:").pack(side="left")
-        for text, val in (("из папки программы", "folder"), ("системный (PATH)", "path")):
-            ttk.Radiobutton(f, text=text, value=val, variable=v["adb"]).pack(side="left", padx=(6, 0))
-        ttk.Checkbutton(row(), text="Останавливать adb при выходе", variable=v["kill_adb"]).pack(side="left")
-        f = row()
-        ttk.Checkbutton(f, text="Сохранять историю Wi‑Fi", variable=v["keep_history"]).pack(side="left")
-        self.btn(f, "Очистить историю", self.clear_history).pack(side="left", padx=8)
-        f = row(10)
-        self.btn(f, "Сохранить", self.save_settings).pack(side="left")
-        self.btn(f, "Сброс", self.reset_settings).pack(side="left", padx=8)
+
+        ttk.Checkbutton(row("adb"), text=t("quiet"), variable=v["quiet"]).pack(side="left")
+        self.para(self.subs["adb"], t("quiet.help"), "Dim.TLabel")
+        ttk.Label(row("adb", 6), text=t("adb.src")).pack(side="left")
+        for val in ("folder", "path"):
+            ttk.Radiobutton(row("adb", 1), text=t("adb." + val), value=val, variable=v["adb"]).pack(side="left")
+        ttk.Checkbutton(row("adb"), text=t("kill_adb"), variable=v["kill_adb"]).pack(side="left")
+        ttk.Checkbutton(row("adb"), text=t("keep_history"), variable=v["keep_history"]).pack(side="left")
+        self.btn(row("adb"), t("clear_history"), self.clear_history).pack(side="left")
+
+        ab = self.subs["about"]
+        ttk.Label(ab, text=f"ADB Manager {core.VERSION}", font=self.fonts["h2"]).pack(anchor="w", pady=2)
+        for key in ("about.desc", "about.license"):
+            self.para(ab, t(key), pady=2)
+        link = ttk.Label(ab, text=URL, style="Link.TLabel", cursor="hand2")
+        link.pack(anchor="w", pady=2)
+        link.bind("<Button-1>", lambda e: webbrowser.open(URL))
+        self.btn(ab, t("check_now"), self.manual_update).pack(anchor="w", pady=(8, 0))
+        self.show_sub(self.sub)
+
+    def show_sub(self, key):
+        for k, f in self.subs.items():
+            f.pack_forget()
+            self.subnav[k].configure(style="SubSel.TButton" if k == key else "Sub.TButton")
+        self.sub = key
+        self.subs[key].pack(side="left", fill="both", expand=True, anchor="n")
 
     def save_settings(self):
+        look = [self.cfg.get(k) for k in ("lang", "theme", "accent")]
         for k, var in self.var.items():
             self.cfg[k] = var.get()
         if self.apply_settings():
-            core.log(f"adb: {core.ADB or 'не найден'}")
+            core.log(t("adb.log", p=core.ADB or t("adb.missing")))
             self.refresh()
         self.save_cfg()
-        core.log("Настройки сохранены.")
+        core.log(t("saved"))
+        if look != [self.cfg[k] for k in ("lang", "theme", "accent")]:
+            self.rebuild()
 
     def reset_settings(self):
-        if messagebox.askyesno("Сброс", "Вернуть все настройки к исходным?\n\n"
-                               "История Wi‑Fi и быстрые команды останутся."):
+        if messagebox.askyesno(t("reset.btn"), t("reset.ask")):
             for k, val in DEFAULTS.items():
                 self.var[k].set(val)
             self.save_settings()
 
-    def apply_settings(self):
-        """Theme, font size, transparency and adb choice from self.cfg."""
+    def toggle_theme(self):
+        self.cfg["theme"] = "light" if self.dark() else "dark"
+        self.save_cfg()
         self.apply_theme()
+        self.rebuild()
+
+    def dark(self):
+        return self.cfg["theme"] == "dark" or self.cfg["theme"] == "system" and system_dark()
+
+    def apply_settings(self):
+        """Language, theme, font size, transparency and adb choice from self.cfg."""
+        i18n.LANG = self.cfg["lang"]
         size = self.cfg.get("font_size", DEFAULTS["font_size"])
         for name in ("TkDefaultFont", "TkTextFont", "TkFixedFont", "TkHeadingFont", "TkMenuFont"):
             tkfont.nametofont(name).configure(size=size)
-        self.style.configure("State.TLabel", font=("TkDefaultFont", size + 1, "bold"))
-        self.style.configure("StateOk.TLabel", font=("TkDefaultFont", size + 1, "bold"))
-        self.style.configure("Treeview", rowheight=size * 2 + 4)
+        fam = tkfont.nametofont("TkDefaultFont").actual("family")
+        for name, add in (("h1", 7), ("h2", 3), ("bold", 0)):
+            self.fonts[name].configure(family=fam, size=size + add, weight="bold")
+        self.fonts["icon"].configure(family="Segoe MDL2 Assets" if self.mdl2 else fam, size=size + 2)
+        self.apply_theme()
         try:
             self.root.attributes("-alpha", self.cfg.get("alpha", 100) / 100)
         except tk.TclError:
             pass
         adb = shutil.which("adb") if self.cfg.get("adb") == "path" else core.find_adb()
         if not adb and self.cfg.get("adb") == "path":
-            core.log("adb в PATH не найден, используется adb из папки программы.")
+            core.log(t("adb.path_missing"))
             adb = core.find_adb()
         changed, core.ADB = adb != core.ADB, adb
+        if hasattr(self, "adb_lbl"):
+            self.paint_adb()
         return changed
 
-    def build_about(self, pg):
-        for text in (f"ADB Manager {core.VERSION}", "Управление приложениями Android через adb. Без root.",
-                     "Лицензия: MIT. Все функции бесплатны и открыты."):
-            ttk.Label(pg, text=text, wraplength=420, justify="left").pack(anchor="w", pady=2)
-        link = ttk.Label(pg, text=URL, style="Link.TLabel", cursor="hand2")
-        link.pack(anchor="w", pady=2)
-        link.bind("<Button-1>", lambda e: webbrowser.open(URL))
+    def paint_adb(self):
+        self.adb_lbl.config(text="● " + t("adb.ready" if core.ADB else "adb.missing"),
+                            fg=self.c["ok" if core.ADB else "err"])
 
     # --- helpers ---
-    def btn(self, parent, text, cmd):
-        b = ttk.Button(parent, text=text, command=cmd)
+    def btn(self, parent, text, cmd, style="TButton"):
+        b = ttk.Button(parent, text=text, command=cmd, style=style)
         self.btns.append(b)
         return b
 
@@ -392,14 +574,14 @@ class App:
             b.state(["disabled"])
         self.root.config(cursor="watch")
         if busy:
-            self.status.config(text=f"Выполняется: {busy}…")
-            core.log(f"Выполняется: {busy}…")
+            self.status.config(text=t("busy", what=busy))
+            core.log(t("busy", what=busy))
 
         def worker():
             try:
                 res, ok = work(), True
             except Exception as e:
-                res, ok = (str(e) if str(e).startswith("Ошибка") else f"Ошибка: {e}"), False
+                res, ok = (str(e) if str(e).startswith(t("error")) else t("error.x", e=e)), False
                 core.log(res)
 
             def finish():
@@ -417,7 +599,9 @@ class App:
             self.later(finish)
         threading.Thread(target=worker, daemon=True).start()
 
-    def add_log(self, line):
+    def add_log(self, line, keep=True):
+        if keep:
+            self.loglines = self.loglines[-999:] + [line]
         self.logbox.configure(state="normal")
         self.logbox.insert("end", line + "\n")
         self.logbox.see("end")
@@ -434,7 +618,8 @@ class App:
     def need_serial(self):
         s = self.serial()
         if not s:
-            messagebox.showinfo("ADB Manager", HINTS.get(self.dev_state(), HINTS[None]))
+            st = self.dev_state()
+            messagebox.showinfo("ADB Manager", t("hint." + (st if st in ("device", "unauthorized", "offline") else "none")))
         return s
 
     def report(self, title, fails, reload=True):
@@ -445,25 +630,29 @@ class App:
             self.load()
         if fails:
             lines = [f"{name}: {core.short(out)}" for name, out in fails[:10]]
-            messagebox.showerror(title, f"Не удалось: {len(fails)}.\n\n" + "\n".join(lines))
+            messagebox.showerror(title, t("fail.n", n=len(fails)) + "\n\n" + "\n".join(lines))
 
     def selected(self):
         sel = list(self.tree.selection())
         if not sel:
-            messagebox.showinfo("ADB Manager", "Выберите одно или несколько приложений в списке.")
+            messagebox.showinfo("ADB Manager", t("pick.apps"))
         return sel
+
+    def result(self, title, ok, out):
+        """Log line of one action."""
+        core.log(f"{title}: " + ("OK" if ok else t("fail", e=core.short(out))))
 
     # --- devices and packages ---
     def refresh(self):
         if not core.ADB:
             core.ADB = core.find_adb()
+            self.paint_adb()
         if not core.ADB:
-            self.hint = "adb не найден."
+            self.hint = t("adb.missing")
             self.status.config(text=self.hint)
-            messagebox.showerror("adb не найден", "Не найден adb.exe (Android SDK Platform-Tools).\n\n"
-                                 "Положите adb.exe, AdbWinApi.dll и AdbWinUsbApi.dll в папку программы:\n"
-                                 f"{core.base_dir()}\nили добавьте папку platform-tools в PATH.")
+            messagebox.showerror(t("adb.missing"), t("adb.missing.text", dir=core.base_dir()))
             return
+
         def work():
             try:
                 return core.devices()
@@ -474,46 +663,70 @@ class App:
         def done(r):
             self.show_devices([] if isinstance(r, Exception) else r)
             if isinstance(r, Exception):  # list cleared above; say what to do
-                self.hint = f"{r} Перезапустите программу или закройте другие программы, использующие adb."
+                self.hint = t("adb.server", e=r)
                 self.status.config(text=self.hint)
         self.task(work, done)
 
-    def show_devices(self, devs):
-        old = self.serial()
+    def show_devices(self, devs, load=True, old=None):
+        old = old or self.serial()
         self.devs = devs
-        self.dev["values"] = [f"{m or s} ({s})" if m else s for s, st, m in devs]  # state: label above
+        self.dev["values"] = [f"{m} • {s}" if m else s for s, st, m in devs]  # state: badge next to it
+        self.dtree.delete(*self.dtree.get_children())
+        for s, st, m in devs:
+            self.dtree.insert("", "end", iid=s, values=(m or "—", s, self.state_text(st)))
         idx = next((i for i, d in enumerate(devs) if d[0] == old), 0)
         if devs:
             self.dev.current(idx)
         else:
             self.dev.set("")
-        self.on_device()
+        if load:
+            self.on_device()
+        else:  # rebuild: same phone, same lists
+            self.paint_state()
+            self.fill()
+
+    def pick_device(self):
+        sel = self.dtree.selection()
+        i = next((i for i, d in enumerate(self.devs) if sel and d[0] == sel[0]), -1)
+        if i >= 0 and i != self.dev.current():
+            self.dev.current(i)
+            self.on_device()
+
+    def paint_state(self):
+        st = self.dev_state()
+        self.state_lbl.config(text="● " + self.state_text(st).capitalize(),
+                              style="Ok.TLabel" if st == "device" else "Err.TLabel")
+        if st and self.dtree.exists(self.devs[self.dev.current()][0]):
+            self.dtree.selection_set(self.devs[self.dev.current()][0])
+
+    @staticmethod
+    def state_text(st):
+        return t("state." + st) if f"state.{st}" in i18n.T else st or t("state.none")
 
     def on_device(self):
         if self.logproc and self.serial() != self.log_for:  # logcat of another (or gone) phone
             self.stop_logcat()
         st = self.dev_state()
-        self.state_lbl.config(text="● " + (STATES.get(st, st) if st else "нет устройства").capitalize(),
-                              style="StateOk.TLabel" if st == "device" else "State.TLabel")
-        self.hint = HINTS.get(st, f"Состояние устройства: {st}.")
+        self.paint_state()
+        self.hint = t("hint." + (st or "none")) if st in (None, "device", "unauthorized", "offline") else t("hint.other", st=st)
         self.status.config(text=self.hint)
         if st == "device":
             self.load()
-            if self.page == SECTIONS[1] and self.info_for != self.serial():  # info of the old phone
+            if self.page == "tools" and self.info_for != self.serial():  # info of the old phone
                 self.load_info()
         else:
             self.pkgs = []
             self.fill()
             self.info_for = None
-            self.info.config(text="Нет данных.")
+            self.info.config(text=t("nodata"))
 
     def load(self):
         s = self.serial()
         if s:
-            kind = KINDS[self.kind.get()]
+            kind = KINDS[self.kind.current()]
             # drop the result if the user switched filter/device meanwhile
             self.task(lambda: core.packages(s, kind), lambda r: self.set_pkgs(r) if (
-                self.serial(), KINDS[self.kind.get()]) == (s, kind) else None)
+                self.serial(), KINDS[self.kind.current()]) == (s, kind) else None)
 
     def set_pkgs(self, pkgs):
         self.pkgs = pkgs
@@ -528,14 +741,14 @@ class App:
             label = f"{core.app_name(p['name'])} ({p['name']})"
             if q and q not in label.lower():
                 continue
-            state = "Удалено" if p["removed"] else "Отключено" if p["disabled"] else "Включено"
-            kind = "Системное" if p["system"] else "Пользовательское"
+            state = t("st.removed" if p["removed"] else "st.disabled" if p["disabled"] else "st.enabled")
+            kind = t("type.system" if p["system"] else "type.user")
             if core.is_critical(p["name"]):
-                kind += " (важное)"
+                kind += t("type.crit")
             self.tree.insert("", "end", iid=p["name"], values=(label, kind, state),
                              tags=("crit",) if core.is_critical(p["name"]) else ())
             n += 1
-        self.count.config(text=f"Приложений: {n}")
+        self.count.config(text=t("apps.count", n=n))
         self.tree.selection_set([i for i in sel if self.tree.exists(i)])
         self.tree.yview_moveto(top)
 
@@ -545,24 +758,20 @@ class App:
         pkgs = s and self.selected()
         if not pkgs:
             return
-        _, title, fn = ACTIONS[key]
+        title, fn = t("title." + key), ACTIONS[key]
         crit_any = any(core.is_critical(p) for p in pkgs)
         if key in CONFIRM and (crit_any or not self.cfg.get("quiet")):  # quiet mode still warns on critical
-            ask, undo = CONFIRM[key]
+            ask, undo = t("confirm." + key, n=len(pkgs)), t("undo." + key)
             nm = {p: f"{core.app_name(p)} ({p})" for p in pkgs}
-            lst = "\n".join(nm[p] for p in pkgs[:15]) + (f"\n… и ещё {len(pkgs) - 15}." if len(pkgs) > 15 else "")
+            lst = "\n".join(nm[p] for p in pkgs[:15]) + (t("more", n=len(pkgs) - 15) if len(pkgs) > 15 else "")
             crit = [p for p in pkgs if core.is_critical(p)]
             if crit:  # straight to the strong warning, default "No"; all names, critical first and marked
-                names = [f"{nm[p]}  ← ВАЖНОЕ" for p in crit] + [nm[p] for p in pkgs if p not in crit]
-                lst = "\n".join(names[:15]) + (f"\n… и ещё {len(names) - 15}." if len(names) > 15 else "")
-                ok = messagebox.askyesno(
-                    "ВНИМАНИЕ: важные системные приложения",
-                    ask.format(n=len(pkgs)) + f"\n\n{lst}\n\nПриложения с пометкой «ВАЖНОЕ» нужны системе. "
-                    "Без них телефон может перестать загружаться (бесконечная "
-                    "перезагрузка), и понадобится сброс до заводских настроек.\n\n"
-                    "Продолжить на свой риск?", icon="warning", default="no")
+                names = [nm[p] + t("crit.mark") for p in crit] + [nm[p] for p in pkgs if p not in crit]
+                lst = "\n".join(names[:15]) + (t("more", n=len(names) - 15) if len(names) > 15 else "")
+                ok = messagebox.askyesno(t("crit.title"), f"{ask}\n\n{lst}\n\n" + t("crit.text"),
+                                         icon="warning", default="no")
             else:
-                ok = messagebox.askyesno(title, f"{ask.format(n=len(pkgs))}\n\n{lst}\n\n{undo}")
+                ok = messagebox.askyesno(title, f"{ask}\n\n{lst}\n\n{undo}")
             if not ok:
                 return
 
@@ -570,38 +779,35 @@ class App:
             fails = []
             for p in pkgs:
                 ok, out = fn(s, p)
-                core.log(f"{title} {p}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+                self.result(f"{title} {p}", ok, out)
                 fails += [] if ok else [(p, out)]
-            core.log(f"{title}: успешно {len(pkgs) - len(fails)} из {len(pkgs)}.")
+            core.log(t("log.summary", title=title, ok=len(pkgs) - len(fails), n=len(pkgs)))
             return fails
         self.task(work, lambda fails: self.report(title, fails), busy=title)
 
     def install(self):
         s = self.need_serial()
-        paths = s and filedialog.askopenfilenames(title="Выберите один или несколько APK",
-                                                  filetypes=[("APK", "*.apk")])
+        paths = s and filedialog.askopenfilenames(title=t("apk.pick"), filetypes=[("APK", "*.apk")])
         if not paths:
             return
         # several files: parts of one split app (install-multiple) or separate apps?
-        groups = [paths] if len(paths) > 1 and messagebox.askyesno(
-            "Установка APK", f"Выбрано файлов: {len(paths)}.\n\nЭто части одного приложения (split APK)?\n\n"
-            "«Да» — установить их вместе как одно приложение.\n«Нет» — установить каждый файл отдельно."
-        ) else [[p] for p in paths]
+        groups = [paths] if len(paths) > 1 and messagebox.askyesno(t("title.apk"), t("apk.split", n=len(paths))
+                                                                   ) else [[p] for p in paths]
 
         def work():
             fails = []
             for g in groups:
                 name = ", ".join(os.path.basename(p) for p in g)
                 ok, out = core.install_apk(s, *g)
-                core.log(f"Установка {name}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+                self.result(f"{t('title.install')} {name}", ok, out)
                 fails += [] if ok else [(name, out)]
             return fails
-        self.task(work, lambda fails: self.report("Установка APK", fails), busy="Установка APK")
+        self.task(work, lambda fails: self.report(t("title.apk"), fails), busy=t("title.apk"))
 
     def backup(self):
         s = self.need_serial()
         pkgs = s and self.selected()
-        folder = pkgs and filedialog.askdirectory(title="Папка для сохранения APK")
+        folder = pkgs and filedialog.askdirectory(title=t("backup.folder"))
         if not folder:
             return
 
@@ -611,18 +817,17 @@ class App:
                 ok, out, files = core.backup(s, p, folder)
                 saved += len(files)
                 split += [p] if len(files) > 1 else []
-                core.log(f"Сохранение {p}: " + (f"OK, файлов: {len(files)}" if ok else f"ОШИБКА: {core.short(out)}"))
+                core.log(f"{t('title.backup')} {p}: " + (t("backup.ok", n=len(files)) if ok else t("fail", e=core.short(out))))
                 fails += [] if ok else [(p, out)]
             return fails, saved, split
 
         def done(r):
             fails, saved, split = r
             if saved:
-                messagebox.showinfo("Сохранение APK", f"Сохранено файлов: {saved}.\nПапка: {folder}" + (
-                    "\n\nЭти приложения состоят из нескольких APK (split):\n" + "\n".join(split) +
-                    "\nДля установки нужны все их файлы: выберите их вместе в «Установить APK»." if split else ""))
-            self.report("Сохранение APK", fails, reload=False)
-        self.task(work, done, busy="Сохранение APK")
+                messagebox.showinfo(t("title.backup"), t("backup.done", n=saved, folder=folder) + (
+                    t("backup.split", list="\n".join(split)) if split else ""))
+            self.report(t("title.backup"), fails, reload=False)
+        self.task(work, done, busy=t("title.backup"))
 
     # --- tools ---
     def load_info(self):
@@ -640,49 +845,49 @@ class App:
                                             for i in range(0, len(info), 2)))
             self.size.delete(0, "end")
             self.size.insert(0, over or phys)
-        self.task(work, done, busy="Сведения об устройстве")
+        self.task(work, done, busy=t("info.title"))
 
     def run_act(self, title, fn, *a, done=None):
         """One adb action: log it, show the error, optional done()."""
         def work():
             ok, out = fn(*a)
-            core.log(f"{title}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+            self.result(title, ok, out)
             return ok, out
 
         def fin(r):
             if not r[0] and ("not found" in r[1] or "offline" in r[1]):
-                messagebox.showerror(title, "Телефон не отвечает: он отключён или не в сети. Список устройств обновлён.")
+                messagebox.showerror(title, t("phone.gone"))
                 self.refresh()
             elif not r[0]:
-                messagebox.showerror(title, f"Не удалось.\n\n{core.short(r[1])}")
+                messagebox.showerror(title, t("fail.short", e=core.short(r[1])))
             elif done:
                 done()
         self.task(work, fin, busy=title)
 
     def screenshot(self):
         s = self.need_serial()
-        dest = s and filedialog.asksaveasfilename(title="Сохранить скриншот", defaultextension=".png",
+        dest = s and filedialog.asksaveasfilename(title=t("shot.save"), defaultextension=".png",
                                                   initialfile=time.strftime("screen_%Y%m%d_%H%M%S.png"),
                                                   filetypes=[("PNG", "*.png")])
         if dest:
-            self.run_act("Скриншот", core.screenshot, s, dest, done=lambda: core.log(f"Скриншот сохранён: {dest}"))
+            self.run_act(t("screenshot"), core.screenshot, s, dest, done=lambda: core.log(t("shot.saved", p=dest)))
 
     def record(self):
         if self.rec:  # stop: ask where to save, then pull
             s, proc = self.rec
             self.rec = None
-            self.rec_btn.config(text="Начать запись")
-            dest = filedialog.asksaveasfilename(title="Сохранить видео", defaultextension=".mp4",
+            self.rec_btn.config(text=t("rec.start"))
+            dest = filedialog.asksaveasfilename(title=t("video.save"), defaultextension=".mp4",
                                                 initialfile=time.strftime("video_%Y%m%d_%H%M%S.mp4"),
                                                 filetypes=[("MP4", "*.mp4")])
             # as a task even without dest: its rm must finish before a new recording can start
-            self.run_act("Запись экрана", core.record_stop, s, proc, dest or None)
+            self.run_act(t("rec.title"), core.record_stop, s, proc, dest or None)
             return
         s = self.need_serial()
         if s:
             self.rec = (s, core.record_start(s))
-            self.rec_btn.config(text="Остановить запись")
-            core.log("Запись экрана начата (не более 3 минут).")
+            self.rec_btn.config(text=t("rec.stop"))
+            core.log(t("rec.started"))
 
     def scrcpy(self):
         s = self.need_serial()
@@ -690,19 +895,17 @@ class App:
         if err:
             messagebox.showerror("scrcpy", err)
         elif s:
-            core.log("Запущен scrcpy.")
+            core.log(t("scrcpy.started"))
 
     def reboot(self, mode, text):
         s = self.need_serial()
-        if s and messagebox.askyesno("Перезагрузка", f"Перезагрузить телефон ({text})?\n\n"
-                                     "Несохранённые данные на телефоне могут пропасть. Связь прервётся.",
-                                     icon="warning", default="no"):
-            self.run_act(f"Перезагрузка {text}", core.reboot, s, mode, done=self.refresh)
+        if s and messagebox.askyesno(t("reboot.title"), t("reboot.ask", mode=text), icon="warning", default="no"):
+            self.run_act(t("reboot.log", mode=text), core.reboot, s, mode, done=self.refresh)
 
     def key(self, code, text):
         s = self.need_serial()
         if s:
-            self.run_act(f"Кнопка {text}", core.key, s, code)
+            self.run_act(t("key.log", k=text), core.key, s, code)
 
     def set_size(self, size):
         s = self.need_serial()
@@ -710,12 +913,12 @@ class App:
             return
         size = size.lower().replace("х", "x")  # Cyrillic х from the Russian keyboard layout
         if size != "reset" and not core.SIZE_RE.match(size):
-            messagebox.showinfo("Размер экрана", "Введите размер в виде ШИРИНАxВЫСОТА, например 1080x1920.")
+            messagebox.showinfo(t("size.title"), t("size.help"))
             return
-        what = "вернуть исходный размер экрана" if size == "reset" else f"установить размер экрана {size}"
-        if messagebox.askyesno("Размер экрана", f"Вы хотите {what}?\n\nПри неверном размере изображение "
-                               "может стать неудобным. Вернуть: кнопка «Сбросить».", icon="warning", default="no"):
-            self.run_act("Размер экрана " + ("(сброс)" if size == "reset" else size), core.wm_size, s, size, done=self.load_info)
+        if messagebox.askyesno(t("size.title"), t("size.ask_reset") if size == "reset" else t("size.ask", s=size),
+                               icon="warning", default="no"):
+            self.run_act(t("size.log_reset") if size == "reset" else t("size.log", s=size), core.wm_size, s, size,
+                         done=self.load_info)
 
     # --- console ---
     def write_out(self, text):
@@ -737,11 +940,8 @@ class App:
 
     def set_mode(self):
         self.stop_logcat()
-        self.run_btn.config(text="Старт" if self.mode.get() == "logcat" else "Выполнить")
-        hint = {"shell": "Команда выполняется в оболочке телефона (adb shell).",
-                "logcat": "Журнал телефона. В поле можно указать фильтр, например *:E. «Старт» / «Стоп».",
-                "fastboot": "Команды fastboot, телефон должен быть в режиме Bootloader. Пример: devices"}
-        self.write_out(f"— {hint[self.mode.get()]}")
+        self.run_btn.config(text=t("start" if self.mode.get() == "logcat" else "run"))
+        self.write_out("— " + t("mode." + self.mode.get()))
 
     def run_cmd(self):
         mode, cmd = self.mode.get(), self.cmd.get().strip()
@@ -752,8 +952,7 @@ class App:
         if mode == "fastboot":
             # any word: "-s SERIAL flash ..." or "--slot all erase ..." must also ask
             if any(w.lower() in core.DANGER_FB for w in cmd.split()) and not messagebox.askyesno(
-                    "Fastboot", f"Команда «{cmd}» меняет разделы или загрузчик телефона.\n\nОшибка может "
-                    "сделать телефон незагружаемым. Выполнить?", icon="warning", default="no"):
+                    "Fastboot", t("fb.ask", cmd=cmd), icon="warning", default="no"):
                 return
             work = lambda: core.fastboot(cmd)
         else:
@@ -762,17 +961,16 @@ class App:
                 return
             work = lambda: core.shell(s, cmd)
         self.write_out(f"$ {cmd}")
-        core.log(f"Консоль ({mode}): {cmd}")
+        core.log(t("console.log", mode=mode, cmd=cmd))
 
         def done(r):
             ok, out = r
             if "timed out" in out:
-                out = ("Команда не завершилась за отведённое время и была прервана. Непрерывные команды "
-                       "(top, logcat, ping без -c) здесь не поддерживаются; для журнала используйте режим LogCat.")
-            self.write_out(out or ("(пусто)" if ok else "Ошибка"))
+                out = t("timeout")
+            self.write_out(out or (t("empty") if ok else t("error")))
             if not ok:
-                self.write_out("[команда завершилась с ошибкой]")
-        self.task(work, done, busy=f"{cmd} (до {60 if mode == 'shell' else 120} с)")
+                self.write_out(t("cmd.failed"))
+        self.task(work, done, busy=t("busy.cmd", cmd=cmd, s=60 if mode == "shell" else 120))
 
     def start_logcat(self, args):
         s = self.need_serial()
@@ -781,11 +979,11 @@ class App:
         try:
             self.logproc = proc = core.logcat(s, args)
         except (OSError, ValueError) as e:
-            self.write_out(f"Не удалось запустить logcat: {e}")
+            self.write_out(t("logcat.fail", e=e))
             return
         self.log_for = s
-        self.run_btn.config(text="Стоп")
-        core.log("LogCat запущен." + (f" Фильтр: {args}" if args else ""))
+        self.run_btn.config(text=t("stop"))
+        core.log(t("logcat.started") + (t("logcat.filter", f=args) if args else ""))
         q = queue.SimpleQueue()
 
         def reader():
@@ -807,8 +1005,8 @@ class App:
                 self.write_out(text)
             if end:  # ended by itself (phone gone)
                 self.logproc = None
-                self.run_btn.config(text="Старт" if self.mode.get() == "logcat" else "Выполнить")
-                self.write_out("— LogCat остановлен.")
+                self.run_btn.config(text=t("start" if self.mode.get() == "logcat" else "run"))
+                self.write_out(t("logcat.stopped"))
         if not end:
             self.root.after(100, self.poll_logcat, proc, q)
 
@@ -816,8 +1014,8 @@ class App:
         proc, self.logproc = self.logproc, None
         if proc:
             proc.kill()
-            self.run_btn.config(text="Старт")
-            self.write_out("— LogCat остановлен.")
+            self.run_btn.config(text=t("start"))
+            self.write_out(t("logcat.stopped"))
 
     def clear_out(self):
         self.out.delete("1.0", "end")
@@ -838,7 +1036,7 @@ class App:
             return
         pos = self.out.search(q, start, nocase=True, stopindex="end") or self.out.search(q, "1.0", nocase=True)
         if not pos:
-            self.status.config(text=f"«{q}» не найдено.")
+            self.status.config(text=t("notfound", q=q))
             return
         end = f"{pos}+{len(q)}c"
         self.out.tag_add("found", pos, end)
@@ -855,7 +1053,7 @@ class App:
     def add_quick(self):
         cmd = self.cmd.get().strip()
         if not cmd:
-            messagebox.showinfo("Быстрые команды", "Введите команду в поле внизу, затем нажмите «+».")
+            messagebox.showinfo(t("quick.title"), t("quick.help"))
         elif cmd not in self.quick.get(0, "end"):
             self.quick.insert("end", cmd)
             self.save_quick()
@@ -874,13 +1072,12 @@ class App:
     def connect(self):
         addr = self.addr.get().strip()
         if not addr:
-            messagebox.showinfo("Wi‑Fi", "Введите IP-адрес телефона, например 192.168.1.5 (порт 5555 по умолчанию).\n\n"
-                                "На телефоне: «Для разработчиков» → «Отладка по Wi‑Fi» или сначала по USB: adb tcpip 5555.")
+            messagebox.showinfo("Wi‑Fi", t("wifi.help"))
             return
 
         def work():
             ok, out = core.connect(addr)
-            core.log(f"Подключение {addr}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+            self.result(t("log.connect", a=addr), ok, out)
             return ok, out
 
         def done(r):
@@ -891,78 +1088,92 @@ class App:
                 self.addr["values"] = self.cfg["history"]
                 self.save_cfg()
             if not ok:
-                messagebox.showerror("Wi‑Fi", f"Не удалось подключиться к {addr}.\n\n{core.short(out)}")
+                messagebox.showerror("Wi‑Fi", t("wifi.fail", a=addr, e=core.short(out)))
             self.refresh()
-        self.task(work, done, busy=f"Подключение {addr}")
+        self.task(work, done, busy=t("log.connect", a=addr))
 
     def disconnect(self):
         addr = self.addr.get().strip()
 
         def work():
             ok, out = core.disconnect(addr)
-            core.log(f"Отключение {addr or 'всех Wi‑Fi'}: " + ("OK" if ok else f"ОШИБКА: {core.short(out)}"))
+            self.result(t("log.disconnect", a=addr or t("wifi.all")), ok, out)
             return ok
-        self.task(work, lambda ok: self.refresh(), busy="Отключение")
+        self.task(work, lambda ok: self.refresh(), busy=t("disconnect"))
 
     def clear_history(self):
         self.cfg["history"] = []
         self.addr["values"] = []
         self.save_cfg()
-        core.log("История подключений очищена.")
+        core.log(t("history.cleared"))
 
     # --- theme and updates ---
     def apply_theme(self):
-        dark = self.cfg["dark"]
-        c = THEMES["dark" if dark else "light"]
+        """ttk styles and dropdown colors; plain tk widgets take self.c when built."""
+        c = self.c = dict(THEMES["dark" if self.dark() else "light"], acc=self.cfg["accent"])
+        acc, hover = c["acc"], blend(c["card"], c["acc"], 0.12)
         st = self.style
-        st.configure(".", background=c["bg"], foreground=c["fg"], fieldbackground=c["field"],
-                     bordercolor=c["btn"], lightcolor=c["bg"], darkcolor=c["bg"], troughcolor=c["bg"],
-                     selectbackground=c["sel"], selectforeground=c["selfg"], insertcolor=c["fg"],
-                     arrowcolor=c["fg"])
-        st.configure("TButton", background=c["btn"], padding=(6, 4), width=-6)  # clam default: 11-char minimum
-        st.map("TButton", background=[("disabled", c["bg"]), ("active", c["sel"])],
-               foreground=[("disabled", c["dim"]), ("active", c["selfg"])])
-        st.configure("Side.TFrame", background=c["side"])
-        st.configure("Side.TLabel", background=c["side"], foreground=c["dim"])
-        st.configure("State.TLabel", background=c["side"], foreground=c["crit"], font=("TkDefaultFont", 10, "bold"))
-        st.configure("StateOk.TLabel", background=c["side"], foreground=c["ok"], font=("TkDefaultFont", 10, "bold"))
-        st.configure("Nav.TButton", background=c["side"], anchor="w", padding=(10, 5), relief="flat")
-        st.map("Nav.TButton", background=[("active", c["btn"])], foreground=[("active", c["fg"])])
-        st.configure("NavSel.TButton", background=c["sel"], foreground=c["selfg"], anchor="w", padding=(10, 5))
-        st.map("NavSel.TButton", background=[("active", c["sel"])], foreground=[("active", c["selfg"])])
+        st.configure(".", background=c["card"], foreground=c["fg"], fieldbackground=c["field"], bordercolor=c["border"],
+                     lightcolor=c["card"], darkcolor=c["card"], troughcolor=c["bg"], selectbackground=acc,
+                     selectforeground=WHITE, insertcolor=c["fg"], arrowcolor=c["fg"], focuscolor=acc)
+        st.configure("Bg.TFrame", background=c["bg"])
+        st.configure("BgDim.TLabel", background=c["bg"], foreground=c["dim"])
+        st.configure("Card.TFrame", background=c["card"], relief="solid", borderwidth=1, bordercolor=c["border"],
+                     lightcolor=c["border"], darkcolor=c["border"])
+        st.configure("TButton", background=c["card"], foreground=acc, bordercolor=blend(c["card"], acc, 0.35),
+                     lightcolor=c["card"], darkcolor=c["card"], padding=(8, 4), width=-6)  # clam default: 11-char minimum
+        st.map("TButton", background=[("disabled", c["card"]), ("active", hover)],
+               foreground=[("disabled", c["dim"])], bordercolor=[("disabled", c["border"])])
+        st.configure("Accent.TButton", background=acc, foreground=WHITE, bordercolor=acc, lightcolor=acc, darkcolor=acc)
+        st.map("Accent.TButton", background=[("disabled", c["border"]), ("active", blend(acc, "#000000", 0.15))],
+               foreground=[("disabled", c["dim"])], lightcolor=[("active", blend(acc, "#000000", 0.15))],
+               darkcolor=[("active", blend(acc, "#000000", 0.15))])
+        st.configure("Danger.TButton", foreground=c["err"], bordercolor=blend(c["card"], c["err"], 0.45))
+        st.map("Danger.TButton", background=[("disabled", c["card"]), ("active", c["errbg"])])
+        st.configure("Icon.TButton", font=self.fonts["icon"], width=0, padding=(6, 3), foreground=c["fg"],
+                     bordercolor=c["border"])
+        st.configure("Sub.TButton", anchor="w", foreground=c["fg"], bordercolor=c["card"], padding=(10, 5))
+        st.configure("SubSel.TButton", anchor="w", background=hover, foreground=acc, bordercolor=hover, padding=(10, 5))
+        for name in ("Ok", "Warn", "Err", "Info"):  # status badges
+            k = name.lower()
+            st.configure(f"{name}.TLabel", background=c[k + "bg"], foreground=c[k], padding=(8, 2))
         st.configure("Dim.TLabel", foreground=c["dim"])
-        st.configure("Link.TLabel", foreground=c["acc"])  # amber text is unreadable on light bg
-        st.map("TRadiobutton", background=[("active", c["bg"])], indicatorbackground=[("selected", c["sel"])])
-        st.map("TCheckbutton", background=[("active", c["bg"])], indicatorbackground=[("selected", c["sel"])])
+        st.configure("Ph.TLabel", foreground=c["dim"], background=c["field"])
+        st.configure("Link.TLabel", foreground=acc)
+        for w in ("TRadiobutton", "TCheckbutton"):
+            st.configure(w, indicatorbackground=c["field"], indicatorforeground=c["fg"], upperbordercolor=c["dim"],
+                         lowerbordercolor=c["dim"])
+            st.map(w, background=[("active", c["card"])], indicatorbackground=[("selected", acc)],
+                   indicatorforeground=[("selected", WHITE)])
         st.map("TCombobox", fieldbackground=[("readonly", c["field"])], foreground=[("readonly", c["fg"])],
                selectbackground=[("readonly", c["field"])], selectforeground=[("readonly", c["fg"])],
-               background=[("readonly", c["btn"])])
-        st.configure("Treeview", background=c["field"], fieldbackground=c["field"], foreground=c["fg"], rowheight=22)
-        st.configure("Treeview.Heading", background=c["btn"], foreground=c["fg"])
-        st.map("Treeview", background=[("selected", c["sel"])], foreground=[("selected", c["selfg"])])
-        st.map("Treeview.Heading", background=[("active", c["sel"])])
-        st.configure("Vertical.TScrollbar", background=c["btn"], troughcolor=c["bg"], bordercolor=c["bg"],
-                     lightcolor=c["btn"], darkcolor=c["btn"], arrowcolor=c["fg"])
-        st.map("Vertical.TScrollbar", background=[("disabled", c["bg"]), ("active", c["sel"])],
-               arrowcolor=[("disabled", c["btn"])])
+               background=[("readonly", c["card"])])
+        st.configure("TNotebook", background=c["card"], bordercolor=c["border"])
+        st.configure("TNotebook.Tab", background=c["card"], foreground=c["dim"], padding=(12, 5), bordercolor=c["border"])
+        st.map("TNotebook.Tab", background=[("selected", c["card"])], foreground=[("selected", acc)],
+               lightcolor=[("selected", acc)])
+        st.configure("Treeview", background=c["card"], fieldbackground=c["card"], foreground=c["fg"],
+                     rowheight=self.fonts["bold"].metrics("linespace") + 10, bordercolor=c["border"])
+        st.configure("Treeview.Heading", background=c["head"], foreground=c["dim"], bordercolor=c["border"],
+                     lightcolor=c["head"], darkcolor=c["head"], relief="flat")
+        st.map("Treeview", background=[("selected", acc)], foreground=[("selected", WHITE)])
+        st.map("Treeview.Heading", background=[("active", hover)])
+        st.configure("Vertical.TScrollbar", background=c["border"], troughcolor=c["card"], bordercolor=c["card"],
+                     lightcolor=c["border"], darkcolor=c["border"], arrowcolor=c["dim"])
+        st.map("Vertical.TScrollbar", background=[("disabled", c["card"]), ("active", acc)],
+               arrowcolor=[("disabled", c["border"])])
+        st.configure("TProgressbar", background=acc, troughcolor=c["bg"])
         self.root.configure(bg=c["bg"])
-        for cb in (self.dev, self.kind, self.addr):  # option_add would miss already-created dropdowns
-            lb = cb.tk.eval(f"ttk::combobox::PopdownWindow {cb}") + ".f.l"
-            cb.tk.call(lb, "configure", "-background", c["field"], "-foreground", c["fg"])
-        for w in (self.out, self.quick):
-            w.configure(bg=c["field"], fg=c["fg"], highlightbackground=c["btn"], selectbackground=c["sel"],
-                        selectforeground=c["selfg"])
-        self.out.configure(insertbackground=c["fg"])
-        self.out.tag_configure("found", background=c["sel"], foreground=c["selfg"])
-        self.logbox.configure(bg=c["field"], fg=c["fg"], insertbackground=c["fg"], highlightbackground=c["btn"])
-        self.tree.tag_configure("crit", foreground=c["crit"])
+        for opt, val in (("background", c["field"]), ("foreground", c["fg"]), ("selectBackground", acc),
+                         ("selectForeground", WHITE)):  # dropdown lists of comboboxes built after this
+            self.root.option_add("*TCombobox*Listbox." + opt, val)
 
     def save_cfg(self):
         try:
             with open(SETTINGS, "w", encoding="utf-8") as f:
                 json.dump(self.cfg, f)
         except OSError as e:
-            core.log(f"Не удалось сохранить настройки: {e}")
+            core.log(t("save.fail", e=e))
 
     def auto_update(self):
         r = core.check_update()
@@ -970,41 +1181,36 @@ class App:
             self.later(self.offer_update, r)
 
     def manual_update(self):
-        msgs = {"latest": f"У вас последняя версия ({core.VERSION}).",
-                "offline": "Нет соединения с интернетом. Проверьте подключение и попробуйте снова.",
-                "error": "Не удалось получить список версий с GitHub (ошибка сервера или релизов пока нет). "
-                         "Попробуйте позже."}
         self.task(core.check_update, lambda r: self.offer_update(r) if isinstance(r, tuple) else (
-            messagebox.showinfo if r == "latest" else messagebox.showwarning)("Обновления", msgs[r]),
-            busy="Проверка обновлений")
+            messagebox.showinfo if r == "latest" else messagebox.showwarning)(t("upd.title"), t("upd." + r, v=core.VERSION)),
+            busy=t("upd.busy"))
 
     def offer_update(self, r):
         ver, url = r
-        if messagebox.askyesno("Обновление", f"Доступна новая версия {ver} (у вас {core.VERSION}).\n\nОбновить сейчас?"):
-            core.log(f"Обновление до {ver}")
+        if messagebox.askyesno(t("upd.offer.title"), t("upd.offer", new=ver, v=core.VERSION)):
+            core.log(t("upd.log", v=ver))
             if getattr(sys, "frozen", False) and core.WIN and url.endswith(".exe"):
-                self.bar.pack(side="bottom", fill="x", padx=8, before=self.status)
-                self.task(lambda: self.delta_update(url), self.restart, busy="Загрузка обновления")
+                self.bar.pack(side="bottom", fill="x", padx=12, before=self.status)
+                self.task(lambda: self.delta_update(url), self.restart, busy=t("upd.download"))
             else:  # from source: the release page in the browser
                 self.task(lambda: core.download_update(url), lambda quit_: quit_ and self.root.destroy(),
-                          busy="Загрузка обновления")
+                          busy=t("upd.download"))
 
     def delta_update(self, url):
         """Worker thread: only the changed parts; whole exe the old way if the release has no manifest."""
         try:
             got, size = updater.update(url, sys.executable, os.path.join(core.data_dir(), "update-cache"),
-                                       lambda d, t: self.later(self.bar.configure, {"value": d / max(t, 1)}))
+                                       lambda d, n: self.later(self.bar.configure, {"value": d / max(n, 1)}))
         except urllib.error.HTTPError as e:
             if e.code != 404:
                 raise
-            core.log("Манифест обновления не найден, загружается весь файл.")
+            core.log(t("upd.nomanifest"))
             return core.download_update(url) and "exit"
         except (OSError, http.client.HTTPException) as e:  # network gone mid-way; parts already saved stay
-            raise RuntimeError("Ошибка: нет соединения с GitHub или загрузка прервалась. Попробуйте ещё раз: "
-                               f"загрузка продолжится с места остановки. ({e})") from e
+            raise RuntimeError(t("upd.net", e=e)) from e
         finally:
             self.later(self.bar.pack_forget)
-        core.log(f"Загружено {got / 1e6:.1f} МБ из {size / 1e6:.1f} МБ (сэкономлено {(size - got) / 1e6:.1f} МБ).")
+        core.log(t("upd.got", got=got / 1e6, size=size / 1e6, saved=(size - got) / 1e6))
         return "restart"
 
     def restart(self, how):
