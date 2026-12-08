@@ -20,7 +20,7 @@ Qarorlar:
 - [x] 1. Qobiq, dizayn tizimi, i18n (8 bo'lim, yuqori panel, mavzu, accent, Устройства, Журнал, Трансляция, Настройки sub-bo'limlar)
 - [x] 2. Обзор (PR #19 merge)
 - [x] 3. Приложения (PR #20 merge)
-- [ ] 4. Файлы (kod yozildi; agentlar tekshirmoqda)
+- [x] 4. Файлы (PR ochildi)
 - [ ] 5. Инструменты (vkladkalar) va Журнал (LogCat)
 - [ ] 6. Настройки (Запускать вместе с Windows, О программе)
 - [ ] 7. Трансляция экрана (tekshirish)
@@ -42,3 +42,4 @@ Qarorlar:
 - 3-bosqich: 2-agent 3 xato (versiya/hajm keshi), 3-agent 3 major (bekor qilish matni, ustun kengligi, muhim belgisi) tuzatildi. 173 test.
 - 3-bosqich: PR #20 merge qilindi.
 - 4-bosqich: Файлы sahifasi, 175 test.
+- 4-bosqich: 2-agent 4 xato, 3-agent 2 major (tushunarsiz xato, natija xabari yo'q) tuzatildi; fakeadb pull papkaga. 8-bosqich ikonka fayllari, build.yml, installer.iss qo'shildi (oyna ikonkasi hali yo'q). 178 test.

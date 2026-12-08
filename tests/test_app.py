@@ -1205,7 +1205,8 @@ def test_files_typed_path_normalized_and_error_restores_path(gui):
     gui.load_files()
     pump(gui)
     # the table still shows /sdcard, so the path (and upload target) must say so too
-    assert gui.path.get() == "/sdcard" == gui.files_at and "No such file" in gui.status.cget("text")
+    assert gui.path.get() == "/sdcard" == gui.files_at and "/sdcard/nope" in gui.status.cget("text")
+    assert "No such file" in (gui.t["tmp"] / "adb-manager.log").read_text(encoding="utf-8")  # raw text: in the log
 
 
 def test_files_tree_stale_phone_and_reselect(gui):
@@ -1228,3 +1229,22 @@ def test_files_tree_stale_phone_and_reselect(gui):
     gui.files_up()
     pump(gui)
     assert gui.ftree.selection() == ()  # so clicking DCIM in the tree opens it again
+
+
+def test_files_plain_error_and_done_message(gui, monkeypatch, tmp_path):
+    gui.t["table"]["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    gui.t["table"]["-s S shell ls -la /sdcard/Nope/"] = (False, "ls: /sdcard/Nope/: No such file or directory")
+    gui.show("files")
+    pump(gui)
+    gui.load_files("/sdcard/Nope")
+    pump(gui)
+    assert gui.status.cget("text") == "Не удалось открыть папку: /sdcard/Nope" and gui.path.get() == "/sdcard"
+    gui.load_files()
+    pump(gui)
+    assert gui.status.cget("text") == "Подключено."  # the error does not stay after a good listing
+    monkeypatch.setattr(app.filedialog, "askdirectory", lambda **k: str(tmp_path))
+    gui.ftable.selection_set("note.txt")
+    gui.download()
+    pump(gui)
+    assert gui.status.cget("text") == "Скачивание: готово (1)."
+    assert app.human(5) == "5 Б" and app.human(1500) == "1.5 КБ"

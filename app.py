@@ -55,7 +55,7 @@ CONFIRM = ("uninstall", "disable")  # these ask first (i18n confirm.<key>, undo.
 
 def human(n):
     """Size for people: KB, MB or GB."""
-    return t("gb", n=n / 1e9) if n >= 1e9 else t("mb", n=n / 1e6) if n >= 1e6 else t("kb", n=n / 1e3)
+    return t("gb", n=n / 1e9) if n >= 1e9 else t("mb", n=n / 1e6) if n >= 1e6 else t("kb", n=n / 1e3) if n >= 1e3 else t("bytes", n=n)
 
 
 def blend(a, b, k):
@@ -429,7 +429,7 @@ class App:
         self.ftree.bind("<<TreeviewOpen>>", lambda e: self.open_dir(self.ftree.focus()))
         self.ftree.bind("<<TreeviewSelect>>", lambda e: self.ftree.selection() and self.load_files(self.ftree.selection()[0]))
         right = ttk.Frame(pane)
-        cols = (("name", "col.name", 90), ("size", "col.size", 64), ("date", "col.date", 112))
+        cols = (("name", "col.name", 90), ("size", "col.size", 64), ("date", "col.date", 124))
         self.ftable = ttk.Treeview(right, columns=[c for c, _, _ in cols], show="headings", selectmode="extended")
         for col, key, w in cols:
             self.ftable.heading(col, text=t(key))
@@ -464,7 +464,7 @@ class App:
     def join(folder, name):
         return folder.rstrip("/") + "/" + name
 
-    def load_files(self, path=None):
+    def load_files(self, path=None, note=None):
         s = self.serial()
         path = posixpath.normpath(posixpath.join(self.files_at, path or self.path.get().strip() or ROOT))  # typed "DCIM/"
         self.path.set(path)
@@ -474,14 +474,19 @@ class App:
         def work():
             try:
                 return core.ls(s, path)
-            except RuntimeError:  # table and upload stay in the old folder: show its path again
+            except RuntimeError as e:  # table and upload stay in the old folder: show its path again
+                core.log(str(e))
                 self.later(lambda: self.path.get() == path and self.path.set(self.files_at))
-                raise
+                return e
 
         def done(items):
-            if (self.serial(), self.path.get()) == (s, path):  # the user went elsewhere meanwhile
+            if isinstance(items, Exception):  # plain words in the status line; raw adb text is in the log
+                self.status.config(text=t("files.bad", path=path))
+            elif (self.serial(), self.path.get()) == (s, path):  # the user went elsewhere meanwhile
                 self.files, self.files_at, self.files_for = items, path, s
                 self.fill_files()
+                if note:
+                    self.status.config(text=note)
                 self.ftree.selection_remove(*[i for i in self.ftree.selection() if i != path])  # can be clicked again
                 kids = self.ftree.exists(path) and self.ftree.get_children(path)
                 if kids and len(kids) == 1 and not self.ftree.item(kids[0], "text"):  # not read yet: free now
@@ -551,8 +556,10 @@ class App:
                 self.result(f"{title} {os.path.basename(name)}", ok, out)
                 fails += [] if ok else [(os.path.basename(name), out)]
             return fails
-        self.task(work, lambda fails: self.report(title, fails, reload=False) or self.load_files(self.files_at),
-                  busy=title)
+        def done(fails):
+            self.report(title, fails, reload=False)
+            self.load_files(self.files_at, None if fails else t("files.done", title=title, n=len(jobs)))
+        self.task(work, done, busy=title)
 
     def build_devices(self, pg):
         wifi = ttk.Frame(pg)
