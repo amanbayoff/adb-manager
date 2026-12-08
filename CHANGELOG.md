@@ -6,6 +6,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 
 ## [1.0.0] - 2026-12-08
 ### Qo'shildi
+- Release build `v1.0.0`, `V1.0.0` va `1.0.0` teglarida ham ishlaydi, qo'lda ham ishga tushiriladi.
 - Windows o'rnatuvchisi `adb-manager-setup.exe` (Inno Setup, administrator huquqisiz).
 - Qurilmani aniqlash (ulangan / ruxsat yo'q / tarmoqda emas holatlari).
 - Ilovalar ro'yxati: foydalanuvchi, tizim, o'chirilgan, olib tashlangan, hammasi; qidiruv.
