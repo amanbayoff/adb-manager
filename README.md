@@ -86,7 +86,7 @@ Loyiha sun'iy intellekt (Claude Code) bilan rivojlantiriladi. AI uchun kerakli h
 
 - `ai/RULES.md`: qoidalar va ish tartibi (reja → tasdiq → 3 agent → PR → ruxsat bilan release).
 - `ai/agents/`: quruvchi, tekshiruvchi va oddiy foydalanuvchi agentlarining vazifalari.
-- `ai/skills/`: kod yozish qoidalari.
+- `ai/skills/`: kod yozish qoidalari ([Ponytail](https://github.com/DietrichGebert/ponytail), MIT) va boshqa skill'lar.
 - `ai/replica/`: dastlabki tadqiqot (recon).
 - `ai/tools/fakeadb.py`: telefonsiz sinash uchun soxta adb.
 - `CLAUDE.md`: AI'ga `ai/RULES.md`ni o'qishni aytadigan bitta qator.

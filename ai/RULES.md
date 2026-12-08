@@ -12,7 +12,7 @@ Ishni boshlashdan oldin `CHANGELOG.md` va `ai/` ichidagi kerakli fayllarni o'qi.
    - 3-agent, foydalanuvchi (`ai/agents/user-tester.md`): dasturni oddiy odam kabi sinaydi va muammolarni 2-agentga qaytaradi.
    - 2- va 3-agent aylanishi muhim muammo qolmaguncha davom etadi.
 4. `CHANGELOG.md`dagi `## [Chiqmagan]` bo'limiga yoz. Push qil, PR och, CI (windows-latest) o'tsa merge qil.
-5. Foydalanuvchiga qisqa hisobot ber: nima qilindi, nima sinalmadi. Keyin release qilishga ruxsat so'ra.
+5. Foydalanuvchiga qisqa hisobot ber: nima qilindi, nima sinalmadi. Release'dan oldin `ai/skills/ponytail/ponytail-debt/SKILL.md` bo'yicha `shortcut:` qarzlari ro'yxatini ham ko'rsat. Keyin release qilishga ruxsat so'ra.
 6. Ruxsat bo'lsa, release qil (pastdagi "Release" bo'limiga qara).
 Kichik ishlarda (matn, hujjat, bitta qator) agentlarsiz o'zing qilishing mumkin, lekin reja va tasdiq baribir kerak.
 
@@ -23,7 +23,9 @@ Kichik ishlarda (matn, hujjat, bitta qator) agentlarsiz o'zing qilishing mumkin,
 - Biror narsa ikki marta xato bersa, to'xta va foydalanuvchiga ayt.
 
 ## Kod
-- `ai/skills/ponytail.md` bo'yicha ishla: eng kam va sodda, lekin to'liq ishlaydigan kod.
+- Har bir kod faqat `ai/skills/ponytail/ponytail/SKILL.md` qoidalari bo'yicha yoziladi (daraja: full). Boshqa "kam kod" qoidasi ishlatilmaydi.
+- Har bir kod ishidan keyin 1–2 qatorda ayt: nima o'tkazib yuborildi yoki tekshirilmadi, qanday xavf bor.
+- Ma'lum cheklovli yechimga izoh: `shortcut: <cheklov>, <qachon yaxshilash kerak>`.
 - Python + tkinter, faqat standart kutubxona. Interfeys rus tilida, README o'zbekcha.
 - Clean-room: boshqa dasturning kodi, nomi, ikonkasi va matni olinmaydi.
 - Har bir tuzatilgan xato uchun test yoz.
