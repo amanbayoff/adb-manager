@@ -55,24 +55,24 @@ class App:
         self.style.theme_use("clam")
 
         # left: device + Wi-Fi + navigation; right: the chosen section, hint line and log
-        side = self.side = ttk.Frame(root, padding=8, style="Side.TFrame", width=190)
+        side = self.side = ttk.Frame(root, padding=8, style="Side.TFrame")  # width: its widest child
         side.pack(side="left", fill="y")
-        side.pack_propagate(False)
         self.state_lbl = ttk.Label(side, text="", style="State.TLabel")
         self.state_lbl.pack(fill="x")
-        self.dev = ttk.Combobox(side, state="readonly")
+        self.dev = ttk.Combobox(side, state="readonly", width=1)  # width=1: the sidebar sets it
         self.dev.pack(fill="x", pady=(4, 4))
         self.dev.bind("<<ComboboxSelected>>", lambda e: self.on_device())
         self.btn(side, "Обновить", self.refresh).pack(fill="x")
-        ttk.Label(side, text="Wi‑Fi (IP[:порт], порт 5555):", style="Side.TLabel").pack(fill="x", pady=(10, 2))
-        self.addr = ttk.Combobox(side, values=self.cfg.get("history", []))
+        ttk.Label(side, text="Wi‑Fi (IP[:порт], порт 5555):", style="Side.TLabel",
+                  wraplength=170).pack(fill="x", pady=(10, 2))
+        self.addr = ttk.Combobox(side, values=self.cfg.get("history", []), width=1)
         self.addr.pack(fill="x")
         self.addr.bind("<Return>", lambda e: self.connect())
         row = ttk.Frame(side, style="Side.TFrame")
         row.pack(fill="x", pady=(4, 0))
         for i, (text, cmd) in enumerate((("Подключить", self.connect), ("Отключить", self.disconnect))):
-            self.btn(row, text, cmd).configure(width=4, padding=(2, 4))  # narrow sidebar: no 11-char minimum
-            self.btns[-1].pack(side="left", fill="x", expand=True, padx=(4 * i, 0))
+            self.btn(row, text, cmd).configure(width=0, padding=(1, 4))  # no 11-char minimum, but never clip the text
+            self.btns[-1].pack(side="left", fill="x", expand=True, padx=(2 * i, 0))
         ttk.Separator(side).pack(fill="x", pady=10)
         self.nav = {}
         for name in SECTIONS:
@@ -147,7 +147,7 @@ class App:
         mid = ttk.Frame(pg)
         mid.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(mid, columns=("pkg", "type", "state"), show="headings", selectmode="extended")
-        for col, text, w in (("pkg", "Приложение (пакет)", 300), ("type", "Тип", 130), ("state", "Состояние", 90)):
+        for col, text, w in (("pkg", "Приложение (пакет)", 220), ("type", "Тип", 130), ("state", "Состояние", 90)):
             self.tree.heading(col, text=text)
             self.tree.column(col, width=w, minwidth=60, stretch=col == "pkg")
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
@@ -479,7 +479,7 @@ class App:
         st.map("NavSel.TButton", background=[("active", c["sel"])], foreground=[("active", c["selfg"])])
         st.configure("Dim.TLabel", foreground=c["dim"])
         st.configure("Link.TLabel", foreground=c["sel"])
-        st.map("TCheckbutton", background=[("active", c["bg"])], indicatorcolor=[("selected", c["sel"])])
+        st.map("TCheckbutton", background=[("active", c["bg"])], indicatorbackground=[("selected", c["sel"])])
         st.map("TCombobox", fieldbackground=[("readonly", c["field"])], foreground=[("readonly", c["fg"])],
                selectbackground=[("readonly", c["field"])], selectforeground=[("readonly", c["fg"])],
                background=[("readonly", c["btn"])])
@@ -508,8 +508,8 @@ class App:
         try:
             with open(SETTINGS, "w", encoding="utf-8") as f:
                 json.dump(self.cfg, f)
-        except OSError:
-            pass
+        except OSError as e:
+            core.log(f"Не удалось сохранить настройки: {e}")
 
     def auto_update(self):
         r = core.check_update()

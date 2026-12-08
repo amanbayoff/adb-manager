@@ -271,6 +271,7 @@ def test_app_name():
     (" 10.0.0.2:5037 ", "10.0.0.2:5037", "already connected to 10.0.0.2:5037", True),
     ("192.168.1.5", "192.168.1.5:5555", "failed to connect to '192.168.1.5:5555': Connection refused", False),
     ("192.168.1.5", "192.168.1.5:5555", "cannot connect to 192.168.1.5:5555: timed out", False),
+    ("192.168.1.5", "192.168.1.5:5555", "failed to authenticate to 192.168.1.5:5555", False),
 ])
 def test_connect(fake_run, addr, arg, out, ok):
     table, calls = fake_run

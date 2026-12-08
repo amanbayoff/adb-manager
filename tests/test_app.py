@@ -362,3 +362,28 @@ def test_nav_switches_sections(gui):
     gui.show(app.SECTIONS[0])
     pump(gui)
     assert gui.tree.winfo_ismapped() and gui.nav[app.SECTIONS[4]].cget("style") == "Nav.TButton"
+
+
+def test_sidebar_and_columns_not_clipped_at_min_size(gui):
+    from tkinter import font
+    gui.root.geometry("700x480")
+    pump(gui)
+    f = font.nametofont("TkDefaultFont")
+    todo = [gui.side]
+    while todo:  # every sidebar widget: full width, button text fully visible
+        w = todo.pop()
+        todo += w.winfo_children()
+        assert w.winfo_width() >= w.winfo_reqwidth(), w
+        if w.winfo_class() == "TButton":
+            assert w.winfo_width() >= f.measure(w.cget("text")) + 8, w.cget("text")
+    cols = sum(gui.tree.column(c, "width") for c in gui.tree["columns"])
+    assert cols <= gui.tree.winfo_width(), "last column («Состояние») cut off"
+
+
+def test_checkbutton_accent_and_settings_save_error_logged(gui):
+    assert gui.style.lookup("TCheckbutton", "indicatorbackground", ["selected"]) == app.THEMES["dark"]["sel"]
+    os.remove(app.SETTINGS) if os.path.exists(app.SETTINGS) else None
+    os.mkdir(app.SETTINGS)  # cannot be written
+    gui.toggle_theme()
+    pump(gui)
+    assert "Не удалось сохранить настройки" in gui.logbox.get("1.0", "end")
