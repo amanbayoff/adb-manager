@@ -1136,7 +1136,7 @@ def test_files_page_browse_search_upload_download(gui, monkeypatch, tmp_path):
     gui.show("files")
     pump(gui)
     assert gui.ftable.get_children() == ("DCIM", "note.txt", "song.mp3")  # folders first
-    assert gui.ftable.set("song.mp3", "size") == "2.5 МБ" and gui.ftable.set("note.txt", "size") == "1 КБ"
+    assert gui.ftable.set("song.mp3", "size") == "2.5 МБ" and gui.ftable.set("note.txt", "size") == "1.2 КБ"
     # the tree lists subfolders when opened
     gui.ftree.item(app.ROOT, open=True)
     gui.open_dir(app.ROOT)
@@ -1186,3 +1186,45 @@ def test_files_cleared_when_phone_gone(gui):
     gui.refresh()
     pump(gui)
     assert gui.ftable.get_children() == () and gui.files_for is None
+
+
+def test_files_typed_path_normalized_and_error_restores_path(gui):
+    tb = gui.t["table"]
+    tb["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    tb["-s S shell ls -la /sdcard/DCIM/"] = (True, "-rw-rw---- 1 root sdcard_rw 3000 2024-05-03 09:00 a.jpg\n")
+    gui.show("files")
+    pump(gui)
+    gui.path.set("DCIM/")  # relative, trailing slash: inside the current folder
+    gui.load_files()
+    pump(gui)
+    assert gui.path.get() == "/sdcard/DCIM" and gui.files_at == "/sdcard/DCIM"
+    gui.files_up()
+    pump(gui)
+    tb["-s S shell ls -la /sdcard/nope/"] = (False, "ls: /sdcard/nope/: No such file or directory")
+    gui.path.set("/sdcard/nope")
+    gui.load_files()
+    pump(gui)
+    # the table still shows /sdcard, so the path (and upload target) must say so too
+    assert gui.path.get() == "/sdcard" == gui.files_at and "No such file" in gui.status.cget("text")
+
+
+def test_files_tree_stale_phone_and_reselect(gui):
+    tb = gui.t["table"]
+    tb["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    tb["-s S shell ls -la /sdcard/DCIM/"] = (True, "-rw-rw---- 1 root sdcard_rw 3000 2024-05-03 09:00 a.jpg\n")
+    gui.show("files")
+    pump(gui)
+    gui.reset_files()
+    gui.open_dir(app.ROOT)  # answer comes after the phone changed: not this phone's folders
+    gui.serial = lambda: "T"
+    pump(gui)
+    assert not gui.ftree.item(gui.ftree.get_children(app.ROOT)[0], "text")
+    del gui.serial
+    gui.open_dir(app.ROOT)
+    pump(gui)
+    gui.ftree.selection_set("/sdcard/DCIM")
+    pump(gui)
+    assert gui.files_at == "/sdcard/DCIM"
+    gui.files_up()
+    pump(gui)
+    assert gui.ftree.selection() == ()  # so clicking DCIM in the tree opens it again

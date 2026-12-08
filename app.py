@@ -2,6 +2,7 @@
 import http.client
 import json
 import os
+import posixpath
 import shutil
 import queue
 import re
@@ -465,19 +466,27 @@ class App:
 
     def load_files(self, path=None):
         s = self.serial()
-        path = path or self.path.get().strip() or ROOT
+        path = posixpath.normpath(posixpath.join(self.files_at, path or self.path.get().strip() or ROOT))  # typed "DCIM/"
         self.path.set(path)
         if not s:
             return
+
+        def work():
+            try:
+                return core.ls(s, path)
+            except RuntimeError:  # table and upload stay in the old folder: show its path again
+                self.later(lambda: self.path.get() == path and self.path.set(self.files_at))
+                raise
 
         def done(items):
             if (self.serial(), self.path.get()) == (s, path):  # the user went elsewhere meanwhile
                 self.files, self.files_at, self.files_for = items, path, s
                 self.fill_files()
+                self.ftree.selection_remove(*[i for i in self.ftree.selection() if i != path])  # can be clicked again
                 kids = self.ftree.exists(path) and self.ftree.get_children(path)
                 if kids and len(kids) == 1 and not self.ftree.item(kids[0], "text"):  # not read yet: free now
                     self.set_tree(path, items)
-        self.task(lambda: core.ls(s, path), done)
+        self.task(work, done)
 
     def fill_files(self):
         q = self.q.get().strip().lower()
@@ -495,7 +504,7 @@ class App:
         if not s or len(kids) != 1 or self.ftree.item(kids[0], "text"):  # already read
             return
 
-        self.task(lambda: core.ls(s, path), lambda items: self.set_tree(path, items))
+        self.task(lambda: core.ls(s, path), lambda items: self.serial() == s and self.set_tree(path, items))
 
     def set_tree(self, path, items):
         """Subfolders of a tree folder, from its listing."""

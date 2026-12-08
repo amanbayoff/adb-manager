@@ -100,7 +100,7 @@ T = {
     "col.size": ("Размер", "Hajmi"),
     "apps.all": ("Выбрать все ({n})", "Hammasini tanlash ({n})"),
     "col.date": ("Изменён", "O'zgartirilgan"),
-    "kb": ("{n:.0f} КБ", "{n:.0f} KB"),
+    "kb": ("{n:.1f} КБ", "{n:.1f} KB"),
     "files.root": ("Внутренняя память", "Ichki xotira"),
     "files.upload": ("Загрузить на телефон", "Telefonga yuklash"),
     "files.download": ("Скачать на компьютер", "Kompyuterga yuklab olish"),
