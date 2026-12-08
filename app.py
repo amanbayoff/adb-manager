@@ -878,6 +878,8 @@ class App:
             self.status.config(text=self.hint)
             messagebox.showerror(t("adb.missing"), t("adb.missing.text", dir=core.base_dir()))
             return
+        self.vers.clear()  # refresh: versions and sizes may have changed on the phone
+        self.sizes.clear()
 
         def work():
             try:
@@ -963,7 +965,8 @@ class App:
                 return core.packages(s, kind), vers if vers is not None else core.versions(s)
 
             def done(r):
-                self.vers[s] = r[1]
+                if r[1]:  # {}: the read failed, ask again next time
+                    self.vers[s] = r[1]
                 if (self.serial(), self.kindv.get()) == (s, kind):  # the user switched filter/device meanwhile
                     self.set_pkgs(r[0])
             self.task(work, done)
@@ -1047,8 +1050,12 @@ class App:
                 self.result(f"{t('title.install')} {name}", ok, out)
                 fails += [] if ok else [(name, out)]
             return fails
-        self.vers.pop(s, None)  # new apps: ask the versions again
-        self.task(work, lambda fails: self.report(t("title.apk"), fails), busy=t("title.apk"))
+
+        def done(fails):  # new or updated apps: ask versions and sizes again (after, so a load meanwhile can't keep old ones)
+            self.vers.pop(s, None)
+            self.sizes = {k: v for k, v in self.sizes.items() if k[0] != s}
+            self.report(t("title.apk"), fails)
+        self.task(work, done, busy=t("title.apk"))
 
     def backup(self):
         s = self.need_serial()

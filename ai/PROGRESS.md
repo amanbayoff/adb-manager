@@ -18,8 +18,8 @@ Qarorlar:
 
 ## Bosqichlar (v1.2.0)
 - [x] 1. Qobiq, dizayn tizimi, i18n (8 bo'lim, yuqori panel, mavzu, accent, Устройства, Журнал, Трансляция, Настройки sub-bo'limlar)
-- [x] 2. Обзор (kod; agentlar tekshiruvi kutilmoqda)
-- [ ] 3. Приложения (vkladkalar, jadval, menyu)
+- [x] 2. Обзор (PR #19 merge)
+- [ ] 3. Приложения (kod yozildi; agentlar tekshirmoqda)
 - [ ] 4. Файлы
 - [ ] 5. Инструменты (vkladkalar) va Журнал (LogCat)
 - [ ] 6. Настройки (Запускать вместе с Windows, О программе)
@@ -37,3 +37,5 @@ Qarorlar:
 
 ## To'xtash
 (hozircha yo'q)
+- 2-bosqich: PR #19 merge qilindi (CI o'tdi).
+- 3-bosqich: adbcore versions/apk_size, vkladkalar, ustunlar, ⋮ menyu. 169 test.

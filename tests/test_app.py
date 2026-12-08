@@ -1064,3 +1064,44 @@ def test_apps_page_tabs_versions_size_select_menu(gui, monkeypatch):
     gui.install()
     pump(gui)
     assert gui.vers["S"].get("com.user.app") == "2.5.1"
+
+
+VERS = "-s S shell dumpsys package packages | grep -E 'Package \\[|versionName='"
+
+
+def test_failed_version_read_is_asked_again(gui):
+    gui.vers.clear()
+    gui.t["table"][VERS] = (False, "error: closed")
+    gui.load()
+    pump(gui)
+    assert "S" not in gui.vers and gui.tree.set("com.user.app", "ver") == ""
+    gui.t["table"][VERS] = (True, "  Package [com.user.app] (1):\n    versionName=3.0\n")
+    gui.load()
+    pump(gui)
+    assert gui.tree.set("com.user.app", "ver") == "3.0"
+
+
+def test_install_rereads_versions_and_sizes_after_it_ends(gui, monkeypatch):
+    tb = gui.t["table"]
+    tb[VERS] = (True, "  Package [com.user.app] (1):\n    versionName=1.0\n")
+    gui.vers.clear()
+    gui.sizes[("S", "com.user.app")] = 1000000
+
+    def install(s, *paths):  # the user clicks a tab while the APK installs: versions read before the update
+        gui.load()
+        tb[VERS] = (True, "  Package [com.user.app] (1):\n    versionName=2.0\n")
+        return True, "Success"
+    monkeypatch.setattr(core, "install_apk", install)
+    monkeypatch.setattr(app.filedialog, "askopenfilenames", lambda **k: ("/x/a.apk",))
+    gui.install()
+    pump(gui)
+    assert gui.tree.set("com.user.app", "ver") == "2.0" and ("S", "com.user.app") not in gui.sizes
+
+
+def test_refresh_rereads_versions_and_sizes(gui):
+    gui.vers["S"] = {"com.user.app": "1.0"}
+    gui.sizes[("S", "com.user.app")] = 1000000
+    gui.t["table"][VERS] = (True, "  Package [com.user.app] (1):\n    versionName=1.1\n")
+    gui.refresh()
+    pump(gui)
+    assert gui.tree.set("com.user.app", "ver") == "1.1" and ("S", "com.user.app") not in gui.sizes
