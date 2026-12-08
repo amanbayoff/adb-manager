@@ -2,6 +2,7 @@
 import http.client
 import json
 import os
+import posixpath
 import shutil
 import queue
 import re
@@ -34,10 +35,11 @@ WHITE = "#ffffff"
 # Segoe MDL2 Assets glyphs (Windows 10/11); elsewhere plain Unicode
 ICONS = {"overview": ("", "⌂"), "devices": ("", "▯"), "apps": ("", "▦"), "files": ("", "▤"),
          "mirror": ("", "▭"), "tools": ("", "✎"), "journal": ("", "≡"), "settings": ("", "⚙"),
-         "refresh": ("", "↻"), "search": ("", "⌕"), "theme": ("", "☀")}
+         "refresh": ("", "↻"), "search": ("", "⌕"), "theme": ("", "☀"), "up": ("\uE74A", "↑")}
 SECTIONS = ["overview", "devices", "apps", "files", "mirror", "tools", "journal", "settings"]
 SUBS = ["general", "look", "adb", "about"]
 KINDS = ["user", "system", "disabled", "removed", "all"]
+ROOT = "/sdcard"  # Files page start folder
 URL = f"https://github.com/{core.REPO}"
 DEFAULTS = dict(auto_update=True, theme="system", lang="ru", accent=ACCENTS[0], font_size=9, alpha=100, quiet=False,
                 adb="folder", kill_adb=False, keep_history=True)
@@ -49,6 +51,11 @@ MAX_LINES = 5000  # console keeps the tail only: logcat never ends
 SETTINGS = os.path.join(core.data_dir(), "settings.json")
 ACTIONS = {"uninstall": core.uninstall, "restore": core.restore, "disable": core.disable, "enable": core.enable}
 CONFIRM = ("uninstall", "disable")  # these ask first (i18n confirm.<key>, undo.<key>)
+
+
+def human(n):
+    """Size for people: KB, MB or GB."""
+    return t("gb", n=n / 1e9) if n >= 1e9 else t("mb", n=n / 1e6) if n >= 1e6 else t("kb", n=n / 1e3) if n >= 1e3 else t("bytes", n=n)
 
 
 def blend(a, b, k):
@@ -70,6 +77,7 @@ def system_dark():
 class App:
     def __init__(self, root):
         self.root, self.pkgs, self.devs, self.busy, self.loglines = root, [], [], 0, []
+        self.files, self.files_at, self.files_for = [], ROOT, None
         self.vers, self.sizes = {}, {}  # per phone: {serial: {pkg: version}}, {(serial, pkg): bytes}
         self.hint, self.page, self.sub, self.info_for, self.rec, self.logproc = "", "overview", "general", None, None, None
         root.title(f"ADB Manager {core.VERSION}")
@@ -206,7 +214,7 @@ class App:
         keep = (self.q.get(), self.kindv.get(), self.out.get("1.0", "end-1c"), self.addr.get(), self.page,
                 self.devs[i][0] if 0 <= i < len(self.devs) else None, self.mode.get())
         self.hint = self.device_hint() if core.ADB else t("adb.missing")  # old text is in the old language
-        self.info_for = None  # the new info label is empty: load it again
+        self.info_for = self.files_for = None  # the new info label and file table are empty: load them again
         for w in self.root.winfo_children():
             if not isinstance(w, tk.Toplevel):
                 w.destroy()
@@ -248,9 +256,13 @@ class App:
                 w.configure(fg=WHITE if k == name else c["fg"])
         if name in ("tools", "overview") and self.serial() and self.info_for != self.serial():
             self.load_info()
+        if name == "files" and self.serial() and self.files_for != self.serial():
+            self.load_files()
 
     def on_search(self):
-        """Top search box filters the list of the current page (apps for now)."""
+        """Top search box filters the files of the Files page, else the apps list."""
+        if self.page == "files":
+            return self.fill_files()
         if self.page != "apps" and self.q.get():
             self.show("apps")
         self.fill()
@@ -394,7 +406,160 @@ class App:
         self.cmd.focus_set()
 
     def build_files(self, pg):
-        ttk.Label(pg, text=t("soon"), style="Dim.TLabel").pack(anchor="w")
+        bar = ttk.Frame(pg)
+        bar.pack(fill="x")
+        self.btn(bar, self.icon("up"), self.files_up, "Icon.TButton").pack(side="left")
+        self.path = tk.StringVar(value=self.files_at)
+        e = ttk.Entry(bar, textvariable=self.path, width=8)
+        e.pack(side="left", fill="x", expand=True, padx=4)
+        e.bind("<Return>", lambda ev: self.load_files())
+        self.btn(bar, self.icon("refresh"), self.load_files, "Icon.TButton").pack(side="left")
+
+        acts = ttk.Frame(pg, padding=(0, 6, 0, 0))
+        acts.pack(side="bottom", fill="x")
+        self.btn(acts, t("files.upload"), self.upload, "Accent.TButton").pack(side="left", padx=(0, 4))
+        self.btn(acts, t("files.download"), self.download).pack(side="left")
+
+        pane = ttk.PanedWindow(pg, orient="horizontal")
+        pane.pack(fill="both", expand=True, pady=(8, 0))
+        self.ftree = ttk.Treeview(pane, show="tree", selectmode="browse")
+        self.ftree.column("#0", width=120, minwidth=60)
+        self.ftree.insert("", "end", iid=ROOT, text=t("files.root"), open=False)
+        self.ftree.insert(ROOT, "end")  # dummy child: the folder can be opened, read on open
+        self.ftree.bind("<<TreeviewOpen>>", lambda e: self.open_dir(self.ftree.focus()))
+        self.ftree.bind("<<TreeviewSelect>>", lambda e: self.ftree.selection() and self.load_files(self.ftree.selection()[0]))
+        right = ttk.Frame(pane)
+        cols = (("name", "col.name", 90), ("size", "col.size", 64), ("date", "col.date", 124))
+        self.ftable = ttk.Treeview(right, columns=[c for c, _, _ in cols], show="headings", selectmode="extended")
+        for col, key, w in cols:
+            self.ftable.heading(col, text=t(key))
+            self.ftable.column(col, width=w, minwidth=40, stretch=col == "name")
+        sb = ttk.Scrollbar(right, orient="vertical", command=self.ftable.yview)
+        self.ftable.configure(yscrollcommand=sb.set)
+        self.ftable.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        self.ftable.tag_configure("dir", foreground=self.c["acc"])
+        self.ftable.bind("<Double-1>", lambda e: self.enter_dir())
+        self.ftable.bind("<Return>", lambda e: self.enter_dir())
+        pane.add(self.ftree, weight=0)
+        pane.add(right, weight=1)
+
+    def reset_files(self):
+        self.files, self.files_for = [], None
+        self.ftree.delete(*self.ftree.get_children(ROOT))
+        self.ftree.insert(ROOT, "end")
+        self.ftree.item(ROOT, open=False)
+        self.fill_files()
+
+    def files_up(self):
+        p = self.path.get().rstrip("/")
+        self.load_files(p.rsplit("/", 1)[0] or "/")
+
+    def enter_dir(self):
+        sel = self.ftable.selection()
+        if len(sel) == 1 and "dir" in self.ftable.item(sel[0], "tags"):
+            self.load_files(self.join(self.files_at, sel[0]))
+
+    @staticmethod
+    def join(folder, name):
+        return folder.rstrip("/") + "/" + name
+
+    def load_files(self, path=None, note=None):
+        s = self.serial()
+        path = posixpath.normpath(posixpath.join(self.files_at, path or self.path.get().strip() or ROOT))  # typed "DCIM/"
+        self.path.set(path)
+        if not s:
+            return
+
+        def work():
+            try:
+                return core.ls(s, path)
+            except RuntimeError as e:  # table and upload stay in the old folder: show its path again
+                core.log(str(e))
+                self.later(lambda: self.path.get() == path and self.path.set(self.files_at))
+                return e
+
+        def done(items):
+            if isinstance(items, Exception):  # plain words in the status line; raw adb text is in the log
+                self.status.config(text=t("files.bad", path=path))
+            elif (self.serial(), self.path.get()) == (s, path):  # the user went elsewhere meanwhile
+                self.files, self.files_at, self.files_for = items, path, s
+                self.fill_files()
+                if note:
+                    self.status.config(text=note)
+                self.ftree.selection_remove(*[i for i in self.ftree.selection() if i != path])  # can be clicked again
+                kids = self.ftree.exists(path) and self.ftree.get_children(path)
+                if kids and len(kids) == 1 and not self.ftree.item(kids[0], "text"):  # not read yet: free now
+                    self.set_tree(path, items)
+        self.task(work, done)
+
+    def fill_files(self):
+        q = self.q.get().strip().lower()
+        self.ftable.delete(*self.ftable.get_children())
+        for f in self.files:
+            if q and q not in f["name"].lower():
+                continue
+            self.ftable.insert("", "end", iid=f["name"], tags=("dir",) if f["dir"] else (), values=(
+                ("▸ " if f["dir"] else "") + f["name"], "" if f["dir"] else human(f["size"]), f["date"]))
+
+    def open_dir(self, path):
+        """Folder opened in the tree: list its subfolders (once)."""
+        kids = self.ftree.get_children(path)
+        s = self.serial()
+        if not s or len(kids) != 1 or self.ftree.item(kids[0], "text"):  # already read
+            return
+
+        self.task(lambda: core.ls(s, path), lambda items: self.serial() == s and self.set_tree(path, items))
+
+    def set_tree(self, path, items):
+        """Subfolders of a tree folder, from its listing."""
+        if not self.ftree.exists(path):
+            return
+        self.ftree.delete(*self.ftree.get_children(path))
+        for f in items:
+            if f["dir"]:
+                iid = self.join(path, f["name"])
+                self.ftree.insert(path, "end", iid=iid, text=f["name"])
+                self.ftree.insert(iid, "end")
+        self.ftree.item(path, open=True)
+
+    def upload(self):
+        s = self.need_serial()
+        paths = s and filedialog.askopenfilenames(title=t("files.pick_up"))
+        if not paths:
+            return
+        folder, have = self.files_at, {f["name"] for f in self.files}
+        same = [os.path.basename(p) for p in paths if os.path.basename(p) in have]
+        if same and not messagebox.askyesno(t("title.push"), t("files.replace", names=", ".join(same[:5]))):
+            return
+        self.copy_files(t("title.push"), [(p, lambda p=p: core.push(s, p, folder)) for p in paths])
+
+    def download(self):
+        s = self.need_serial()
+        names = s and list(self.ftable.selection())
+        if s and not names:
+            messagebox.showinfo("ADB Manager", t("files.pick"))
+        dest = names and filedialog.askdirectory(title=t("files.dest"))
+        if not dest:
+            return
+        same = [n for n in names if os.path.exists(os.path.join(dest, n))]
+        if same and not messagebox.askyesno(t("title.pull"), t("files.replace", names=", ".join(same[:5]))):
+            return
+        folder = self.files_at
+        self.copy_files(t("title.pull"), [(n, lambda n=n: core.pull(s, self.join(folder, n), dest)) for n in names])
+
+    def copy_files(self, title, jobs):
+        def work():
+            fails = []
+            for name, fn in jobs:
+                ok, out = fn()
+                self.result(f"{title} {os.path.basename(name)}", ok, out)
+                fails += [] if ok else [(os.path.basename(name), out)]
+            return fails
+        def done(fails):
+            self.report(title, fails, reload=False)
+            self.load_files(self.files_at, None if fails else t("files.done", title=title, n=len(jobs)))
+        self.task(work, done, busy=title)
 
     def build_devices(self, pg):
         wifi = ttk.Frame(pg)
@@ -531,7 +696,7 @@ class App:
 
     def size_text(self, s, pkg):
         n = self.sizes.get((s, pkg))
-        return "" if n is None else t("mb", n=n / 1e6)
+        return "" if n is None else human(n)
 
     def build_mirror(self, pg):
         ttk.Label(pg, text=t("nav.mirror"), font=self.fonts["h2"]).pack(anchor="w")
@@ -944,10 +1109,14 @@ class App:
         self.paint_state()
         self.hint = self.device_hint()
         self.status.config(text=self.hint)
+        if self.files_for != self.serial():  # files of the old (or no) phone
+            self.reset_files()
         if st == "device":
             self.load()
             if self.page in ("tools", "overview") and self.info_for != self.serial():  # info of the old phone
                 self.load_info()
+            if self.page == "files":
+                self.load_files()
         else:
             self.pkgs = []
             self.fill()

@@ -17,6 +17,7 @@ OutputBaseFilename=adb-manager-setup
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\adb-manager.exe
+SetupIconFile=icon.ico
 
 [Languages]
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"

@@ -191,8 +191,12 @@ def main(a):
         return 0
     if a[:1] == ["pull"]:
         src, dst = a[1], a[2]
+        if os.path.isdir(dst):  # like real adb: into the folder
+            dst = os.path.join(dst, os.path.basename(src.rstrip("/")))
         try:
-            if os.path.isfile(fs(src)):  # a file of the fake /sdcard
+            if os.path.isdir(fs(src)):
+                shutil.copytree(fs(src), dst, dirs_exist_ok=True)
+            elif os.path.isfile(fs(src)):  # a file of the fake /sdcard
                 shutil.copyfile(fs(src), dst)
             else:
                 with open(dst, "wb") as f:

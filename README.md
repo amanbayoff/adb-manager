@@ -35,7 +35,9 @@ Agar qurilma yonida "нет разрешения" va "Нет разрешени�
 
 ## Foydalanish
 
-Chap panelda bo'limlar: **Обзор**, **Устройства**, **Приложения**, **Файлы**, **Трансляция экрана**, **Инструменты**, **Журнал**, **Настройки**; pastda "Статус ADB" (adb topildimi). Yuqori panelda qurilma tanlash ("nom • seriya/IP"), holat belgisi, yangilash tugmasi (↻), qidiruv va mavzu tugmasi bor. **Ctrl+K** qidiruv maydoniga o'tadi; qidiruv ilovalar ro'yxatini filtrlaydi.
+Chap panelda bo'limlar: **Обзор**, **Устройства**, **Приложения**, **Файлы**, **Трансляция экрана**, **Инструменты**, **Журнал**, **Настройки**; pastda "Статус ADB" (adb topildimi). Yuqori panelda qurilma tanlash ("nom • seriya/IP"), holat belgisi, yangilash tugmasi (↻), qidiruv va mavzu tugmasi bor. **Ctrl+K** qidiruv maydoniga o'tadi; qidiruv ilovalar ro'yxatini (Файлы bo'limida esa fayllarni) filtrlaydi.
+
+**Файлы**: telefon xotirasi (`/sdcard`). Chapda papkalar daraxti, o'ngda joriy papkadagi fayllar (nomi, hajmi, sanasi). Papkaga ikki marta bosib kiriladi, ↑ — yuqoriga, manzilni qo'lda yozib Enter bosish ham mumkin. **Загрузить на телефон** kompyuterdagi fayllarni joriy papkaga yuboradi, **Скачать на компьютер** tanlangan fayl va papkalarni kompyuterga oladi. Shu nomli fayl bor bo'lsa, almashtirishdan oldin so'raladi.
 
 **Обзор** (boshlang'ich bo'lim): qurilma holati, Android versiyasi, batareya va xotira kartochkalari, qurilma ma'lumoti (model, seriya, Android, ROM, USB yoki Wi‑Fi), tezkor amallar va so'nggi amallar ro'yxati (**Все** — to'liq jurnal).
 

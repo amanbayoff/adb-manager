@@ -1121,3 +1121,130 @@ def test_apps_critical_mark_size_column_and_undo_text(gui):
     ys = {b.winfo_y() for b in gui.tabs.values()}
     first = [b for b in gui.tabs.values() if b.winfo_y() == min(ys)]
     assert first[0].winfo_x() == 0 and all(b.winfo_ismapped() for b in gui.tabs.values())
+
+
+LS_SD = ("total 8\ndrwxrwx--x 4 root sdcard_rw 3488 2024-05-01 10:00 .\n"
+         "drwxrwx--x 2 root sdcard_rw 3488 2024-05-01 10:00 DCIM\n"
+         "-rw-rw---- 1 root sdcard_rw 2500000 2024-05-02 11:30 song.mp3\n"
+         "-rw-rw---- 1 root sdcard_rw 1200 2024-05-02 11:31 note.txt\n")
+
+
+def test_files_page_browse_search_upload_download(gui, monkeypatch, tmp_path):
+    tb = gui.t["table"]
+    tb["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    tb["-s S shell ls -la /sdcard/DCIM/"] = (True, "-rw-rw---- 1 root sdcard_rw 3000 2024-05-03 09:00 a.jpg\n")
+    gui.show("files")
+    pump(gui)
+    assert gui.ftable.get_children() == ("DCIM", "note.txt", "song.mp3")  # folders first
+    assert gui.ftable.set("song.mp3", "size") == "2.5 МБ" and gui.ftable.set("note.txt", "size") == "1.2 КБ"
+    # the tree lists subfolders when opened
+    gui.ftree.item(app.ROOT, open=True)
+    gui.open_dir(app.ROOT)
+    pump(gui)
+    assert gui.ftree.get_children(app.ROOT) == ("/sdcard/DCIM",)
+    # into a folder and back up
+    gui.ftable.selection_set("DCIM")
+    gui.enter_dir()
+    pump(gui)
+    assert gui.path.get() == "/sdcard/DCIM" and gui.ftable.get_children() == ("a.jpg",)
+    gui.files_up()
+    pump(gui)
+    assert gui.path.get() == "/sdcard" and len(gui.ftable.get_children()) == 3
+    # search on this page filters files, stays here
+    gui.q.set("song")
+    assert gui.page == "files" and gui.ftable.get_children() == ("song.mp3",)
+    gui.q.set("")
+    # upload: a name that exists asks first; "no" sends nothing
+    up = tmp_path / "note.txt"
+    up.write_text("x")
+    monkeypatch.setattr(app.filedialog, "askopenfilenames", lambda **k: (str(up),))
+    gui.t["answers"][:] = [False]
+    gui.upload()
+    assert gui.t["asks"][-1] == "Загрузка на телефон" and not any(c[2:3] == ["push"] for c in gui.t["calls"])
+    gui.t["answers"][:] = [True]
+    gui.upload()
+    pump(gui)
+    assert ["-s", "S", "push", str(up), "/sdcard/"] in gui.t["calls"]
+    # download: selected files to a chosen folder
+    dest = tmp_path / "out"
+    dest.mkdir()
+    monkeypatch.setattr(app.filedialog, "askdirectory", lambda **k: str(dest))
+    gui.ftable.selection_set(["song.mp3", "DCIM"])
+    gui.download()
+    pump(gui)
+    assert ["-s", "S", "pull", "/sdcard/song.mp3", str(dest)] in gui.t["calls"]
+    assert ["-s", "S", "pull", "/sdcard/DCIM", str(dest)] in gui.t["calls"]
+    assert "Скачивание song.mp3: OK" in gui.logbox.get("1.0", "end")
+
+
+def test_files_cleared_when_phone_gone(gui):
+    gui.t["table"]["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    gui.show("files")
+    pump(gui)
+    assert gui.ftable.get_children()
+    gui.t["table"]["devices -l"] = (True, "List of devices attached\n")
+    gui.refresh()
+    pump(gui)
+    assert gui.ftable.get_children() == () and gui.files_for is None
+
+
+def test_files_typed_path_normalized_and_error_restores_path(gui):
+    tb = gui.t["table"]
+    tb["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    tb["-s S shell ls -la /sdcard/DCIM/"] = (True, "-rw-rw---- 1 root sdcard_rw 3000 2024-05-03 09:00 a.jpg\n")
+    gui.show("files")
+    pump(gui)
+    gui.path.set("DCIM/")  # relative, trailing slash: inside the current folder
+    gui.load_files()
+    pump(gui)
+    assert gui.path.get() == "/sdcard/DCIM" and gui.files_at == "/sdcard/DCIM"
+    gui.files_up()
+    pump(gui)
+    tb["-s S shell ls -la /sdcard/nope/"] = (False, "ls: /sdcard/nope/: No such file or directory")
+    gui.path.set("/sdcard/nope")
+    gui.load_files()
+    pump(gui)
+    # the table still shows /sdcard, so the path (and upload target) must say so too
+    assert gui.path.get() == "/sdcard" == gui.files_at and "/sdcard/nope" in gui.status.cget("text")
+    assert "No such file" in (gui.t["tmp"] / "adb-manager.log").read_text(encoding="utf-8")  # raw text: in the log
+
+
+def test_files_tree_stale_phone_and_reselect(gui):
+    tb = gui.t["table"]
+    tb["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    tb["-s S shell ls -la /sdcard/DCIM/"] = (True, "-rw-rw---- 1 root sdcard_rw 3000 2024-05-03 09:00 a.jpg\n")
+    gui.show("files")
+    pump(gui)
+    gui.reset_files()
+    gui.open_dir(app.ROOT)  # answer comes after the phone changed: not this phone's folders
+    gui.serial = lambda: "T"
+    pump(gui)
+    assert not gui.ftree.item(gui.ftree.get_children(app.ROOT)[0], "text")
+    del gui.serial
+    gui.open_dir(app.ROOT)
+    pump(gui)
+    gui.ftree.selection_set("/sdcard/DCIM")
+    pump(gui)
+    assert gui.files_at == "/sdcard/DCIM"
+    gui.files_up()
+    pump(gui)
+    assert gui.ftree.selection() == ()  # so clicking DCIM in the tree opens it again
+
+
+def test_files_plain_error_and_done_message(gui, monkeypatch, tmp_path):
+    gui.t["table"]["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    gui.t["table"]["-s S shell ls -la /sdcard/Nope/"] = (False, "ls: /sdcard/Nope/: No such file or directory")
+    gui.show("files")
+    pump(gui)
+    gui.load_files("/sdcard/Nope")
+    pump(gui)
+    assert gui.status.cget("text") == "Не удалось открыть папку: /sdcard/Nope" and gui.path.get() == "/sdcard"
+    gui.load_files()
+    pump(gui)
+    assert gui.status.cget("text") == "Подключено."  # the error does not stay after a good listing
+    monkeypatch.setattr(app.filedialog, "askdirectory", lambda **k: str(tmp_path))
+    gui.ftable.selection_set("note.txt")
+    gui.download()
+    pump(gui)
+    assert gui.status.cget("text") == "Скачивание: готово (1)."
+    assert app.human(5) == "5 Б" and app.human(1500) == "1.5 КБ"

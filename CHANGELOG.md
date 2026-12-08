@@ -10,6 +10,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - Yuqori qidiruv (Ctrl+K) ilovalar ro'yxatini filtrlaydi.
 - "Обзор" bo'limi: qurilma holati, Android versiyasi, batareya foizi va xotira (ishlatilgan/jami) kartochkalari, qurilma ma'lumoti, tezkor amallar (qayta yuklash, APK o'rnatish, skrinshot, terminal) va so'nggi amallar jadvali ("Все" Журнал'ga o'tadi). Kichik oynada kartochkalar 2×2 joylashadi va sahifa aylantiriladi.
 - "Приложения" jadvalida versiya va hajm (bitta ilova tanlanganda) ustunlari, har qatorda belgilash katakchasi, "Выбрать все" va **⋮** (yoki o'ng tugma) menyusi: barcha amallar va APK saqlash.
+- "Файлы" bo'limi: telefon papkalari daraxti, fayllar jadvali (nomi, hajmi, sanasi), manzil qatori va ↑, kompyuterdan telefonga yuborish va telefondan yuklab olish (bor faylni almashtirishdan oldin so'raydi). Qidiruv shu bo'limda fayllarni filtrlaydi.
 ### O'zgardi
 - "Приложения": "Показать" ro'yxati o'rniga vkladkalar; nom va paket alohida ustunlarda, qidiruv paket nomi bo'yicha ham ishlaydi; "Установить APK" yuqoriga ko'chdi.
 - Yangi dizayn (`docs/design/design.png`): chap panelda 8 bo'lim (Обзор, Устройства, Приложения, Файлы, Трансляция экрана, Инструменты, Журнал, Настройки) va "Статус ADB"; yuqori panelda qurilma, holat belgisi, yangilash, qidiruv; kartochkalar va ko'k ranglar.
