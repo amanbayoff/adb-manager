@@ -17,7 +17,7 @@ Qarorlar (egasi tasdiqlagan):
 
 ## Bosqichlar
 - [x] 1. Qobiq (yon panel, 5 bo'lim, palitra), Wi-Fi ulanish va tarix, ilova nomlari
-- [ ] 2. Инструменты (qurilma kartochkasi, skrinshot, ekran yozish, qayta yuklash, tugmalar, wm size, scrcpy)
+- [x] 2. Инструменты (qurilma kartochkasi, skrinshot, ekran yozish, qayta yuklash, tugmalar, wm size, scrcpy)
 - [ ] 3. Консоль (Shell, LogCat, Fastboot, tezkor buyruqlar, qidiruv)
 - [ ] 4. Настройки va О программе
 - [ ] 5. Delta yangilanish (CDC bo'laklar + HTTP Range, manifest CI'da, resume, SHA-256, rollback, progress bar)
@@ -30,7 +30,8 @@ Qarorlar (egasi tasdiqlagan):
 - 1-bosqich WIP commit qilindi: adbcore.py (NAMES, app_name, connect, disconnect) tayyor; app.py qobig'i yarim: connect/disconnect/set_keep/clear_history metodlari va yangi apply_theme (Side/Nav/NavSel/State/Dim/Link uslublari) hali yozilmagan, testlar moslanmagan.
 
 - 1-bosqich: kod + 2-agent (5 tuzatish) + 3-agent (8 muammo, muhim yo'q; 7 tasi tuzatildi, uzun nomlarning kesilishi qoldi) tugadi; README/CHANGELOG yozildi. PR #11 merge qilindi (CI o'tdi).
-- 2-bosqich: kod va testlar commit qilindi (312af12). 2-agent 3 xato + 3-agent 6 muammo (muhim yo'q) tuzatildi. Keyingi: PR, CI, merge.
+- 2-bosqich: kod va testlar commit qilindi (312af12). 2-agent 3 xato + 3-agent 6 muammo (muhim yo'q) tuzatildi. PR #12 merge qilindi.
+- 3-bosqich: kod va testlar commit qilindi. Keyingi: 2- va 3-agent, PR.
 
 ## To'xtash
 (hozircha yo'q)
