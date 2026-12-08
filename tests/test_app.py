@@ -1293,3 +1293,59 @@ def test_rebuild_keeps_tools_tab(gui):
     gui.toggle_theme()  # the theme button works on every page: the Terminal tab must stay open
     pump(gui)
     assert gui.page == "tools" and gui.tools_nb.index("current") == 3 and gui.mode.get() == "logcat"
+
+
+class FakeWinreg:
+    """Just enough of winreg for the Run key."""
+    HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_SZ = 1, 1, 2, 1
+
+    def __init__(self):
+        self.vals = {}
+
+    def OpenKey(self, *a):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        pass
+
+    def SetValueEx(self, k, name, _, typ, val):
+        self.vals[name] = val
+
+    def DeleteValue(self, k, name):
+        if name not in self.vals:
+            raise FileNotFoundError
+        del self.vals[name]
+
+    def QueryValueEx(self, k, name):
+        if name not in self.vals:
+            raise FileNotFoundError
+        return self.vals[name], 1
+
+
+def test_autostart_with_windows(gui, monkeypatch):
+    assert app.autostart() is None  # tests run from .py: the option is shown disabled with a reason
+    gui.show("settings")
+    gui.show_sub("general")
+    assert "установленной программе" in " ".join(w.cget("text") for w in walk(gui.subs["general"]) if w.winfo_class() == "TLabel")
+    reg = FakeWinreg()
+    monkeypatch.setitem(sys.modules, "winreg", reg)
+    monkeypatch.setattr(core, "WIN", True)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", r"C:\Apps\adb-manager.exe")
+    assert app.autostart() is False
+    gui.autov.set(True)
+    gui.save_settings()
+    assert reg.vals == {"ADB Manager": r'"C:\Apps\adb-manager.exe"'} and app.autostart() is True
+    monkeypatch.setattr(sys, "executable", r"D:\moved\adb-manager.exe")
+    assert app.autostart() is False  # the entry points to an old place: shown as off, saving fixes it
+    gui.autov.set(False)
+    gui.save_settings()
+    pump(gui)
+    assert reg.vals == {} and "Автозапуск с Windows выключен." in gui.logbox.get("1.0", "end")
+
+
+def test_window_icon_loaded(gui):
+    assert gui.logo is not None and gui.logo.width() == 64 and gui.small_logo.width() == 32

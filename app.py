@@ -74,6 +74,37 @@ def system_dark():
         return False
 
 
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def autostart(on=None):
+    """"Start with Windows" (HKCU Run entry of this exe): set it if on is given, return whether it is set.
+    None where it cannot work: not Windows, or not the built exe (a .py path would start nothing)."""
+    if not (core.WIN and getattr(sys, "frozen", False)):
+        return None
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+            if on:
+                winreg.SetValueEx(k, "ADB Manager", 0, winreg.REG_SZ, f'"{sys.executable}"')
+            elif on is not None:
+                try:
+                    winreg.DeleteValue(k, "ADB Manager")
+                except FileNotFoundError:
+                    pass
+            try:
+                return winreg.QueryValueEx(k, "ADB Manager")[0] == f'"{sys.executable}"'  # moved exe: not set
+            except FileNotFoundError:
+                return False
+    except OSError:
+        return None
+
+
+def res(name):
+    """A file built into the exe (PyInstaller --add-data) or next to app.py."""
+    return os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), name)
+
+
 class App:
     def __init__(self, root):
         self.root, self.pkgs, self.devs, self.busy, self.loglines = root, [], [], 0, []
@@ -81,6 +112,12 @@ class App:
         self.vers, self.sizes = {}, {}  # per phone: {serial: {pkg: version}}, {(serial, pkg): bytes}
         self.hint, self.page, self.sub, self.info_for, self.rec, self.logproc = "", "overview", "general", None, None, None
         root.title(f"ADB Manager {core.VERSION}")
+        try:
+            self.logo = tk.PhotoImage(file=res("icon.png"))  # 64 px: window, taskbar and the sidebar
+            root.iconphoto(True, self.logo)
+            self.small_logo = self.logo.subsample(2)
+        except tk.TclError:  # file missing: Tk's default icon
+            self.logo = self.small_logo = None
         root.geometry("920x640")
         root.minsize(700, 480)
         try:
@@ -134,8 +171,8 @@ class App:
         side = self.side = tk.Frame(root, bg=c["side"])
         side.pack(side="left", fill="y")
         tk.Frame(root, bg=c["border"], width=1).pack(side="left", fill="y")
-        tk.Label(side, text="ADB Manager", font=self.fonts["h2"], bg=c["side"], fg=c["fg"], anchor="w").pack(
-            fill="x", padx=16, pady=(14, 12))
+        tk.Label(side, text=" ADB Manager", font=self.fonts["h2"], bg=c["side"], fg=c["fg"], anchor="w",
+                 image=self.small_logo or "", compound="left").pack(fill="x", padx=12, pady=(12, 10))
         self.nav = {}
         for key in SECTIONS:
             f = tk.Frame(side, cursor="hand2")
@@ -861,6 +898,13 @@ class App:
         for mode in CHOICES["theme"]:
             ttk.Radiobutton(f, text=t("theme." + mode), value=mode, variable=v["theme"]).pack(side="left", padx=(0, 10))
         ttk.Checkbutton(row("general", 10), text=t("auto_update"), variable=v["auto_update"]).pack(side="left")
+        on = autostart()
+        self.autov = tk.BooleanVar(value=bool(on))
+        cb = ttk.Checkbutton(row("general"), text=t("autostart"), variable=self.autov)
+        cb.pack(side="left")
+        if on is None:
+            cb.state(["disabled"])
+            self.para(self.subs["general"], t("autostart.no"), "Dim.TLabel")
 
         f = row("look")
         ttk.Label(f, text=t("accent")).pack(side="left", padx=(0, 6))
@@ -922,6 +966,10 @@ class App:
         if self.apply_settings():
             core.log(t("adb.log", p=core.ADB or t("adb.missing")))
             self.refresh()
+        on, want = autostart(), self.autov.get()
+        if on is not None and (on != want or not want):  # "off" also drops an entry of a moved exe
+            autostart(want)
+            core.log(t("autostart.on" if want else "autostart.off"))
         self.save_cfg()
         core.log(t("saved"))
         if look != [self.cfg[k] for k in ("lang", "theme", "accent")]:

@@ -21,10 +21,10 @@ Qarorlar:
 - [x] 2. Обзор (PR #19 merge)
 - [x] 3. Приложения (PR #20 merge)
 - [x] 4. Файлы (PR #21 merge)
-- [x] 5. Инструменты (vkladkalar) va Журнал (LogCat) (PR ochildi)
-- [ ] 6. Настройки (Запускать вместе с Windows, О программе)
-- [ ] 7. Трансляция экрана (tekshirish)
-- [ ] 8. Ikonka (oyna, exe, o'rnatuvchi)
+- [x] 5. Инструменты (vkladkalar) va Журнал (LogCat) (PR #22 merge)
+- [ ] 6. Настройки (Запускать вместе с Windows) — kod yozildi, agentlar tekshirmoqda
+- [x] 7. Трансляция экрана (tekshirildi, o'zgarish kerak emas)
+- [ ] 8. Ikonka (oyna, exe, o'rnatuvchi) — kod yozildi, 6 bilan bitta PR
 - [ ] Release v1.2.0
 
 ## Jurnal
@@ -46,3 +46,4 @@ Qarorlar:
 - 4-bosqich: PR #21 merge (CI: pyinstaller --icon va Inno Setup o'tdi).
 - 5-bosqich: Инструменты vkladkalari, wake/kesh/jurnal saqlash, Журнал LogCat tugmasi. 179 test.
 - 5-bosqich: 2-agent 1 xato, 3-agent major yo'q, 5 minor tuzatildi (LogCat filtri, timeout matni, tugma nomi, o'lcham maydoni); fakeadb logcat -d va trim-caches. 181 test.
+- 5-bosqich: PR #22 merge. 6+8: autostart (winreg), iconphoto, chap panel logotipi. 183 test.
