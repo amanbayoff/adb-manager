@@ -34,16 +34,27 @@ jobs:
           New-Item -ItemType Directory pkg | Out-Null
           Copy-Item dist/adb-manager.exe, pt/platform-tools/adb.exe, pt/platform-tools/AdbWinApi.dll, pt/platform-tools/AdbWinUsbApi.dll pkg/
           Compress-Archive pkg/* adb-manager-windows.zip
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          $v = python -c "import adbcore; print(adbcore.VERSION)"
+          & $iscc "/DAppVersion=$v" installer.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: adb-manager-windows
           path: |
             adb-manager-windows.zip
             dist/adb-manager.exe
+            dist/adb-manager-setup.exe
       - if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           body_path: notes.md
           files: |
             dist/adb-manager.exe
+            dist/adb-manager-setup.exe
             adb-manager-windows.zip

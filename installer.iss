@@ -1,0 +1,40 @@
+; Inno Setup script. Per-user install, so the built-in updater can replace the exe without admin rights.
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+
+[Setup]
+AppId={{714EE3F0-0F8E-4CDD-822D-CC4A24D30178}
+AppName=ADB Manager
+AppVersion={#AppVersion}
+AppPublisher=amanbayoff
+DefaultDirName={localappdata}\Programs\adb-manager
+DefaultGroupName=ADB Manager
+PrivilegesRequired=lowest
+DisableProgramGroupPage=yes
+OutputDir=dist
+OutputBaseFilename=adb-manager-setup
+Compression=lzma2
+SolidCompression=yes
+UninstallDisplayIcon={app}\adb-manager.exe
+
+[Languages]
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Files]
+Source: "pkg\*"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\ADB Manager"; Filename: "{app}\adb-manager.exe"
+Name: "{group}\{cm:UninstallProgram,ADB Manager}"; Filename: "{uninstallexe}"
+Name: "{userdesktop}\ADB Manager"; Filename: "{app}\adb-manager.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\adb-manager.exe"; Description: "{cm:LaunchProgram,ADB Manager}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+Type: files; Name: "{app}\settings.json"
+Type: files; Name: "{app}\adb-manager.log"

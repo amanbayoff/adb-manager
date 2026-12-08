@@ -30,5 +30,5 @@ Ishni boshlashdan oldin `CHANGELOG.md`ni ham o'qi.
 ## Git va release
 - Ish branch'da qilinadi, keyin PR va merge.
 - Release `vX.Y.Z` teg bilan chiqadi. Teg `adbcore.VERSION` bilan bir xil bo'lishi shart, aks holda yangilanish funksiyasi ishlamaydi.
-- GitHub Actions `windows-latest`da testlarni o'tkazadi, `.exe` yig'adi va Releases'ga joylaydi.
+- GitHub Actions `windows-latest`da testlarni o'tkazadi, `.exe`, Inno Setup o'rnatuvchisi (`adb-manager-setup.exe`, `installer.iss`) va zip'ni yig'ib, Releases'ga joylaydi. Har bir release'da o'rnatuvchi bo'lishi shart.
 - Build xato bersa, tuzat. Ikki marta tuzalmasa, to'xta va foydalanuvchiga ayt.
