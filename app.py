@@ -141,14 +141,13 @@ class App:
         box.pack(side="bottom", fill="x", padx=8, pady=10)
         tk.Label(box, text=t("adb.status"), bg=c["card"], fg=c["fg"], anchor="w").pack(fill="x", padx=8, pady=(6, 0))
         self.adb_lbl = tk.Label(box, text="", bg=c["card"], anchor="w")
-        self.adb_lbl.pack(fill="x", padx=8, pady=(0, 6))
-        self.paint_adb()
+        self.adb_lbl.pack(fill="x", padx=8, pady=(0, 6))  # painted by paint_state() at the end
 
         right = ttk.Frame(root, style="Bg.TFrame")
         right.pack(side="left", fill="both", expand=True)
         top = ttk.Frame(right, padding=(10, 8), style="Card.TFrame")
         top.pack(fill="x")
-        self.dev = ttk.Combobox(top, state="readonly", width=22)
+        self.dev = ttk.Combobox(top, state="readonly", width=16)
         self.dev.pack(side="left")
         self.dev.bind("<<ComboboxSelected>>", lambda e: self.on_device())
         self.state_lbl = ttk.Label(top, text="", style="Err.TLabel")
@@ -156,9 +155,11 @@ class App:
         self.btn(top, self.icon("refresh"), self.refresh, "Icon.TButton").pack(side="left")
         ttk.Button(top, text=self.icon("theme"), style="Icon.TButton", command=self.toggle_theme).pack(side="right")
         self.q = tk.StringVar()
-        self.search = ttk.Entry(top, textvariable=self.q, width=18)
-        self.search.pack(side="right", padx=8, fill="x", expand=True)
-        ttk.Label(top, text=self.icon("search"), font=self.fonts["icon"], style="Dim.TLabel").pack(side="right")
+        sf = ttk.Frame(top)  # icon + field shrink together, the theme button keeps its place
+        sf.pack(side="right", padx=8, fill="x", expand=True)
+        ttk.Label(sf, text=self.icon("search"), font=self.fonts["icon"], style="Dim.TLabel").pack(side="left", padx=(0, 4))
+        self.search = ttk.Entry(sf, textvariable=self.q, width=6)
+        self.search.pack(side="left", fill="x", expand=True)
         ph = ttk.Label(top, text=t("search"), style="Ph.TLabel", cursor="xterm")  # placeholder over the empty entry
         ph.bind("<Button-1>", lambda e: self.search.focus_set())
 
@@ -166,7 +167,7 @@ class App:
             if self.q.get() or self.root.focus_get() is self.search:
                 ph.place_forget()
             else:
-                ph.place(in_=self.search, x=4, rely=0.5, anchor="w")
+                ph.place(in_=self.search, x=4, rely=0.5, anchor="w", relwidth=1, width=-8)  # clipped, never over ☀
         for ev in ("<FocusIn>", "<FocusOut>"):
             self.search.bind(ev, placeholder, add="+")
         self.q.trace_add("write", placeholder)
@@ -269,7 +270,7 @@ class App:
         self.btn(wifi, t("connect"), self.connect, "Accent.TButton").pack(side="right", padx=(8, 4))
         self.addr.pack(side="left", fill="x", expand=True)
         self.dtree = ttk.Treeview(pg, columns=("name", "serial", "state"), show="headings", selectmode="browse", height=4)
-        for col, key, w in (("name", "col.device", 180), ("serial", "col.serial", 180), ("state", "col.state", 120)):
+        for col, key, w in (("name", "col.device", 140), ("serial", "col.serial", 150), ("state", "col.state", 100)):
             self.dtree.heading(col, text=t(key))
             self.dtree.column(col, width=w, minwidth=60, stretch=col != "state")
         self.dtree.pack(fill="both", expand=True)
@@ -556,8 +557,8 @@ class App:
         return changed
 
     def paint_adb(self):
-        self.adb_lbl.config(text="● " + t("adb.ready" if core.ADB else "adb.missing"),
-                            fg=self.c["ok" if core.ADB else "err"])
+        key = "adb.missing" if not core.ADB else "state.device" if self.serial() else "adb.ready"
+        self.adb_lbl.config(text="● " + t(key).capitalize(), fg=self.c["ok" if core.ADB else "err"])
 
     # --- helpers ---
     def btn(self, parent, text, cmd, style="TButton"):
@@ -699,7 +700,8 @@ class App:
     def paint_state(self):
         st = self.dev_state()
         self.state_lbl.config(text="● " + self.state_text(st).capitalize(),
-                              style="Ok.TLabel" if st == "device" else "Err.TLabel")
+                              style="Ok.TLabel" if st == "device" else "Warn.TLabel" if st else "Err.TLabel")
+        self.paint_adb()
         if st and self.dtree.exists(self.devs[self.dev.current()][0]):
             self.dtree.selection_set(self.devs[self.dev.current()][0])
 

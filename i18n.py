@@ -36,7 +36,7 @@ T = {
     "state.offline": ("не в сети", "tarmoqda emas"),
     "state.none": ("нет устройства", "qurilma yo'q"),
     "hint.none": ("Устройство не найдено. Подключите телефон по USB и включите отладку.",
-                  "Qurilma topilmadi. Telefonni USB orqali ulang va otladkani yoqing."),
+                  "Qurilma topilmadi. Telefonni USB orqali ulang va «USB orqali tuzatish» (debugging) ni yoqing."),
     "hint.unauthorized": ("Нет разрешения: подтвердите запрос на экране телефона и нажмите «Обновить».",
                           "Ruxsat yo'q: telefon ekranidagi so'rovni tasdiqlang va «Yangilash»ni bosing."),
     "hint.offline": ("Устройство не в сети: переподключите кабель и нажмите «Обновить».",
@@ -59,7 +59,7 @@ T = {
     "wifi.help": ("Введите IP-адрес телефона, например 192.168.1.5 (порт 5555 по умолчанию).\n\nНа телефоне: "
                   "«Для разработчиков» → «Отладка по Wi‑Fi» или сначала по USB: adb tcpip 5555.",
                   "Telefonning IP-manzilini kiriting, masalan 192.168.1.5 (standart port 5555).\n\nTelefonda: "
-                  "«Dasturchilar uchun» → «Wi‑Fi orqali otladka» yoki avval USB orqali: adb tcpip 5555."),
+                  "«Dasturchilar uchun» → «Wi‑Fi orqali tuzatish» yoki avval USB orqali: adb tcpip 5555."),
     "wifi.fail": ("Не удалось подключиться к {a}.\n\n{e}", "{a} ga ulanib bo'lmadi.\n\n{e}"),
     "log.connect": ("Подключение {a}", "Ulanish {a}"),
     "log.disconnect": ("Отключение {a}", "Uzish {a}"),

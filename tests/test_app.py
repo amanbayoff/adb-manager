@@ -410,7 +410,9 @@ def test_checkbutton_accent_and_settings_save_error_logged(gui):
 def test_state_colors_and_light_contrast(gui):
     assert gui.state_lbl.cget("style") == "Ok.TLabel"
     gui.show_devices([("X9", "unauthorized", "")])
-    assert gui.state_lbl.cget("style") == "Err.TLabel"
+    assert gui.state_lbl.cget("style") == "Warn.TLabel"
+    gui.show_devices([])
+    assert gui.state_lbl.cget("style") == "Err.TLabel" and gui.adb_lbl.cget("text") == "● Готов к подключению"
     gui.cfg["accent"] = app.ACCENTS[3]
     gui.apply_theme()
     assert gui.style.lookup("Link.TLabel", "foreground") == app.ACCENTS[3]
@@ -925,4 +927,21 @@ def test_devices_page_lists_and_switches(gui):
     gui.dtree.selection_set("T")
     pump(gui)
     assert gui.dev.current() == 1 and gui.state_lbl.cget("text") == "● Нет разрешения"
-    assert gui.adb_lbl.cget("text") == "● Готов к подключению"
+    assert gui.adb_lbl.cget("text") == "● Готов к подключению"  # T is not authorized
+    gui.dtree.selection_set("S")
+    pump(gui)
+    assert gui.adb_lbl.cget("text") == "● Подключено"
+
+
+def test_search_hint_never_covers_theme_button(gui):
+    gui.cfg["font_size"] = app.LIMITS["font_size"][1]
+    gui.apply_settings()
+    gui.rebuild()
+    gui.root.geometry("700x480")
+    gui.root.focus_force()
+    pump(gui)
+    ph = next(w for w in walk(gui.root) if w.winfo_class() == "TLabel" and w.cget("text") == app.t("search"))
+    theme = next(w for w in walk(gui.root) if w.winfo_class() == "TButton" and w.cget("command") and
+                 str(w.cget("command")).endswith("toggle_theme"))
+    assert theme.winfo_ismapped() and theme.winfo_width() >= theme.winfo_reqwidth()
+    assert ph.winfo_rootx() + ph.winfo_width() <= theme.winfo_rootx()
