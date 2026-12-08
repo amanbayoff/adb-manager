@@ -69,9 +69,9 @@ def test_smoke_list_search_uninstall_theme(gui):
     t = gui.t
     assert gui.serial() == "S" and gui.status.cget("text") == "Подключено."
     assert gui.dev.get() == "Pixel 7 • S" and gui.state_lbl.cget("text") == "● Подключено"
-    assert gui.tree.set("com.user.app", "pkg") == "User (com.user.app)"
+    assert gui.tree.set("com.user.app", "name") == "User" and gui.tree.set("com.user.app", "pkg") == "com.user.app"
     assert gui.tree.get_children() == ("com.user.app",)
-    gui.kind.set("Все")
+    gui.kindv.set("all")
     gui.load()
     pump(gui)
     assert len(gui.tree.get_children()) == 4
@@ -94,6 +94,7 @@ def test_smoke_list_search_uninstall_theme(gui):
     # critical app: the first dialog is already the strong warning; "no" means nothing runs
     gui.q.set("")
     gui.tree.selection_set("com.android.systemui")
+    pump(gui)  # the selected app's size is read now, not by the action
     t["asks"].clear()
     t["answers"][:] = [False]
     n = len(t["calls"])
@@ -120,7 +121,7 @@ def test_smoke_list_search_uninstall_theme(gui):
 def test_theme_reaches_open_dropdown(gui):
     gui.var["theme"].set("dark")
     gui.save_settings()
-    lb = gui.root.tk.eval(f"ttk::combobox::PopdownWindow {gui.kind}") + ".f.l"
+    lb = gui.root.tk.eval(f"ttk::combobox::PopdownWindow {gui.dev}") + ".f.l"
     assert gui.root.tk.call(lb, "cget", "-background") == app.THEMES["dark"]["field"]
 
 
@@ -150,9 +151,9 @@ def test_buttons_stay_disabled_while_another_task_runs(gui):
 def test_stale_package_list_dropped(gui):
     pending = []
     app.threading.Thread = lambda target, daemon=None: type("T", (), {"start": lambda s: pending.append(target)})()
-    gui.kind.set("Все")
+    gui.kindv.set("all")
     gui.load()
-    gui.kind.set("Пользовательские")  # user switched back before "Все" arrived
+    gui.kindv.set("user")  # user switched back before "Все" arrived
     pending.pop()()
     pump(gui)
     assert gui.tree.get_children() == ("com.user.app",)  # old list stays until the right one arrives
@@ -199,7 +200,7 @@ def test_confirm_wording(gui, monkeypatch):
     assert m1.startswith("Удалить выбранные приложения (1)?") and "«Восстановить»" in m1 and "«Включить»" not in m1
     assert m2.startswith("Отключить выбранные приложения (1)?") and "«Включить»" in m2 and "Восстановить" not in m2
     seen.clear()
-    gui.kind.set("Все")
+    gui.kindv.set("all")
     gui.load()
     pump(gui)
     gui.tree.selection_set(["com.user.app", "com.android.systemui"])
@@ -331,7 +332,7 @@ def test_everything_fits(gui, size, theme, font, lang):
             pump(gui)
             checks = [w for w in walk(gui.pages[page]) if w.winfo_class() in ("TCheckbutton", "TRadiobutton", "TLabel")]
             nav = [w for ws in gui.nav.values() for w in ws]
-            shown = [w for w in gui.btns + nav + [gui.count, gui.status, gui.state_lbl] + checks if w.winfo_ismapped()]
+            shown = [w for w in gui.btns + list(gui.tabs.values()) + nav + [gui.count, gui.status, gui.state_lbl] + checks if w.winfo_ismapped()]
             assert shown and all(w.winfo_ismapped() for w in nav)
             for b in shown:
                 assert b.winfo_width() >= b.winfo_reqwidth() and b.winfo_height() >= b.winfo_reqheight(), b.cget("text")
@@ -696,7 +697,7 @@ def test_settings_quiet_mode_still_warns_on_critical(gui):
     t = gui.t
     gui.var["quiet"].set(True)
     gui.save_settings()
-    gui.kind.set("Все")
+    gui.kindv.set("all")
     gui.load()
     pump(gui)
     gui.tree.selection_set("com.vendor.bloat")
@@ -848,7 +849,7 @@ def test_delta_update_network_error_russian(gui, monkeypatch):
 def test_language_switch_rebuilds_and_keeps_state(gui):
     t = gui.t
     gui.show("apps")
-    gui.kind.set("Все")
+    gui.kindv.set("all")
     gui.load()
     pump(gui)
     gui.addr.set("1.2.3.4")
@@ -860,7 +861,7 @@ def test_language_switch_rebuilds_and_keeps_state(gui):
         assert json.load(open(app.SETTINGS))["lang"] == "uz" and app.i18n.LANG == "uz"
         assert gui.nav["apps"][2].cget("text") == "Ilovalar" and gui.page == "settings"
         assert gui.serial() == "S" and gui.state_lbl.cget("text") == "● Ulangan" and gui.addr.get() == "1.2.3.4"
-        assert gui.kind.get() == "Hammasi" and len(gui.tree.get_children()) == 4
+        assert gui.kindv.get() == "all" and gui.tabs["all"].cget("text") == "Hammasi" and len(gui.tree.get_children()) == 4
         assert gui.tree.set("com.gone", "state") == "O'chirilgan"
         assert "Sozlamalar saqlandi." in gui.logbox.get("1.0", "end")  # log kept, new lines in Uzbek
         assert "Запуск ADB Manager" in gui.logbox.get("1.0", "end")
@@ -917,7 +918,7 @@ def test_ctrl_k_and_top_search(gui):
     assert gui.root.focus_get() is gui.search
     gui.q.set("vendor")  # typing on another page: the apps list is shown, filtered
     assert gui.page == "apps" and gui.tree.get_children() == ()  # user apps only
-    gui.kind.set("Все")
+    gui.kindv.set("all")
     gui.load()
     pump(gui)
     assert gui.tree.get_children() == ("com.vendor.bloat",)
@@ -1018,3 +1019,48 @@ def test_overview_device_card_after_rebuild_unauthorized(gui):
     gui.show_devices([("S", "unauthorized", "")])
     gui.rebuild()
     assert gui.ov["device"].cget("text") == "Нет разрешения"
+
+
+def test_apps_page_tabs_versions_size_select_menu(gui, monkeypatch):
+    tb = gui.t["table"]
+    tb["-s S shell dumpsys package packages | grep -E 'Package \\[|versionName='"] = (
+        True, "  Package [com.user.app] (1):\n    versionName=2.5.1\n  Package [com.gone] (2):\n    versionName=1.0\n")
+    tb["-s S shell pm path com.vendor.bloat"] = (True, "package:/data/app/b/base.apk\npackage:/data/app/b/split.apk\n")
+    tb["-s S shell stat -c %s /data/app/b/base.apk /data/app/b/split.apk"] = (True, "3000000\n500000\n")
+    gui.vers.clear()
+    gui.show("apps")
+    gui.tabs["all"].invoke()  # tab button: filter + reload
+    pump(gui)
+    assert gui.kindv.get() == "all" and str(gui.tabs["all"].cget("style")) == "SubSel.TButton"
+    assert gui.tree.set("com.user.app", "ver") == "2.5.1" and gui.tree.set("com.android.systemui", "ver") == ""
+    assert gui.count.cget("text") == "Выбрать все (4)"
+    assert "off" not in gui.tree.item("com.gone", "tags") and "gone" in gui.tree.item("com.gone", "tags")
+    # one selected row: its size is read once and shown
+    gui.tree.selection_set("com.vendor.bloat")
+    pump(gui)
+    assert gui.tree.set("com.vendor.bloat", "size") == "3.5 МБ" and gui.tree.set("com.vendor.bloat", "chk") == "☑"
+    n = len(gui.t["calls"])
+    gui.tree.selection_set(())
+    gui.tree.selection_set("com.vendor.bloat")
+    pump(gui)
+    assert len(gui.t["calls"]) == n  # cached
+    # select all / none
+    gui.allv.set(True)
+    gui.select_all()
+    pump(gui)
+    assert len(gui.tree.selection()) == 4 and {gui.tree.set(i, "chk") for i in gui.tree.get_children()} == {"☑"}
+    gui.tree.selection_remove("com.gone")
+    pump(gui)
+    assert not gui.allv.get()
+    # search finds the package name too
+    gui.q.set("bloat")
+    assert gui.tree.get_children() == ("com.vendor.bloat",)
+    # ⋮ menu holds every action and APK saving
+    labels = [gui.menu.entrycget(i, "label") for i in range(gui.menu.index("end") + 1) if gui.menu.type(i) == "command"]
+    assert labels == ["Удалить", "Восстановить", "Отключить", "Включить", "Сохранить APK"]
+    # installing an APK asks the versions again
+    monkeypatch.setattr(app.filedialog, "askopenfilenames", lambda **k: ("/x/a.apk",))
+    gui.vers["S"] = {}
+    gui.install()
+    pump(gui)
+    assert gui.vers["S"].get("com.user.app") == "2.5.1"

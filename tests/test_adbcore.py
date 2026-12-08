@@ -424,3 +424,17 @@ def test_ls_parses_toybox_and_quotes_path(monkeypatch):
     core.push("S", "C:\\a b.txt", "/sdcard/Download")
     core.pull("S", "/sdcard/x y.txt", "C:\\out")
     assert calls[-2:] == [["-s", "S", "push", "C:\\a b.txt", "/sdcard/Download/"], ["-s", "S", "pull", "/sdcard/x y.txt", "C:\\out"]]
+
+
+def test_versions_and_apk_size(monkeypatch):
+    calls = []
+    out = {"dumpsys package packages | grep -E 'Package \\[|versionName='":
+           (True, "  Package [com.a] (1):\n    versionName=1.2.3\n  Package [com.b] (2):\n  Package [com.c] (3):\n"
+                  "    versionName=9\n  Package [com.a] (4):\n    versionName=0.9\n"),
+           "pm path com.a": (True, "package:/data/app/a b/base.apk\npackage:/data/app/a b/split_x.apk"),
+           "stat -c %s '/data/app/a b/base.apk' '/data/app/a b/split_x.apk'": (True, "1000\n234\n")}
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or out.get(" ".join(args[3:]), (False, "err")))
+    assert core.versions("S") == {"com.a": "1.2.3", "com.c": "9"}  # hidden system copy of com.a ignored
+    assert core.apk_size("S", "com.a") == 1234 and core.apk_size("S", "com.none") is None
+    out["dumpsys package packages | grep -E 'Package \\[|versionName='"] = (False, "error: closed")
+    assert core.versions("S") == {}

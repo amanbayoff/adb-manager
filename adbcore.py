@@ -170,6 +170,30 @@ def backup(serial, pkg, folder):
     return good, "\n".join(outs), saved
 
 
+def versions(serial):
+    """{package: versionName} from one dumpsys call, filtered on the phone ({} if it fails)."""
+    ok, out = run(["-s", serial, "shell", "dumpsys package packages | grep -E 'Package \\[|versionName='"], timeout=60)
+    res, pkg = {}, None
+    for line in out.splitlines() if ok else []:
+        m = re.search(r"Package \[([^\]]+)\]", line)
+        if m:
+            pkg = m.group(1)
+        elif pkg and "versionName=" in line:
+            res.setdefault(pkg, line.split("versionName=", 1)[1].strip())  # first: the installed one
+    return res
+
+
+def apk_size(serial, pkg):
+    """Bytes of the app's APK files (split parts too), or None."""
+    ok, out = run(["-s", serial, "shell", "pm", "path", pkg], timeout=30)
+    paths = [l[8:].strip() for l in out.splitlines() if l.startswith("package:")]
+    if not paths:
+        return None
+    ok, out = run(["-s", serial, "shell", "stat -c %s " + " ".join(shlex.quote(p) for p in paths)], timeout=30)
+    sizes = [int(x) for x in out.split() if x.isdigit()]
+    return sum(sizes) if ok and len(sizes) == len(paths) else None
+
+
 def is_critical(pkg):
     return pkg in CRITICAL or pkg.startswith("com.android.providers.")
 

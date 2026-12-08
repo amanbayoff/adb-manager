@@ -70,6 +70,7 @@ def system_dark():
 class App:
     def __init__(self, root):
         self.root, self.pkgs, self.devs, self.busy, self.loglines = root, [], [], 0, []
+        self.vers, self.sizes = {}, {}  # per phone: {serial: {pkg: version}}, {(serial, pkg): bytes}
         self.hint, self.page, self.sub, self.info_for, self.rec, self.logproc = "", "overview", "general", None, None, None
         root.title(f"ADB Manager {core.VERSION}")
         root.geometry("920x640")
@@ -202,7 +203,7 @@ class App:
         """Language, theme or accent changed: new widgets, same state."""
         self.stop_logcat()
         i = self.dev.current()
-        keep = (self.q.get(), self.kind.current(), self.out.get("1.0", "end-1c"), self.addr.get(), self.page,
+        keep = (self.q.get(), self.kindv.get(), self.out.get("1.0", "end-1c"), self.addr.get(), self.page,
                 self.devs[i][0] if 0 <= i < len(self.devs) else None, self.mode.get())
         self.hint = self.device_hint() if core.ADB else t("adb.missing")  # old text is in the old language
         self.info_for = None  # the new info label is empty: load it again
@@ -213,7 +214,7 @@ class App:
         q, kind, out, addr, page, cur, mode = keep
         self.mode.set(mode)
         self.run_btn.config(text=t("start" if mode == "logcat" else "run"))
-        self.kind.current(kind)
+        self.kindv.set(kind)
         self.out.insert("end", out)
         self.addr.set(addr)
         self.show_devices(self.devs, load=False, old=cur)
@@ -414,35 +415,119 @@ class App:
     def build_apps(self, pg):
         bar = ttk.Frame(pg)
         bar.pack(fill="x")
-        ttk.Label(bar, text=t("show")).pack(side="left")
-        self.kind = ttk.Combobox(bar, state="readonly", values=[t("kind." + k) for k in KINDS], width=17)
-        self.kind.current(0)
-        self.kind.pack(side="left", padx=4)
-        self.kind.bind("<<ComboboxSelected>>", lambda e: self.load())
-        self.count = ttk.Label(bar, text="", style="Dim.TLabel")
-        self.count.pack(side="right")
+        self.kindv = tk.StringVar(value=KINDS[0])
+        self.tabs = {}
+        for k in KINDS:
+            self.tabs[k] = ttk.Button(bar, text=t("kind." + k), style="Sub.TButton", width=0,
+                                      command=lambda k=k: (self.kindv.set(k), self.load()))
+        bar.bind("<Configure>", lambda e: self.flow(bar, list(self.tabs.values()), e.width))
+        self.kindv.trace_add("write", lambda *a: self.paint_tabs())
 
-        acts = ttk.Frame(pg, padding=(0, 6, 0, 0))  # two rows: one row does not fit in 700 px
+        bar2 = ttk.Frame(pg, padding=(0, 6, 0, 0))
+        bar2.pack(fill="x")
+        self.btn(bar2, t("apk.install"), self.install, "Accent.TButton").pack(side="right")
+        self.btn(bar2, t("apk.save"), self.backup).pack(side="right", padx=4)
+        self.allv = tk.BooleanVar()
+        self.count = ttk.Checkbutton(bar2, text=t("apps.all", n=0), variable=self.allv, command=self.select_all)
+        self.count.pack(side="left")
+
+        acts = ttk.Frame(pg, padding=(0, 6, 0, 0))
         acts.pack(side="bottom", fill="x")
         for key in ACTIONS:
             self.btn(acts, t("act." + key), lambda k=key: self.do(k),
                      "Danger.TButton" if key == "uninstall" else "TButton").pack(side="left", padx=(0, 4))
-        apk = ttk.Frame(pg, padding=(0, 6, 0, 0))
-        apk.pack(side="bottom", fill="x", before=acts)
-        self.btn(apk, t("apk.install"), self.install, "Accent.TButton").pack(side="left", padx=(0, 4))
-        self.btn(apk, t("apk.save"), self.backup).pack(side="left")
 
         mid = ttk.Frame(pg, padding=(0, 8, 0, 0))
         mid.pack(fill="both", expand=True)
-        self.tree = ttk.Treeview(mid, columns=("pkg", "type", "state"), show="headings", selectmode="extended")
-        for col, key, w in (("pkg", "col.app", 220), ("type", "col.type", 150), ("state", "col.state", 90)):
-            self.tree.heading(col, text=t(key))
-            self.tree.column(col, width=w, minwidth=60, stretch=col == "pkg")
+        cols = (("chk", "", 26), ("name", "col.name", 80), ("pkg", "col.pkg", 100), ("ver", "col.ver", 60),
+                ("size", "col.size", 56), ("state", "col.state", 84), ("act", "", 26))  # fits 700 px; name/pkg grow
+        self.tree = ttk.Treeview(mid, columns=[c for c, _, _ in cols], show="headings", selectmode="extended")
+        for col, key, w in cols:
+            self.tree.heading(col, text=t(key) if key else "")
+            self.tree.column(col, width=w, minwidth=24 if not key else 40, stretch=col in ("name", "pkg"),
+                             anchor="center" if col in ("chk", "act") else "w")
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
         self.tree.tag_configure("crit", foreground=self.c["err"])
+        self.tree.tag_configure("off", foreground=self.c["warn"])
+        self.tree.tag_configure("gone", foreground=self.c["dim"])
+        self.tree.bind("<<TreeviewSelect>>", lambda e: self.on_select())
+        self.tree.bind("<Button-1>", self.on_tree_click, add="+")
+        self.tree.bind("<Button-3>", self.app_menu)
+        self.menu = tk.Menu(self.root, tearoff=0)
+        for key in ACTIONS:
+            self.menu.add_command(label=t("act." + key), command=lambda k=key: self.do(k))
+        self.menu.add_separator()
+        self.menu.add_command(label=t("apk.save"), command=self.backup)
+        self.paint_tabs()
+
+    @staticmethod
+    def flow(parent, ws, width):
+        """Lay widgets out left to right, wrapping to a new row when the next one does not fit."""
+        x = row = col = 0
+        for w in ws:
+            if col and x + w.winfo_reqwidth() > width:
+                x, row, col = 0, row + 1, 0
+            w.grid(row=row, column=col, sticky="w")
+            x, col = x + w.winfo_reqwidth(), col + 1
+
+    def paint_tabs(self):
+        for k, b in self.tabs.items():
+            b.configure(style="SubSel.TButton" if k == self.kindv.get() else "Sub.TButton")
+
+    def select_all(self):
+        kids = self.tree.get_children()
+        self.tree.selection_set(kids if self.allv.get() else ())
+
+    def on_select(self):
+        sel, kids = set(self.tree.selection()), self.tree.get_children()
+        for i in kids:
+            self.tree.set(i, "chk", "☑" if i in sel else "☐")
+        self.allv.set(bool(kids) and len(sel) == len(kids))
+        if len(sel) == 1:
+            self.load_size(next(iter(sel)))
+
+    def on_tree_click(self, e):
+        col = self.tree.identify_column(e.x)
+        row = self.tree.identify_row(e.y)
+        if not row or self.tree.identify_region(e.x, e.y) != "cell":
+            return
+        if col == "#1":  # the check box: toggle this row, keep the others
+            self.tree.selection_toggle(row)
+            return "break"
+        if col == "#%d" % len(self.tree["columns"]):  # ⋮
+            self.app_menu(e)
+            return "break"
+
+    def app_menu(self, e):
+        row = self.tree.identify_row(e.y)
+        if row and row not in self.tree.selection():
+            self.tree.selection_set(row)
+        if self.tree.selection():
+            self.menu.tk_popup(e.x_root, e.y_root)
+
+    def load_size(self, pkg):
+        """Size of one selected app, asked once per phone (it costs two adb calls)."""
+        s = self.serial()
+        if not s or (s, pkg) in self.sizes:
+            return
+        self.sizes[(s, pkg)] = None  # asked: don't ask again while it runs
+
+        def work():
+            n = core.apk_size(s, pkg)
+            self.later(self.show_size, s, pkg, n)
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_size(self, s, pkg, n):
+        self.sizes[(s, pkg)] = n
+        if s == self.serial() and self.tree.exists(pkg):
+            self.tree.set(pkg, "size", self.size_text(s, pkg))
+
+    def size_text(self, s, pkg):
+        n = self.sizes.get((s, pkg))
+        return "" if n is None else t("mb", n=n / 1e6)
 
     def build_mirror(self, pg):
         ttk.Label(pg, text=t("nav.mirror"), font=self.fonts["h2"]).pack(anchor="w")
@@ -871,10 +956,17 @@ class App:
     def load(self):
         s = self.serial()
         if s:
-            kind = KINDS[self.kind.current()]
-            # drop the result if the user switched filter/device meanwhile
-            self.task(lambda: core.packages(s, kind), lambda r: self.set_pkgs(r) if (
-                self.serial(), KINDS[self.kind.current()]) == (s, kind) else None)
+            kind = self.kindv.get()
+            vers = self.vers.get(s)
+
+            def work():
+                return core.packages(s, kind), vers if vers is not None else core.versions(s)
+
+            def done(r):
+                self.vers[s] = r[1]
+                if (self.serial(), self.kindv.get()) == (s, kind):  # the user switched filter/device meanwhile
+                    self.set_pkgs(r[0])
+            self.task(work, done)
 
     def set_pkgs(self, pkgs):
         self.pkgs = pkgs
@@ -884,21 +976,26 @@ class App:
         q = self.q.get().strip().lower()
         sel, top = self.tree.selection(), self.tree.yview()[0]  # keep them across reloads
         self.tree.delete(*self.tree.get_children())
+        s = self.serial()
+        vers = self.vers.get(s, {})
         n = 0
         for p in self.pkgs:
-            label = f"{core.app_name(p['name'])} ({p['name']})"
-            if q and q not in label.lower():
+            pkg = p["name"]
+            name = core.app_name(pkg)
+            if q and q not in f"{name} {pkg}".lower():
                 continue
+            crit = core.is_critical(pkg)
             state = t("st.removed" if p["removed"] else "st.disabled" if p["disabled"] else "st.enabled")
-            kind = t("type.system" if p["system"] else "type.user")
-            if core.is_critical(p["name"]):
-                kind += t("type.crit")
-            self.tree.insert("", "end", iid=p["name"], values=(label, kind, state),
-                             tags=("crit",) if core.is_critical(p["name"]) else ())
+            if crit:
+                state += t("type.crit")
+            tags = ("crit",) if crit else ("gone",) if p["removed"] else ("off",) if p["disabled"] else ()
+            self.tree.insert("", "end", iid=pkg, tags=tags,
+                             values=("☐", name, pkg, vers.get(pkg, ""), self.size_text(s, pkg), state, "⋮"))
             n += 1
-        self.count.config(text=t("apps.count", n=n))
+        self.count.config(text=t("apps.all", n=n))
         self.tree.selection_set([i for i in sel if self.tree.exists(i)])
         self.tree.yview_moveto(top)
+        self.on_select()
 
     # --- actions ---
     def do(self, key):
@@ -950,6 +1047,7 @@ class App:
                 self.result(f"{t('title.install')} {name}", ok, out)
                 fails += [] if ok else [(name, out)]
             return fails
+        self.vers.pop(s, None)  # new apps: ask the versions again
         self.task(work, lambda fails: self.report(t("title.apk"), fails), busy=t("title.apk"))
 
     def backup(self):

@@ -153,6 +153,16 @@ def main(a):
         for i in range(100000):
             print(f"12-08 10:00:{i % 60:02d}.000  1234  1234 {'EIW'[i % 3]} FakeTag: line {i}", flush=True); time.sleep(0.2)
         return 0
+    if a[:1] == ["shell"] and len(a) == 2 and a[1].startswith("dumpsys package packages"):  # versions
+        for p, v in st.items():
+            if v["installed"]:
+                print(f"  Package [{p}] (1a2b3c):\n    versionCode=100 minSdk=24\n    versionName={len(p) % 9 + 1}.{len(p) % 4}.{len(p)}")
+        return 0
+    if a[:1] == ["shell"] and len(a) == 2 and a[1].startswith("stat -c %s "):  # APK sizes
+        import shlex
+        for f in shlex.split(a[1])[3:]:
+            print(len(f) * 1234567)
+        return 0
     if a[:3] == ["shell", "dumpsys", "battery"]:
         print("Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  status: 2\n  level: 82\n  scale: 100"); return 0
     if a[:2] == ["shell", "df"]:
