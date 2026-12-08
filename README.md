@@ -82,9 +82,22 @@ Ilova faqat joriy foydalanuvchi uchun o'chiriladi, telefon xotirasidan butunlay 
 
 Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizmatlari, klaviatura, `com.android.providers.*` va boshqalar) telefon ishlashi uchun zarur. Ro'yxatda ular qizil rangda ko'rsatiladi. Ularni o'chirsangiz yoki muzlatsangiz, telefon **yuklanmay qolishi** (bootloop) mumkin — tanlanganlar orasida shunday ilova bo'lsa, dastur darhol "ВНИМАНИЕ" ogohlantirishini chiqaradi (standart javob — **Нет**). Nima qilayotganingizni bilmasangiz, ularga tegmang. Barcha amallar o'z xavf-xataringizga.
 
+## Настройки
+
+- **Проверять обновления при запуске**, **Проверить сейчас**.
+- **Тёмная тема** (birlamchi) yoki kunduzgi.
+- **Размер шрифта** (8–16) va **Прозрачность окна** (50–100%, Windows'da ishlaydi).
+- **Тихий режим**: oddiy ilovalarni o'chirish va muzlatishda tasdiq so'ralmaydi. Muhim tizim ilovalari, qayta yuklash va ekran o'lchami baribir tasdiq so'raydi.
+- **adb**: dastur papkasidagi yoki tizimdagi (PATH) adb.
+- **Останавливать adb при выходе**: dastur yopilganda `adb kill-server`.
+- **Сохранять историю Wi‑Fi**, **Очистить историю**.
+- O'zgarishlar **Сохранить** bosilganda qo'llanadi; **Сброс** hammasini boshlang'ich holatga qaytaradi (Wi‑Fi tarixi va tezkor buyruqlar qoladi).
+
+**О программе** bo'limida versiya, litsenziya (MIT, `LICENSE` fayli) va GitHub havolasi bor. Barcha funksiyalar bepul va ochiq.
+
 ## Log va sozlamalar
 
-`adb-manager.log` (amallar tarixi) va `settings.json` (mavzu, Wi‑Fi tarixi) dastur papkasida saqlanadi. Agar u papkaga yozib bo'lmasa (masalan, `C:\Program Files`), ular `%APPDATA%\adb-manager` papkasiga yoziladi (Windows'da Win+R → `%APPDATA%\adb-manager`).
+`adb-manager.log` (amallar tarixi) va `settings.json` (sozlamalar, Wi‑Fi tarixi, tezkor buyruqlar) dastur papkasida saqlanadi. Agar u papkaga yozib bo'lmasa (masalan, `C:\Program Files`), ular `%APPDATA%\adb-manager` papkasiga yoziladi (Windows'da Win+R → `%APPDATA%\adb-manager`).
 
 ## Yangilash
 

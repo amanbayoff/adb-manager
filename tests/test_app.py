@@ -109,8 +109,9 @@ def test_smoke_list_search_uninstall_theme(gui):
     assert not t["asks"] and ["-s", "S", "shell", "cmd", "package", "install-existing", "com.gone"] in t["calls"]
 
     assert gui.logbox.cget("bg") == app.THEMES["dark"]["field"]  # dark is the default
-    gui.toggle_theme()
-    assert json.load(open(app.SETTINGS))["theme"] == "light"
+    gui.var["dark"].set(False)
+    gui.save_settings()
+    assert json.load(open(app.SETTINGS))["dark"] is False
     assert gui.logbox.cget("bg") == app.THEMES["light"]["field"]
     assert gui.style.lookup("Treeview", "background") == app.THEMES["light"]["field"]
     assert str(gui.btns[0].instate(["!disabled"]))
@@ -118,7 +119,8 @@ def test_smoke_list_search_uninstall_theme(gui):
 
 def test_theme_reaches_open_dropdown(gui):
     lb = gui.root.tk.eval(f"ttk::combobox::PopdownWindow {gui.kind}") + ".f.l"
-    gui.toggle_theme()
+    gui.var["dark"].set(False)
+    gui.save_settings()
     assert gui.root.tk.call(lb, "cget", "-background") == app.THEMES["light"]["field"]
 
 
@@ -306,7 +308,7 @@ def test_dark_scrollbars(gui):
 @pytest.mark.parametrize("theme", ["dark", "light"])
 @pytest.mark.parametrize("size", ["920x640", "700x480"])
 def test_everything_fits(gui, size, theme):
-    gui.cfg["theme"] = theme
+    gui.cfg["dark"] = theme == "dark"
     gui.apply_theme()
     gui.status.config(text="Нет разрешения: подтвердите запрос на экране телефона и нажмите «Обновить».")
     gui.root.geometry(size)
@@ -314,7 +316,10 @@ def test_everything_fits(gui, size, theme):
         gui.show(page)
         pump(gui)
         r = gui.root
-        shown = [w for w in gui.btns + list(gui.nav.values()) + [gui.count, gui.status, gui.state_lbl]
+        def walk(w):
+            return [w] + [d for c in w.winfo_children() for d in walk(c)]
+        checks = [w for w in walk(gui.pages[page]) if w.winfo_class() in ("TCheckbutton", "TRadiobutton")]
+        shown = [w for w in gui.btns + list(gui.nav.values()) + [gui.count, gui.status, gui.state_lbl] + checks
                  if w.winfo_ismapped()]
         assert shown and all(gui.nav[p].winfo_ismapped() for p in app.SECTIONS)
         for b in shown:
@@ -339,8 +344,8 @@ def test_wifi_connect_history(gui):
     gui.connect()
     pump(gui)
     assert t["infos"][-1][0] == "error" and gui.cfg["history"] == ["1.2.3.4"]
-    gui.keep.set(False)
-    gui.set_keep()
+    gui.var["keep_history"].set(False)
+    gui.save_settings()
     gui.addr.set("1.2.3.4")
     gui.cfg["history"] = []
     gui.connect()
@@ -384,7 +389,8 @@ def test_checkbutton_accent_and_settings_save_error_logged(gui):
     assert gui.style.lookup("TCheckbutton", "indicatorbackground", ["selected"]) == app.THEMES["dark"]["sel"]
     os.remove(app.SETTINGS) if os.path.exists(app.SETTINGS) else None
     os.mkdir(app.SETTINGS)  # cannot be written
-    gui.toggle_theme()
+    gui.var["dark"].set(False)
+    gui.save_settings()
     pump(gui)
     assert "Не удалось сохранить настройки" in gui.logbox.get("1.0", "end")
 
@@ -393,7 +399,7 @@ def test_state_colors_and_light_contrast(gui):
     assert gui.state_lbl.cget("style") == "StateOk.TLabel"
     gui.show_devices([("X9", "unauthorized", "")])
     assert gui.state_lbl.cget("style") == "State.TLabel"
-    gui.cfg["theme"] = "light"
+    gui.cfg["dark"] = False
     gui.apply_theme()
     assert gui.style.lookup("Link.TLabel", "foreground") == app.THEMES["light"]["acc"] != app.THEMES["light"]["sel"]
 
@@ -664,3 +670,66 @@ def test_console_timeout_message_and_scroll_kept(gui):
     gui.write_out("new")
     pump(gui)
     assert gui.out.yview()[0] == 0  # reading old lines: no jump to the end
+
+
+def test_settings_quiet_mode_still_warns_on_critical(gui):
+    t = gui.t
+    gui.var["quiet"].set(True)
+    gui.save_settings()
+    gui.kind.set("Все")
+    gui.load()
+    pump(gui)
+    gui.tree.selection_set("com.vendor.bloat")
+    gui.do("uninstall")
+    pump(gui)
+    assert not t["asks"] and ["-s", "S", "shell", "pm", "uninstall", "-k", "--user", "0", "com.vendor.bloat"] in t["calls"]
+    gui.tree.selection_set("com.android.systemui")
+    t["answers"][:] = [False]
+    gui.do("disable")
+    assert "ВНИМАНИЕ" in t["asks"][0]
+
+
+def test_settings_font_alpha_adb_reset(gui, monkeypatch):
+    t = gui.t
+    gui.var["font_size"].set(12)
+    gui.var["alpha"].set(80)
+    monkeypatch.setattr(app.shutil, "which", lambda n: "/usr/bin/adb")
+    gui.var["adb"].set("path")
+    gui.save_settings()
+    pump(gui)
+    assert app.tkfont.nametofont("TkDefaultFont").cget("size") == 12
+    assert core.ADB == "/usr/bin/adb" and "adb: /usr/bin/adb" in gui.logbox.get("1.0", "end")
+    saved = json.load(open(app.SETTINGS))
+    assert saved["font_size"] == 12 and saved["alpha"] == 80 and saved["adb"] == "path"
+    t["answers"][:] = [True]
+    gui.cfg["history"] = ["1.2.3.4"]
+    gui.reset_settings()
+    saved = json.load(open(app.SETTINGS))
+    assert all(saved[k] == v for k, v in app.DEFAULTS.items()) and saved["history"] == ["1.2.3.4"]
+    assert core.ADB == "/fake/adb"
+
+
+def test_settings_kill_adb_on_close_and_no_auto_update(gui, monkeypatch):
+    t = gui.t
+    gui.var["kill_adb"].set(True)
+    gui.save_settings()
+    root = gui.root
+    gui.root = type("R", (), {"destroy": lambda s: None})()
+    gui.close()
+    gui.root = root
+    assert t["calls"][-1] == ["kill-server"]
+    gui.var["auto_update"].set(False)
+    gui.save_settings()
+    checked = []
+    monkeypatch.setattr(app.App, "auto_update", lambda self: checked.append(1))
+    app.App(tk.Toplevel(root))
+    assert not checked
+
+
+@pytest.mark.parametrize("old,dark", [({"theme": "light"}, False), ({"theme": "dark"}, True), ({}, True),
+                                      ({"font_size": "big", "dark": "yes"}, True)])
+def test_settings_from_old_or_broken_file(gui, old, dark):
+    with open(app.SETTINGS, "w", encoding="utf-8") as f:
+        json.dump(old, f)
+    a = app.App(tk.Toplevel(gui.root))  # must not crash
+    assert a.cfg["dark"] is dark and a.var["dark"].get() is dark and a.cfg.get("font_size", 9) == app.DEFAULTS["font_size"]

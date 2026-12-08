@@ -56,6 +56,8 @@ def main(a):
             print(f"{SERIAL}               offline usb:1-1 transport_id:1")
         print()
         return 0
+    if a[:1] == ["kill-server"]:
+        return 0
     if a[:1] == ["connect"]:  # only 192.168.* answers
         print(f"connected to {a[1]}" if a[1].startswith("192.168.") else f"cannot connect to {a[1]}: Connection timed out")
         return 0

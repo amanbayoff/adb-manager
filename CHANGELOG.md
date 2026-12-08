@@ -10,6 +10,8 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - Ro'yxatda va tasdiq oynalarida ilova nomi: "Nom (paket)"; qidiruv nom bo'yicha ham ishlaydi.
 - "Инструменты" bo'limi: qurilma ma'lumotlari (model, seriya, CPU, ABI, Android, ROM), skrinshot, ekranni videoga yozish, qayta yuklash (oddiy/Recovery/Bootloader, tasdiq bilan), ovoz/quvvat/kamera tugmalari, ekran o'lchamini o'zgartirish va tiklash (tasdiq bilan), scrcpy topilsa ekranni boshqarish.
 - "Консоль" bo'limi: Shell, jonli LogCat (filtr bilan), Fastboot (topilsa; xavfli buyruqlardan oldin ogohlantirish), tezkor buyruqlar ro'yxati (qo'shish/o'chirish, saqlanadi), qidiruv, tozalash, nusxalash.
+- "Настройки" bo'limi: yangilanishni avtomatik tekshirish, mavzu, shrift o'lchami, oyna shaffofligi, "Тихий режим" (muhim ilovalar, qayta yuklash va ekran o'lchami baribir tasdiq so'raydi), adb manbai (papka yoki PATH), chiqishda `adb kill-server`, "Сохранить" va "Сброс".
+- "О программе": versiya, MIT litsenziya (`LICENSE` fayli), GitHub havolasi.
 - `ai/PROGRESS.md`: uzoq ishning jarayoni yoziladi, yangi sessiya shu yerdan davom etadi.
 ### O'zgardi
 - Maslahatchi jurnalni o'zi yozadi (ko'rsatma versiyasi 3); faylni qo'lda almashtirish shart emas.
