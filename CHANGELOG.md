@@ -3,6 +3,8 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+
+## [1.1.0] - 2026-12-08
 ### Qo'shildi
 - Yangi interfeys: chap yon panel (qurilma holati, tanlash, "Обновить", Wi‑Fi ulanish) va bo'limlar "Приложения", "Инструменты", "Консоль", "Настройки", "О программе"; yuqori menyu olib tashlandi.
 - Yangi ranglar: tungi mavzu birlamchi, bitta to'q sariq aksent; qurilma holati rangda ko'rinadi.
