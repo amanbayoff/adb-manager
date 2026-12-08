@@ -12,7 +12,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - "Консоль" bo'limi: Shell, jonli LogCat (filtr bilan), Fastboot (topilsa; xavfli buyruqlardan oldin ogohlantirish), tezkor buyruqlar ro'yxati (qo'shish/o'chirish, saqlanadi), qidiruv, tozalash, nusxalash.
 - "Настройки" bo'limi: yangilanishni avtomatik tekshirish, mavzu, shrift o'lchami, oyna shaffofligi, "Тихий режим" (muhim ilovalar, qayta yuklash va ekran o'lchami baribir tasdiq so'raydi), adb manbai (papka yoki PATH), chiqishda `adb kill-server`, "Сохранить" va "Сброс".
 - "О программе": versiya, MIT litsenziya (`LICENSE` fayli), GitHub havolasi.
-- Delta yangilanish: faqat o'zgargan bo'laklar yuklanadi (release'da `adb-manager.exe.json` manifesti, SHA-256 tekshiruvi, uzilsa davom etadi, yangi versiya ishga tushmasa eski versiya qaytariladi, progress bar). Manifest bo'lmasa butun fayl yuklanadi.
+- Delta yangilanish: faqat o'zgargan bo'laklar yuklanadi (release'da `adb-manager.exe.json` manifesti, SHA-256 tekshiruvi, uzilsa davom etadi, yangi versiya ishga tushmasa eski versiya qaytariladi, progress bar). Manifest bo'lmasa butun fayl yuklanadi. Manifest qiymatlari tekshiriladi; dastur papkasiga yozib bo'lmasa (masalan, Program Files) tushunarli xato chiqadi va joriy versiya buzilmaydi; o'chirishda yangilanish keshi va `.old` fayli ham o'chiriladi.
 - Yangilangandan keyin bir marta ruscha "Что нового" oynasi chiqadi.
 - `ai/PROGRESS.md`: uzoq ishning jarayoni yoziladi, yangi sessiya shu yerdan davom etadi.
 ### O'zgardi

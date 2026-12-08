@@ -9,6 +9,7 @@ CLI for CI:  python updater.py manifest dist/adb-manager.exe dist/adb-manager.ex
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -75,8 +76,16 @@ def _open(url, start=None, end=None, timeout=60):
 def fetch_manifest(url):
     with _open(url, timeout=30) as r:
         m = json.loads(r.read(5_000_000))
-    if not (isinstance(m, dict) and isinstance(m.get("chunks"), list) and len(m.get("sha256", "")) == 64):
-        raise ValueError("Повреждённый манифест обновления")
+    try:  # untrusted input: chunks must tile the file, ids are hex (they become file names in the cache)
+        pos = 0
+        for o, n, cid in m["chunks"]:
+            if o != pos or not 0 < n <= MAX or not re.fullmatch("[0-9a-f]{32}", cid):
+                raise ValueError
+            pos += n
+        if pos != m["size"] or not re.fullmatch("[0-9a-f]{64}", m["sha256"]):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("Повреждённый манифест обновления") from None
     return m
 
 
@@ -109,7 +118,10 @@ def download(url, need, cache, progress=None):
             if r.status == 200:  # server ignored Range: skip to our part of the whole file
                 skip = start
                 while skip:
-                    skip -= len(r.read(min(skip, 1 << 20)))
+                    b = r.read(min(skip, 1 << 20))
+                    if not b:  # body shorter than expected: the size check below reports it
+                        break
+                    skip -= len(b)
             for o, n, cid in run:
                 b = r.read(n)
                 if len(b) != n or digest(b) != cid:
@@ -140,13 +152,25 @@ def install(exe, data, selftest=True):
     """Swap the running exe (Windows allows renaming it), self-test the new one, roll back on failure."""
     exe = os.path.abspath(exe)  # a bare name would be looked up in PATH when started
     new, old = exe + ".new", exe + ".old"
-    with open(new, "wb") as f:
-        f.write(data)
-    shutil.copymode(exe, new)  # keep the executable bit (non-Windows)
-    if os.path.exists(old):
-        os.remove(old)
-    os.replace(exe, old)
-    os.replace(new, exe)
+    try:  # read-only folder (Program Files), full disk, old copy still running: keep the current exe
+        with open(new, "wb") as f:
+            f.write(data)
+        shutil.copymode(exe, new)  # keep the executable bit (non-Windows)
+        if os.path.exists(old):
+            os.remove(old)
+        os.replace(exe, old)
+        try:
+            os.replace(new, exe)
+        except OSError:
+            os.replace(old, exe)
+            raise
+    except OSError as e:
+        try:
+            os.remove(new)
+        except OSError:
+            pass
+        raise RuntimeError(f"Не удалось заменить файл программы ({e}). Проверьте свободное место и права на папку "
+                           f"{os.path.dirname(exe)} или переместите программу в другую папку.") from None
     if selftest:
         try:
             ok = subprocess.run([exe, "--selftest"], timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
