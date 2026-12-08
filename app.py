@@ -212,14 +212,15 @@ class App:
         self.stop_logcat()
         i = self.dev.current()
         keep = (self.q.get(), self.kindv.get(), self.out.get("1.0", "end-1c"), self.addr.get(), self.page,
-                self.devs[i][0] if 0 <= i < len(self.devs) else None, self.mode.get())
+                self.devs[i][0] if 0 <= i < len(self.devs) else None, self.mode.get(), self.tools_nb.index("current"))
         self.hint = self.device_hint() if core.ADB else t("adb.missing")  # old text is in the old language
         self.info_for = self.files_for = None  # the new info label and file table are empty: load them again
         for w in self.root.winfo_children():
             if not isinstance(w, tk.Toplevel):
                 w.destroy()
         self.build()
-        q, kind, out, addr, page, cur, mode = keep
+        q, kind, out, addr, page, cur, mode, tab = keep
+        self.tools_nb.select(tab)  # theme toggle on the Terminal or Info tab stays there
         self.mode.set(mode)
         self.run_btn.config(text=t("start" if mode == "logcat" else "run"))
         self.kindv.set(kind)

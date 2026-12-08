@@ -1275,3 +1275,10 @@ def test_tools_tabs_wake_cache_dump_and_journal_logcat(gui, monkeypatch, tmp_pat
     gui.open_logcat()
     pump(gui)
     assert gui.page == "tools" and gui.tools_nb.index("current") == 3 and gui.mode.get() == "logcat"
+
+
+def test_rebuild_keeps_tools_tab(gui):
+    gui.open_logcat()
+    gui.toggle_theme()  # the theme button works on every page: the Terminal tab must stay open
+    pump(gui)
+    assert gui.page == "tools" and gui.tools_nb.index("current") == 3 and gui.mode.get() == "logcat"
