@@ -4,7 +4,7 @@ Windows uchun oddiy dastur: telefoningizdagi Android ilovalarini kompyuter orqal
 
 Nima qila oladi:
 - ulangan telefonni va uning holatini ko'rsatadi (ulangan / ruxsat berilmagan / offline); Wi‑Fi orqali ulanish va ulanish tarixi;
-- ilovalar ro'yxati "Nom (paket)" ko'rinishida: foydalanuvchi, tizim, o'chirilgan (muzlatilgan), olib tashlangan yoki hammasi; nomi bo'yicha qidiruv;
+- ilovalar jadvali: nomi, paketi, versiyasi, hajmi (bitta ilova tanlanganda), holati; vkladkalar: foydalanuvchi, tizim, o'chirilgan (muzlatilgan), olib tashlangan yoki hammasi; nomi yoki paketi bo'yicha qidiruv;
 - tanlangan ilovalarni **o'chirish** (`pm uninstall --user 0`), **qaytarish**, **muzlatish** (o'chirib qo'yish) va **yoqish**;
 - APK faylni telefonga **o'rnatish** (bir nechta fayl yoki split APK ham) va ilovaning APK nusxasini kompyuterga **saqlash**;
 - har bir amal ekrandagi log paneliga va `adb-manager.log` fayliga yoziladi (pastda qarang: [Log va sozlamalar](#log-va-sozlamalar));
@@ -40,9 +40,9 @@ Chap panelda bo'limlar: **Обзор**, **Устройства**, **Прилож
 **Обзор** (boshlang'ich bo'lim): qurilma holati, Android versiyasi, batareya va xotira kartochkalari, qurilma ma'lumoti (model, seriya, Android, ROM, USB yoki Wi‑Fi), tezkor amallar va so'nggi amallar ro'yxati (**Все** — to'liq jurnal).
 
 1. Yuqoridagi ro'yxatdan qurilmani tanlang (bitta bo'lsa o'zi tanlanadi) yoki **Устройства** bo'limida qatorni bosing.
-2. **Приложения** bo'limida **Показать** ro'yxatidan turini tanlang, yuqoridagi qidiruvga nomning bir qismini yozing.
-3. Ro'yxatdan bir yoki bir nechta ilovani belgilang (Ctrl/Shift bilan).
-4. Kerakli tugmani bosing: **Удалить**, **Восстановить**, **Отключить**, **Включить**, **Установить APK**, **Сохранить APK**.
+2. **Приложения** bo'limida yuqoridagi vkladkadan turini tanlang (**Пользовательские**, **Системные**, **Отключённые**, **Удалённые**, **Все**), qidiruvga nom yoki paketning bir qismini yozing.
+3. Ro'yxatdan bir yoki bir nechta ilovani belgilang: qatordagi ☐ ni bosing, Ctrl/Shift bilan yoki **Выбрать все**.
+4. Kerakli tugmani bosing: **Удалить**, **Восстановить**, **Отключить**, **Включить**, **Установить APK**, **Сохранить APK**. Xuddi shu amallar qatordagi **⋮** yoki sichqonchaning o'ng tugmasi menyusida ham bor.
 
 Amal bajarilayotganda pastda "Выполняется: …" yozuvi turadi. Biror ilova bo'yicha xato bo'lsa, qisqa sababi bilan oyna chiqadi.
 
@@ -78,7 +78,7 @@ Ba'zi ilovalar bir nechta APK fayldan iborat (split). **Сохранить APK**
 
 ### Qaytarish
 
-Ilova faqat joriy foydalanuvchi uchun o'chiriladi, telefon xotirasidan butunlay yo'qolmaydi. Qaytarish uchun **Показать → Удалённые** ni tanlang, ilovani belgilang va **Восстановить** ni bosing. Muzlatilgan ilova **Включить** bilan yoqiladi. Nima o'chirilganini `adb-manager.log` faylidan ko'rish mumkin. Zavod sozlamalariga qaytarish (factory reset) ham barcha tizim ilovalarini qaytaradi.
+Ilova faqat joriy foydalanuvchi uchun o'chiriladi, telefon xotirasidan butunlay yo'qolmaydi. Qaytarish uchun **Удалённые** vkladkasini tanlang, ilovani belgilang va **Восстановить** ni bosing. Muzlatilgan ilova **Включить** bilan yoqiladi. Nima o'chirilganini `adb-manager.log` faylidan ko'rish mumkin. Zavod sozlamalariga qaytarish (factory reset) ham barcha tizim ilovalarini qaytaradi.
 
 ## Ogohlantirish
 

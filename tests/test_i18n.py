@@ -30,7 +30,7 @@ def test_t_switches_language():
     try:
         assert i18n.t("nav.apps") == "Приложения"
         i18n.LANG = "uz"
-        assert i18n.t("nav.apps") == "Ilovalar" and i18n.t("apps.count", n=3) == "Ilovalar: 3"
+        assert i18n.t("nav.apps") == "Ilovalar" and i18n.t("apps.all", n=3) == "Hammasini tanlash (3)"
     finally:
         i18n.LANG = "ru"
 
