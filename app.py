@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -147,7 +148,7 @@ class App:
         right.pack(side="left", fill="both", expand=True)
         top = ttk.Frame(right, padding=(10, 8), style="Card.TFrame")
         top.pack(fill="x")
-        self.dev = ttk.Combobox(top, state="readonly", width=16)
+        self.dev = ttk.Combobox(top, state="readonly", width=18)
         self.dev.pack(side="left")
         self.dev.bind("<<ComboboxSelected>>", lambda e: self.on_device())
         self.state_lbl = ttk.Label(top, text="", style="Err.TLabel")
@@ -180,7 +181,7 @@ class App:
         self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(e.width - 24, 100)))
         self.pages = {n: ttk.Frame(right, padding=(12, 12, 12, 0), style="Bg.TFrame") for n in SECTIONS}
         for n in SECTIONS:
-            getattr(self, "build_" + n)(self.card(self.pages[n]))
+            getattr(self, "build_" + n)(self.pages[n] if n == "overview" else self.card(self.pages[n]))
         self.paint_state()
         self.show(self.page)
 
@@ -244,7 +245,7 @@ class App:
                 w.configure(bg=c["acc"] if k == name else c["side"])
             for w in (ic, tx):
                 w.configure(fg=WHITE if k == name else c["fg"])
-        if name == "tools" and self.serial() and self.info_for != self.serial():
+        if name in ("tools", "overview") and self.serial() and self.info_for != self.serial():
             self.load_info()
 
     def on_search(self):
@@ -254,8 +255,141 @@ class App:
         self.fill()
 
     # --- sections ---
+    def scrolled(self, parent):
+        """Frame in a vertically scrolling canvas: the overview is taller than a 480 px window."""
+        cv = tk.Canvas(parent, bg=self.c["bg"], highlightthickness=0, width=1, height=1)
+        sb = ttk.Scrollbar(parent, orient="vertical", command=cv.yview)
+        inner = ttk.Frame(cv, style="Bg.TFrame")
+        win = cv.create_window(0, 0, window=inner, anchor="nw")
+        cv.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        cv.pack(side="left", fill="both", expand=True)
+
+        def fit(e=None):
+            h = max(inner.winfo_reqheight(), cv.winfo_height())  # fits: fill the view, the last table grows
+            cv.itemconfigure(win, width=cv.winfo_width(), height=h)
+            cv.configure(scrollregion=(0, 0, cv.winfo_width(), h))
+            self.layout_overview(cv.winfo_width() < 620)
+        cv.bind("<Configure>", fit)
+        inner.bind("<Configure>", lambda e: e.height < inner.winfo_reqheight() and fit())
+
+        def wheel(e):
+            cv.yview_scroll(-1 if e.num == 4 or e.delta > 0 else 1, "units")
+        for w in (cv, inner):  # wheel over the page; the recent table scrolls itself
+            w.bind("<Enter>", lambda e: [cv.bind_all(s, wheel) for s in ("<MouseWheel>", "<Button-4>", "<Button-5>")])
+            w.bind("<Leave>", lambda e: [cv.unbind_all(s) for s in ("<MouseWheel>", "<Button-4>", "<Button-5>")])
+        return inner
+
+    def layout_overview(self, narrow):
+        """Wide: 4 cards in a row, info and quick actions side by side. Narrow: 2x2 cards, quick actions below."""
+        if getattr(self, "ov_narrow", None) == narrow:
+            return
+        self.ov_narrow = narrow
+        for i, c in enumerate(self.ov_cards):
+            c.grid(row=i // 2 if narrow else 0, column=i % 2 if narrow else i, sticky="nsew",
+                   padx=(0, 8) if (i % 2 == 0 if narrow else i < 3) else 0, pady=(0, 8) if narrow and i < 2 else 0)
+        for i in range(4):
+            self.ov_row.columnconfigure(i, weight=1 if i < 2 or not narrow else 0, uniform="ov" if i < 2 or not narrow else "")
+        info, quick = self.ov_mid.grid_slaves(column=0)[-1], self.ov_quick
+        info.grid_configure(padx=0 if narrow else (0, 8))
+        quick.grid(row=1 if narrow else 0, column=0 if narrow else 1, sticky="nsew", pady=(8, 0) if narrow else 0)
+        self.ov_mid.columnconfigure(1, weight=0 if narrow else 1, uniform="" if narrow else "mid")
+
     def build_overview(self, pg):
-        ttk.Label(pg, text=t("soon"), style="Dim.TLabel").pack(anchor="w")
+        self.ov_narrow = None
+        pg = self.scrolled(pg)
+        ttk.Label(pg, text=t("ov.title"), font=self.fonts["h1"], style="Bg.TLabel").pack(anchor="w")
+        ttk.Label(pg, text=t("ov.sub"), style="BgDim.TLabel").pack(anchor="w")
+        self.ov = {}
+        row = self.ov_row = ttk.Frame(pg, style="Bg.TFrame")
+        row.pack(fill="x", pady=(10, 0))
+        self.ov_cards = []
+        for key in ("device", "android", "battery", "storage"):  # the 4 stat cards
+            c = ttk.Frame(row, style="Card.TFrame", padding=(10, 8))
+            self.ov_cards.append(c)
+            ttk.Label(c, text=t("ov." + key), style="Dim.TLabel").pack(anchor="w")
+            self.ov[key] = ttk.Label(c, text="—", font=self.fonts["h2"])
+            self.ov[key].pack(anchor="w")
+            self.ov[key + ".sub"] = ttk.Label(c, text="", style="Dim.TLabel")
+            self.ov[key + ".sub"].pack(anchor="w")
+            if key in ("battery", "storage"):
+                self.ov[key + ".bar"] = ttk.Progressbar(c, maximum=1, length=40)
+                self.ov[key + ".bar"].pack(fill="x", pady=(2, 0))
+        mid = self.ov_mid = ttk.Frame(pg, style="Bg.TFrame")
+        mid.pack(fill="x", pady=(8, 0))
+        mid.columnconfigure(0, weight=1, uniform="mid")
+        info = ttk.Frame(mid, style="Card.TFrame", padding=(12, 8))
+        info.grid(row=0, column=0, sticky="nsew")
+        ttk.Label(info, text=t("ov.info"), font=self.fonts["bold"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
+        for r, key in enumerate(("model", "serial", "android", "rom", "conn"), 1):
+            ttk.Label(info, text=t("prop." + key) + ":", style="Dim.TLabel").grid(row=r, column=0, sticky="w", padx=(0, 10))
+            self.ov["i." + key] = ttk.Label(info, text="—")
+            self.ov["i." + key].grid(row=r, column=1, sticky="w")
+        quick = self.ov_quick = ttk.Frame(mid, style="Card.TFrame", padding=(12, 8))
+        ttk.Label(quick, text=t("ov.quick"), font=self.fonts["bold"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
+        for i, (key, cmd) in enumerate((("reboot.title", lambda: self.reboot("", t("reboot.normal"))),
+                                        ("apk.install", self.install), ("screenshot", self.screenshot),
+                                        ("tab.terminal", self.open_terminal))):
+            self.btn(quick, t(key), cmd, "Accent.TButton" if i == 0 else "TButton").grid(
+                row=1 + i // 2, column=i % 2, sticky="ew", padx=(0, 4) if i % 2 == 0 else 0, pady=2)
+            quick.columnconfigure(i % 2, weight=1, uniform="q")
+        rec = ttk.Frame(pg, style="Card.TFrame", padding=(12, 8))
+        rec.pack(fill="both", expand=True, pady=(8, 0))
+        head = ttk.Frame(rec)
+        head.pack(fill="x")
+        ttk.Label(head, text=t("ov.recent"), font=self.fonts["bold"]).pack(side="left")
+        more = ttk.Label(head, text=t("ov.all"), style="Link.TLabel", cursor="hand2")
+        more.pack(side="right")
+        more.bind("<Button-1>", lambda e: self.show("journal"))
+        self.recent = ttk.Treeview(rec, columns=("time", "action", "status"), show="headings", height=3, selectmode="none")
+        for col, w in (("time", 80), ("action", 300), ("status", 90)):
+            self.recent.heading(col, text=t("col." + col), anchor="w")
+            self.recent.column(col, width=w, minwidth=60, stretch=col == "action")
+        self.recent.tag_configure("ok", foreground=self.c["ok"])
+        self.recent.tag_configure("err", foreground=self.c["err"])
+        self.recent.pack(fill="both", expand=True, pady=(4, 0))
+        for line in self.loglines:
+            self.add_recent(line)
+
+    def add_recent(self, line):
+        """Action result lines of the log ("<title>: OK" / "<title>: ERROR: ...") go to the overview table."""
+        msg, i = line[21:], -1
+        ok = re.search(r": OK(,|$)", msg)
+        if not ok:
+            i = min((j for j in (msg.find(": " + f.split("{")[0]) for f in i18n.T["fail"]) if j > 0), default=-1)
+            if i < 0:
+                return
+        self.recent.insert("", 0, values=(line[11:19], msg[:ok.start() if ok else i], t("st.ok" if ok else "st.err")),
+                           tags=("ok" if ok else "err",))
+        extra = self.recent.get_children()[50:]
+        if extra:
+            self.recent.delete(*extra)
+
+    def show_overview(self, r):
+        """r: (info, battery, storage) of the current phone, or None."""
+        info, bat, store = r or ([], None, None)
+        v = dict(zip((k for k, _ in core.PROPS), (x for _, x in info)))
+        st = self.dev_state()
+        self.ov["device"].config(text=self.state_text(st).capitalize())
+        self.ov["device.sub"].config(text=v.get("model", ""))
+        self.ov["android"].config(text=v.get("android", "—"))
+        self.ov["android.sub"].config(text=f"SDK {v['sdk']}" if "sdk" in v else "")
+        self.ov["battery"].config(text="—" if bat is None else f"{bat}%")
+        self.ov["battery.bar"].config(value=(bat or 0) / 100)
+        used, total = store or (0, 0)
+        self.ov["storage"].config(text=t("gb", n=total / 1e9) if total else "—")
+        self.ov["storage.sub"].config(text=t("storage.of", used=t("gb", n=used / 1e9), total=t("gb", n=total / 1e9))
+                                      if total else "")
+        self.ov["storage.bar"].config(value=used / total if total else 0)
+        s = self.serial()
+        for key in ("model", "serial", "android", "rom"):
+            self.ov["i." + key].config(text=v.get(key, "—"))
+        self.ov["i.conn"].config(text="—" if not s else "Wi‑Fi" if ":" in s else "USB")
+
+    def open_terminal(self):
+        self.show("tools")
+        self.tools_nb.select(1)
+        self.cmd.focus_set()
 
     def build_files(self, pg):
         ttk.Label(pg, text=t("soon"), style="Dim.TLabel").pack(anchor="w")
@@ -320,7 +454,7 @@ class App:
             self.scr_note = self.para(pg, t("mirror.none"), "Err.TLabel", pady=(10, 0))
 
     def build_tools(self, pg):
-        nb = ttk.Notebook(pg)
+        nb = self.tools_nb = ttk.Notebook(pg)
         nb.pack(fill="both", expand=True)
         main, term = ttk.Frame(nb, padding=(0, 8, 0, 0)), ttk.Frame(nb, padding=(0, 8, 0, 0))
         nb.add(main, text=t("tab.main"))
@@ -607,6 +741,7 @@ class App:
     def add_log(self, line, keep=True):
         if keep:
             self.loglines = self.loglines[-999:] + [line]
+            self.add_recent(line)
         self.logbox.configure(state="normal")
         self.logbox.insert("end", line + "\n")
         self.logbox.see("end")
@@ -718,13 +853,14 @@ class App:
         self.status.config(text=self.hint)
         if st == "device":
             self.load()
-            if self.page == "tools" and self.info_for != self.serial():  # info of the old phone
+            if self.page in ("tools", "overview") and self.info_for != self.serial():  # info of the old phone
                 self.load_info()
         else:
             self.pkgs = []
             self.fill()
             self.info_for = None
             self.info.config(text=t("nodata"))
+            self.show_overview(None)
 
     def device_hint(self):
         st = self.dev_state()
@@ -846,11 +982,12 @@ class App:
             return
 
         def work():
-            return core.device_info(s), core.wm_size(s)
+            return core.device_info(s), core.wm_size(s), core.battery(s), core.storage(s)
 
         def done(r):
-            info, (phys, over) = r
+            info, (phys, over), bat, store = r
             self.info_for = s
+            self.show_overview((info, bat, store))
             self.info.config(text="\n".join("   ".join(f"{k}: {v}" for k, v in info[i:i + 2])
                                             for i in range(0, len(info), 2)))
             self.size.delete(0, "end")
@@ -1128,6 +1265,7 @@ class App:
                      selectforeground=WHITE, insertcolor=c["fg"], arrowcolor=c["fg"], focuscolor=acc)
         st.configure("Bg.TFrame", background=c["bg"])
         st.configure("BgDim.TLabel", background=c["bg"], foreground=c["dim"])
+        st.configure("Bg.TLabel", background=c["bg"], foreground=c["fg"])
         st.configure("Card.TFrame", background=c["card"], relief="solid", borderwidth=1, bordercolor=c["border"],
                      lightcolor=c["border"], darkcolor=c["border"])
         st.configure("TButton", background=c["card"], foreground=acc, bordercolor=blend(c["card"], acc, 0.35),

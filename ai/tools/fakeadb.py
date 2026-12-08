@@ -35,6 +35,18 @@ def save(st):
     json.dump(st, open(STATE, "w"), indent=1)
 
 
+def fs(path):
+    """Phone path -> folder under $FAKEADB_DIR/fs; /sdcard gets a few sample folders and files."""
+    root = os.path.join(D, "fs")
+    if not os.path.isdir(root):
+        for d in ("Android", "DCIM", "Download/Telegram", "Download/Screenshots", "Movies", "Music", "Pictures", "Documents"):
+            os.makedirs(os.path.join(root, "sdcard", d))
+        for n, size in (("app-release.apk", 25400), ("wallpaper.jpg", 3200), ("notes.txt", 1)):
+            with open(os.path.join(root, "sdcard", "Download", n), "wb") as f:
+                f.write(b"x" * size * 1024)
+    return os.path.join(root, path.strip("/"))
+
+
 def mode():
     try:
         return open(MODEF).read().strip()
@@ -141,6 +153,28 @@ def main(a):
         for i in range(100000):
             print(f"12-08 10:00:{i % 60:02d}.000  1234  1234 {'EIW'[i % 3]} FakeTag: line {i}", flush=True); time.sleep(0.2)
         return 0
+    if a[:3] == ["shell", "dumpsys", "battery"]:
+        print("Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  status: 2\n  level: 82\n  scale: 100"); return 0
+    if a[:2] == ["shell", "df"]:
+        print("Filesystem     1K-blocks     Used Available Use% Mounted on\n"
+              "/dev/block/dm-9 119537472 67318784  52087936  57% /data"); return 0
+    if a[:1] == ["shell"] and len(a) == 2 and a[1].startswith("ls -la "):  # files: a real folder plays /sdcard
+        import shlex, time as tm
+        path = fs(shlex.split(a[1])[2])
+        if not os.path.isdir(path):
+            print(f"ls: {shlex.split(a[1])[2]}: No such file or directory"); return 1
+        print("total 8")
+        for n in sorted(os.listdir(path)):
+            f = os.path.join(path, n)
+            when = tm.strftime("%Y-%m-%d %H:%M", tm.localtime(os.path.getmtime(f)))
+            print(f"{'d' if os.path.isdir(f) else '-'}rwxrwx--x 2 root sdcard_rw {os.path.getsize(f):>8} {when} {n}")
+        return 0
+    if a[:1] == ["push"]:
+        dst = fs(a[2])
+        if os.path.isdir(dst):
+            dst = os.path.join(dst, os.path.basename(a[1]))
+        shutil.copyfile(a[1], dst)
+        print(f"{a[1]}: 1 file pushed, 0 skipped. 20.1 MB/s (12345 bytes in 0.001s)"); return 0
     if a[:1] == ["shell"] and len(a) == 2:  # console: any other one-string command
         print(f"fake shell: {a[1]}"); return 0
     if a[:1] == ["reboot"]:
@@ -148,8 +182,11 @@ def main(a):
     if a[:1] == ["pull"]:
         src, dst = a[1], a[2]
         try:
-            with open(dst, "wb") as f:
-                f.write(b"PK\x03\x04fakeapk " + src.encode())
+            if os.path.isfile(fs(src)):  # a file of the fake /sdcard
+                shutil.copyfile(fs(src), dst)
+            else:
+                with open(dst, "wb") as f:
+                    f.write(b"PK\x03\x04fakeapk " + src.encode())
         except OSError as e:
             print(f"adb: error: cannot create '{dst}': {e}"); return 1
         print(f"{src}: 1 file pulled, 0 skipped. 12.3 MB/s (4567890 bytes in 0.354s)")

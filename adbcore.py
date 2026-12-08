@@ -259,6 +259,52 @@ def scrcpy(serial):
     return None
 
 
+def battery(serial):
+    """Battery percent, or None."""
+    ok, out = run(["-s", serial, "shell", "dumpsys", "battery"], timeout=15)
+    m = ok and re.search(r"^\s*level: (\d+)", out, re.M)
+    return int(m.group(1)) if m else None
+
+
+def storage(serial):
+    """(used, total) bytes of /data, or None."""
+    # shortcut: toybox df (Android 6+); older df prints "25.0G" and gives None, parse that if such users appear
+    ok, out = run(["-s", serial, "shell", "df", "-k", "/data"], timeout=15)
+    for line in out.splitlines()[1:] if ok else []:
+        p = line.split()
+        if len(p) >= 4 and p[1].isdigit() and p[2].isdigit():
+            return int(p[2]) * 1024, int(p[1]) * 1024
+    return None
+
+
+# --- files ---
+# shortcut: toybox `ls -la` (Android 6+); old mksh ls has no size column for folders and lists nothing here
+LS_RE = re.compile(r"^([dl-])\S*\s+\d+\s+\S+\s+\S+\s+(\d+)\s+(\d{4}-\d\d-\d\d \d\d:\d\d)\s(.+)$")
+
+
+def ls(serial, path):
+    """[{"name", "dir", "size", "date"}] of a phone folder, folders first. Raises with the phone's message."""
+    ok, out = run(["-s", serial, "shell", "ls -la " + shlex.quote(path.rstrip("/") + "/")], timeout=30)
+    items = []
+    for line in out.splitlines():
+        m = LS_RE.match(line.rstrip("\r"))
+        if m and m.group(4) not in (".", ".."):
+            kind, size, date, name = m.groups()
+            items.append(dict(name=name.split(" -> ")[0] if kind == "l" else name, dir=kind != "-",
+                              size=int(size), date=date))  # links: mostly folders like /sdcard
+    if not ok and not items:  # "Permission denied" lines alone still return the readable part
+        raise RuntimeError(t("core.adb", e=short(out)))
+    return sorted(items, key=lambda i: (not i["dir"], i["name"].lower()))
+
+
+def push(serial, src, folder):
+    return run(["-s", serial, "push", src, folder.rstrip("/") + "/"], timeout=1800)
+
+
+def pull(serial, src, dest):
+    return run(["-s", serial, "pull", src, dest], timeout=1800)
+
+
 # --- console ---
 DANGER_FB = ("flash", "flashall", "update", "erase", "format", "oem", "flashing", "boot", "set_active", "wipe", "-w")
 

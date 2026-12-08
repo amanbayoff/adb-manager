@@ -393,3 +393,34 @@ def test_console_windows_quotes_stripped(monkeypatch):
     monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: popen.append(args))
     core.logcat("S", '-s "My Tag" *:E')
     assert popen == [["adb", "-s", "S", "logcat", "-s", "My Tag", "*:E"]]
+
+
+def test_battery_storage(monkeypatch):
+    out = {"dumpsys battery": (True, "Current Battery Service state:\n  AC powered: false\n  level: 82\n  scale: 100"),
+           "df -k /data": (True, "Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/block/dm-9 1000 250 750 25% /data")}
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: out.get(" ".join(args[3:]), (False, "error")))
+    assert core.battery("S") == 82 and core.storage("S") == (250 * 1024, 1000 * 1024)
+    out["df -k /data"] = (True, "Filesystem Size Used Free Blksize\n/data 25.0G 12.1G 12.9G 4096")  # old Android
+    out["dumpsys battery"] = (False, "error: device offline")
+    assert core.storage("S") is None and core.battery("S") is None
+
+
+def test_ls_parses_toybox_and_quotes_path(monkeypatch):
+    calls = []
+    listing = ("total 24\ndrwxrwx--x 4 root sdcard_rw 3488 2026-10-12 14:32 .\n"
+               "drwxrwx--x 4 root sdcard_rw 3488 2026-10-12 14:32 ..\n"
+               "-rw-rw---- 1 root sdcard_rw 25400000 2026-10-10 22:17 app release.apk\r\n"
+               "drwxrwx--x 2 root sdcard_rw 3488 2026-10-12 14:32 Telegram\n"
+               "lrw-r--r-- 1 root root 21 2026-01-01 00:00 sdcard -> /storage/self/primary\n")
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or (True, listing))
+    items = core.ls("S", "/sdcard/Мои файлы")
+    assert calls[-1] == ["-s", "S", "shell", "ls -la '/sdcard/Мои файлы/'"]
+    assert [i["name"] for i in items] == ["sdcard", "Telegram", "app release.apk"]
+    assert items[2] == dict(name="app release.apk", dir=False, size=25400000, date="2026-10-10 22:17")
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: (False, "ls: /x/: No such file or directory"))
+    with pytest.raises(RuntimeError, match="No such file"):
+        core.ls("S", "/x")
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or (True, ""))
+    core.push("S", "C:\\a b.txt", "/sdcard/Download")
+    core.pull("S", "/sdcard/x y.txt", "C:\\out")
+    assert calls[-2:] == [["-s", "S", "push", "C:\\a b.txt", "/sdcard/Download/"], ["-s", "S", "pull", "/sdcard/x y.txt", "C:\\out"]]

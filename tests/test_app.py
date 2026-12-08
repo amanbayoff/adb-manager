@@ -336,7 +336,10 @@ def test_everything_fits(gui, size, theme, font, lang):
             for b in shown:
                 assert b.winfo_width() >= b.winfo_reqwidth() and b.winfo_height() >= b.winfo_reqheight(), b.cget("text")
                 assert b.winfo_rootx() + b.winfo_width() <= r.winfo_rootx() + r.winfo_width(), b.cget("text")
-                assert b.winfo_rooty() + b.winfo_height() <= r.winfo_rooty() + r.winfo_height(), b.cget("text")
+                if page != "overview":  # the overview scrolls vertically
+                    assert b.winfo_rooty() + b.winfo_height() <= r.winfo_rooty() + r.winfo_height(), b.cget("text")
+            if page == "overview":
+                assert gui.recent.winfo_height() > 40
     gui.show("apps")
     pump(gui)
     assert gui.tree.winfo_height() > 60
@@ -423,6 +426,7 @@ def test_tools_info_and_size(gui):
     t["table"]["-s S shell getprop"] = (True, "[ro.product.model]: [Pixel 7]\n")
     t["table"]["-s S shell wm size"] = (True, "Physical size: 1080x2400")
     gui.show("tools")
+    gui.load_info()  # the overview (start page) already loaded it with the default table
     pump(gui)
     assert "Модель: Pixel 7" in gui.info.cget("text") and gui.size.get() == "1080x2400"
     gui.set_size("abc")
@@ -513,6 +517,7 @@ def test_tools_device_gone_and_stale_info(gui):
     t = gui.t
     t["table"]["-s S shell getprop"] = (True, "[ro.product.model]: [Pixel 7]\n")
     gui.show("tools")
+    gui.load_info()
     pump(gui)
     assert "Pixel 7" in gui.info.cget("text")
     t["table"]["-s S shell input keyevent 26"] = (False, "adb: device 'S' not found")
@@ -945,3 +950,43 @@ def test_search_hint_never_covers_theme_button(gui):
                  str(w.cget("command")).endswith("toggle_theme"))
     assert theme.winfo_ismapped() and theme.winfo_width() >= theme.winfo_reqwidth()
     assert ph.winfo_rootx() + ph.winfo_width() <= theme.winfo_rootx()
+
+
+def test_overview_cards_info_quick_and_recent(gui, monkeypatch):
+    t = gui.t
+    t["table"]["-s S shell getprop"] = (True, "[ro.product.model]: [Pixel 7]\n[ro.build.version.release]: [14]\n"
+                                              "[ro.build.version.sdk]: [34]\n[ro.build.display.id]: [AP3A.1]\n")
+    t["table"]["-s S shell dumpsys battery"] = (True, "  level: 82\n")
+    t["table"]["-s S shell df -k /data"] = (True, "Filesystem 1K-blocks Used Available Use% Mounted on\n"
+                                                   "/dev/x 125000000 62500000 62500000 50% /data")
+    gui.show("overview")  # the start page: already loaded with the default table, refresh it
+    gui.load_info()
+    pump(gui)
+    ov = gui.ov
+    assert ov["device"].cget("text") == "Подключено" and ov["device.sub"].cget("text") == "Pixel 7"
+    assert ov["android"].cget("text") == "14" and ov["battery"].cget("text") == "82%"
+    assert ov["storage"].cget("text") == "128.0 ГБ" and ov["storage.sub"].cget("text") == "64.0 ГБ из 128.0 ГБ"
+    assert abs(float(ov["storage.bar"].cget("value")) - 0.5) < 1e-6 and ov["i.conn"].cget("text") == "USB"
+    assert ov["i.rom"].cget("text") == "AP3A.1"
+    # recent actions come from the log: results only, newest first, both outcomes
+    t["answers"][:] = [True]
+    gui.tree.selection_set("com.user.app")
+    gui.do("uninstall")
+    t["table"]["-s S shell input keyevent 26"] = (True, "Exception occurred")
+    gui.key(26, "Питание")
+    pump(gui)
+    rows = [gui.recent.item(i, "values") for i in gui.recent.get_children()]
+    assert rows[0][1:] == ("Кнопка Питание", "Ошибка") and rows[1][1:] == ("Удаление com.user.app", "Успешно")
+    assert len(rows) == 2  # "Выполняется…" and summaries are not actions
+    gui.cfg["lang"] = "uz"
+    gui.apply_settings()
+    gui.rebuild()
+    try:
+        assert [gui.recent.item(i, "values")[2] for i in gui.recent.get_children()] == ["Xato", "Bajarildi"]
+    finally:
+        app.i18n.LANG = "ru"
+    gui.open_terminal()  # quick action: tools page, terminal tab, command field
+    pump(gui)
+    assert gui.page == "tools" and gui.tools_nb.index("current") == 1
+    gui.show_devices([])  # phone gone: cards cleared
+    assert gui.ov["battery"].cget("text") == "—" and gui.ov["device"].cget("text") == "Нет устройства"
