@@ -24,6 +24,7 @@ SECTIONS = ["▦ Приложения", "✦ Инструменты", "› Ко�
 URL = f"https://github.com/{core.REPO}"
 DEFAULTS = dict(auto_update=True, dark=True, font_size=9, alpha=100, quiet=False, adb="folder", kill_adb=False,
                 keep_history=True)
+LIMITS = dict(font_size=(8, 11), alpha=(50, 100))  # font above 11 clips buttons at the 700x480 minimum size
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
@@ -64,6 +65,8 @@ class App:
         for k, v in DEFAULTS.items():  # a hand-edited value of the wrong type falls back to the default
             if type(self.cfg.get(k, v)) is not type(v):
                 self.cfg[k] = v
+        for k, (lo, hi) in LIMITS.items():  # hand-edited alpha 0 would make the window invisible
+            self.cfg[k] = min(max(self.cfg.get(k, DEFAULTS[k]), lo), hi)
         self.style = ttk.Style(root)
         self.style.theme_use("clam")
 
@@ -128,9 +131,9 @@ class App:
         self.stop_logcat()
         if self.rec:  # the adb client only; the phone stops screenrecord itself within 3 minutes
             self.rec[1].kill()
+        self.root.destroy()  # window first: a hanging kill-server must not freeze it
         if self.cfg.get("kill_adb") and core.ADB:
-            core.run(["kill-server"], timeout=10)  # shortcut: blocks closing up to 10 s if adb hangs
-        self.root.destroy()
+            core.run(["kill-server"], timeout=10)  # shortcut: process lingers (no window) up to 10 s if adb hangs
 
     def show(self, name):
         if self.page:
@@ -282,11 +285,11 @@ class App:
         ttk.Checkbutton(row(), text="Тёмная тема", variable=v["dark"]).pack(side="left")
         f = row()
         ttk.Label(f, text="Размер шрифта:").pack(side="left")
-        ttk.Spinbox(f, from_=8, to=16, width=4, textvariable=v["font_size"], state="readonly").pack(side="left", padx=4)
+        ttk.Spinbox(f, from_=LIMITS["font_size"][0], to=LIMITS["font_size"][1], width=4, textvariable=v["font_size"], state="readonly").pack(side="left", padx=4)
         try:
             self.root.attributes("-alpha")
             ttk.Label(f, text="Прозрачность окна, %:").pack(side="left", padx=(12, 0))
-            ttk.Spinbox(f, from_=50, to=100, increment=10, width=4, textvariable=v["alpha"],
+            ttk.Spinbox(f, from_=LIMITS["alpha"][0], to=LIMITS["alpha"][1], increment=10, width=4, textvariable=v["alpha"],
                         state="readonly").pack(side="left", padx=4)
         except tk.TclError:  # platform without window transparency
             pass

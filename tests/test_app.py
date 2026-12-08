@@ -305,11 +305,13 @@ def test_dark_scrollbars(gui):
     assert gui.style.lookup("Vertical.TScrollbar", "background", ["disabled"]) == d["bg"]
 
 
+@pytest.mark.parametrize("font", ["default", "max"])
 @pytest.mark.parametrize("theme", ["dark", "light"])
 @pytest.mark.parametrize("size", ["920x640", "700x480"])
-def test_everything_fits(gui, size, theme):
+def test_everything_fits(gui, size, theme, font):
     gui.cfg["dark"] = theme == "dark"
-    gui.apply_theme()
+    gui.cfg["font_size"] = app.LIMITS["font_size"][1] if font == "max" else app.DEFAULTS["font_size"]
+    gui.apply_settings()
     gui.status.config(text="Нет разрешения: подтвердите запрос на экране телефона и нажмите «Обновить».")
     gui.root.geometry(size)
     for page in app.SECTIONS:  # every section, its buttons mapped, not squeezed, inside the window
@@ -714,10 +716,10 @@ def test_settings_kill_adb_on_close_and_no_auto_update(gui, monkeypatch):
     gui.var["kill_adb"].set(True)
     gui.save_settings()
     root = gui.root
-    gui.root = type("R", (), {"destroy": lambda s: None})()
+    gui.root = type("R", (), {"destroy": lambda s: t["calls"].append("destroy")})()
     gui.close()
     gui.root = root
-    assert t["calls"][-1] == ["kill-server"]
+    assert t["calls"][-2:] == ["destroy", ["kill-server"]]  # window closes first, a slow adb cannot freeze it
     gui.var["auto_update"].set(False)
     gui.save_settings()
     checked = []
@@ -733,3 +735,10 @@ def test_settings_from_old_or_broken_file(gui, old, dark):
         json.dump(old, f)
     a = app.App(tk.Toplevel(gui.root))  # must not crash
     assert a.cfg["dark"] is dark and a.var["dark"].get() is dark and a.cfg.get("font_size", 9) == app.DEFAULTS["font_size"]
+
+
+def test_settings_out_of_range_clamped(gui):
+    with open(app.SETTINGS, "w", encoding="utf-8") as f:
+        json.dump({"alpha": 0, "font_size": 40}, f)  # alpha 0: invisible window nobody can fix from the UI
+    a = app.App(tk.Toplevel(gui.root))
+    assert a.cfg["alpha"] == 50 and a.cfg["font_size"] == app.LIMITS["font_size"][1]

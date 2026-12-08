@@ -86,7 +86,7 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 
 - **Проверять обновления при запуске**, **Проверить сейчас**.
 - **Тёмная тема** (birlamchi) yoki kunduzgi.
-- **Размер шрифта** (8–16) va **Прозрачность окна** (50–100%, Windows'da ishlaydi).
+- **Размер шрифта** (8–11) va **Прозрачность окна** (50–100%, Windows'da ishlaydi).
 - **Тихий режим**: oddiy ilovalarni o'chirish va muzlatishda tasdiq so'ralmaydi. Muhim tizim ilovalari, qayta yuklash va ekran o'lchami baribir tasdiq so'raydi.
 - **adb**: dastur papkasidagi yoki tizimdagi (PATH) adb.
 - **Останавливать adb при выходе**: dastur yopilganda `adb kill-server`.
