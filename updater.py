@@ -25,6 +25,24 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.2.0": {"ru": "• Новый дизайн: разделы Обзор, Устройства, Приложения, Файлы, Трансляция экрана, Инструменты, "
+                    "Журнал, Настройки; поиск сверху (Ctrl+K).\n"
+                    "• Язык интерфейса: русский или узбекский (Настройки → Общие).\n"
+                    "• Тема: светлая, тёмная или как в Windows; выбор цвета акцента.\n"
+                    "• Обзор: батарея, память, Android, быстрые действия и последние действия.\n"
+                    "• Приложения: вкладки, версия и размер, «Выбрать все», меню ⋮.\n"
+                    "• Файлы: папки телефона, загрузка на телефон и скачивание на компьютер.\n"
+                    "• Инструменты: разбудить экран, очистить кэш, сохранить журнал телефона.\n"
+                    "• Запуск вместе с Windows и новая иконка.",
+              "uz": "• Yangi dizayn: Umumiy ko'rinish, Qurilmalar, Ilovalar, Fayllar, Ekran translyatsiyasi, Asboblar, "
+                    "Jurnal, Sozlamalar bo'limlari; tepada qidiruv (Ctrl+K).\n"
+                    "• Interfeys tili: rus yoki o'zbek (Sozlamalar → Umumiy).\n"
+                    "• Mavzu: yorug', qorong'i yoki Windows'dagidek; asosiy rangni tanlash.\n"
+                    "• Umumiy ko'rinish: batareya, xotira, Android, tezkor va so'nggi amallar.\n"
+                    "• Ilovalar: vkladkalar, versiya va hajm, «Hammasini tanlash», ⋮ menyusi.\n"
+                    "• Fayllar: telefon papkalari, telefonga yuborish va kompyuterga yuklab olish.\n"
+                    "• Asboblar: ekranni yoqish, keshni tozalash, telefon jurnalini saqlash.\n"
+                    "• Windows bilan birga ishga tushish va yangi ikonka."},
     "1.1.0": {"ru": "• Новый интерфейс: панель слева, разделы «Приложения», «Инструменты», «Консоль», «Настройки», "
                     "«О программе». Тёмная тема по умолчанию.\n"
                     "• Подключение по Wi‑Fi (IP и порт) с историей адресов.\n"
