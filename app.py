@@ -412,6 +412,7 @@ class App:
         if self.mode.get() != "logcat":
             self.mode.set("logcat")
             self.set_mode()
+            self.cmd.delete(0, "end")  # a shell command left there is not a LogCat filter
 
     def build_files(self, pg):
         bar = ttk.Frame(pg)
@@ -732,7 +733,7 @@ class App:
             return f
         f = box(main, "tools.screen")
         self.btn(f, t("screenshot"), self.screenshot).pack(side="left", padx=(0, 4))
-        self.btn(f, t("wake"), lambda: self.key(core.WAKE, t("wake"))).pack(side="left")
+        self.btn(f, t("wake"), self.wake).pack(side="left")
         f = box(main, "tools.video")
         self.rec_btn = self.btn(f, t("rec.stop" if self.rec else "rec.start"), self.record)
         self.rec_btn.pack(side="left")
@@ -1142,6 +1143,7 @@ class App:
             self.fill()
             self.info_for = None
             self.info.config(text=t("nodata"))
+            self.size.delete(0, "end")  # the old phone's size
             self.show_overview(None)
 
     def device_hint(self):
@@ -1306,7 +1308,7 @@ class App:
                 messagebox.showerror(title, t("phone.gone"))
                 self.refresh()
             elif not r[0]:
-                messagebox.showerror(title, t("fail.short", e=core.short(r[1])))
+                messagebox.showerror(title, t("act.timeout") if "timed out" in r[1] else t("fail.short", e=core.short(r[1])))
             elif done:
                 done()
         self.task(work, fin, busy=title)
@@ -1362,6 +1364,11 @@ class App:
         if path:
             self.run_act(t("dump.save"), core.log_dump, s, path, done=lambda: messagebox.showinfo(
                 t("dump.save"), t("dump.done", path=path)))
+
+    def wake(self):
+        s = self.need_serial()
+        if s:
+            self.run_act(t("wake"), core.key, s, core.WAKE)
 
     def key(self, code, text):
         s = self.need_serial()

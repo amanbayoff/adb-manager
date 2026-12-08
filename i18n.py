@@ -169,7 +169,7 @@ T = {
     "cache.ask": ("Очистить кэш всех приложений? Данные и настройки приложений не удаляются.",
                   "Barcha ilovalar keshi tozalansinmi? Ilovalar ma'lumoti va sozlamalari o'chmaydi."),
     "cache.done": ("Кэш очищен.", "Kesh tozalandi."),
-    "dump.save": ("Сохранить журнал (logcat)", "Jurnalni saqlash (logcat)"),
+    "dump.save": ("Сохранить журнал телефона", "Telefon jurnalini saqlash"),
     "dump.done": ("Журнал сохранён:\n{path}", "Jurnal saqlandi:\n{path}"),
     "journal.actions": ("Журнал действий", "Amallar jurnali"),
     "tab.terminal": ("Терминал", "Terminal"),
@@ -247,6 +247,8 @@ T = {
                "«{cmd}» buyrug'i telefon bo'limlari yoki yuklovchisini o'zgartiradi.\n\nXato telefonni yuklanmaydigan "
                "qilib qo'yishi mumkin. Bajarilsinmi?"),
     "console.log": ("Консоль ({mode}): {cmd}", "Konsol ({mode}): {cmd}"),
+    "act.timeout": ("Телефон не ответил вовремя. Проверьте подключение и попробуйте ещё раз.",
+                    "Telefon o'z vaqtida javob bermadi. Ulanishni tekshirib, qayta urinib ko'ring."),
     "timeout": ("Команда не завершилась за отведённое время и была прервана. Непрерывные команды (top, logcat, ping "
                 "без -c) здесь не поддерживаются; для журнала используйте режим LogCat.",
                 "Buyruq belgilangan vaqtda tugamadi va to'xtatildi. Uzluksiz buyruqlar (top, logcat, -c'siz ping) bu "

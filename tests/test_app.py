@@ -1255,7 +1255,8 @@ def test_tools_tabs_wake_cache_dump_and_journal_logcat(gui, monkeypatch, tmp_pat
     gui.show("tools")
     tabs = [gui.tools_nb.tab(i, "text") for i in gui.tools_nb.tabs()]
     assert tabs == ["Основные", "Дополнительно", "Информация", "Терминал"]
-    gui.key(core.WAKE, "x")
+    gui.cmd.insert(0, "getprop x")
+    gui.wake()
     pump(gui)
     assert ["-s", "S", "shell", "input", "keyevent", "224"] in t["calls"]
     t["answers"][:] = [False]  # clearing the cache asks first
@@ -1275,6 +1276,16 @@ def test_tools_tabs_wake_cache_dump_and_journal_logcat(gui, monkeypatch, tmp_pat
     gui.open_logcat()
     pump(gui)
     assert gui.page == "tools" and gui.tools_nb.index("current") == 3 and gui.mode.get() == "logcat"
+    assert gui.cmd.get() == ""  # the shell command is not taken as a LogCat filter
+    assert "Разбудить экран: OK" in gui.logbox.get("1.0", "end")
+
+
+def test_action_timeout_is_plain_text(gui):
+    gui.t["table"]["-s S shell pm trim-caches 999G"] = (False, "Command '['adb']' timed out after 120 seconds")
+    gui.t["answers"][:] = [True]
+    gui.clear_cache()
+    pump(gui)
+    assert gui.t["infos"][-1][2] == "Телефон не ответил вовремя. Проверьте подключение и попробуйте ещё раз."
 
 
 def test_rebuild_keeps_tools_tab(gui):

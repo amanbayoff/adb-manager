@@ -148,6 +148,11 @@ def main(a):
         return 0
     if a[:2] == ["shell", "screenrecord"]:
         import time; time.sleep(180); return 0
+    if a[:2] == ["logcat", "-d"]:  # dump: ends
+        print("12-08 10:00:00.000  1234  1234 I FakeTag: fake log dump\n12-08 10:00:01.000  1234  1234 E FakeTag: тест")
+        return 0
+    if a[:3] == ["shell", "pm", "trim-caches"]:
+        return 0
     if a[:1] == ["logcat"]:
         import time
         for i in range(100000):

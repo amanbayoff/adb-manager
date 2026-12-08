@@ -64,11 +64,11 @@ To'rt vkladka: **Основные**, **Дополнительно**, **Инфо�
 - **Начать запись / Остановить запись**: ekranni videoga yozadi (Android cheklovi: eng ko'pi 3 daqiqa), to'xtatilganda MP4 kompyuterga saqlanadi.
 - **Перезагрузка**: oddiy, Recovery yoki Bootloader rejimiga (tasdiq so'raladi).
 - **Кнопки**: ovoz (**Звук +/−**), quvvat, kamera.
-- **Дополнительно**: **Размер экрана** (masalan `1080x1920`, **Сбросить** bilan asliga qaytadi; tasdiq so'raladi), **Очистить кэш** (barcha ilovalar keshi, `pm trim-caches`; ilova ma'lumotlari o'chmaydi, tasdiq so'raladi), **Сохранить журнал (logcat)** — telefon jurnalini matn faylga saqlaydi.
+- **Дополнительно**: **Размер экрана** (masalan `1080x1920`, **Сбросить** bilan asliga qaytadi; tasdiq so'raladi), **Очистить кэш** (barcha ilovalar keshi, `pm trim-caches`; ilova ma'lumotlari o'chmaydi, tasdiq so'raladi), **Сохранить журнал телефона** (`logcat -d`) — telefon jurnalini matn faylga saqlaydi.
 - **Информация**: model, ishlab chiqaruvchi, seriya raqami, CPU, ABI, Android versiyasi, SDK va ROM (`getprop`).
 - Ekranni kompyuterda boshqarish **Трансляция экрана** bo'limida ([scrcpy](https://github.com/Genymobile/scrcpy) kerak).
 
-**Журнал**: dastur bajargan amallar ro'yxati. **LogCat** tugmasi terminalni LogCat rejimida ochadi, **Сохранить журнал (logcat)** telefon jurnalini faylga saqlaydi.
+**Журнал**: dastur bajargan amallar ro'yxati. **LogCat** tugmasi terminalni LogCat rejimida ochadi, **Сохранить журнал телефона** (`logcat -d`) telefon jurnalini faylga saqlaydi.
 
 ### Терминал (Инструменты ichida)
 
