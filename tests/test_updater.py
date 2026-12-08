@@ -142,3 +142,69 @@ def test_bad_manifest(env):
 def test_whats_new_has_current_version():
     import adbcore
     assert adbcore.VERSION in updater.WHATS_NEW or adbcore.VERSION == "1.0.0"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="shell script stands in for the exe")
+def test_install_keeps_exec_bit_and_relative_path(tmp_path, monkeypatch):
+    exe = tmp_path / "app.exe"
+    exe.write_text("#!/bin/sh\nexit 1\n")
+    exe.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    updater.install("app.exe", b"#!/bin/sh\nexit 0\n")  # new version passes its self-test
+    assert exe.read_bytes() == b"#!/bin/sh\nexit 0\n" and os.access(exe, os.X_OK)
+
+
+@pytest.mark.parametrize("bad", [lambda m: m["chunks"][0].__setitem__(1, 10**12),  # huge length: memory, 416
+                                 lambda m: m["chunks"][0].__setitem__(2, "../../settings.json"),  # file name
+                                 lambda m: m["chunks"].pop(1),  # gap
+                                 lambda m: m.__setitem__("size", 1)])
+def test_untrusted_manifest_values_rejected(env, bad):
+    m = json.loads(env["srv"].files[URL + ".json"])
+    bad(m)
+    env["srv"].files[URL + ".json"] = json.dumps(m).encode()
+    with pytest.raises(ValueError, match="манифест"):
+        updater.update(URL, env["exe"], env["cache"], selftest=False)
+    assert open(env["exe"], "rb").read() == env["old"] and env["srv"].sent == 0
+
+
+def test_short_full_body_does_not_hang(env):
+    import threading
+    env["srv"].ranges = False
+    env["srv"].files[URL] = env["new"][:1000]  # server ignores Range and cuts the body
+    err = []
+    t = threading.Thread(target=lambda: err.append(pytest.raises(ValueError, updater.update, URL, env["exe"],
+                                                                 env["cache"], selftest=False)), daemon=True)
+    t.start()
+    t.join(10)
+    assert not t.is_alive() and "повреждена" in str(err[0].value)
+
+
+def test_install_cannot_write_keeps_exe(tmp_path):
+    exe = tmp_path / "app.exe"
+    exe.write_bytes(b"old")
+    (tmp_path / "app.exe.new").mkdir()  # stands in for a read-only folder: the new file cannot be written
+    with pytest.raises(RuntimeError, match="Не удалось заменить файл программы"):
+        updater.install(str(exe), b"new", selftest=False)
+    assert exe.read_bytes() == b"old"
+
+
+def test_install_swap_fails_restores_exe(tmp_path, monkeypatch):
+    exe = tmp_path / "app.exe"
+    exe.write_bytes(b"old")
+    real, calls = os.replace, []
+
+    def replace(a, b):
+        calls.append(a)
+        if len(calls) == 2:  # new -> exe fails (antivirus lock)
+            raise PermissionError("locked")
+        real(a, b)
+    monkeypatch.setattr(updater.os, "replace", replace)
+    with pytest.raises(RuntimeError, match="Не удалось заменить"):
+        updater.install(str(exe), b"new", selftest=False)
+    assert exe.read_bytes() == b"old" and not os.path.exists(str(exe) + ".new")
+
+
+def test_manifest_not_json(env):
+    env["srv"].files[URL + ".json"] = b"<html>"
+    with pytest.raises(ValueError, match="манифест"):
+        updater.update(URL, env["exe"], env["cache"], selftest=False)

@@ -757,3 +757,68 @@ def test_settings_unsaved_dropped_on_leave(gui):
     gui.var["quiet"].set(True)
     gui.show(app.SECTIONS[0])
     assert gui.var["quiet"].get() is False and not gui.cfg.get("quiet")
+
+
+@pytest.mark.parametrize("old,shown", [(None, False), ({"dark": True}, True),
+                                       ({"dark": True, "seen_version": "X"}, True)])
+def test_whats_new_once_after_update(gui, monkeypatch, old, shown):
+    monkeypatch.setattr(app.updater, "WHATS_NEW", {core.VERSION: "• Новое"})
+    if old is None:  # fresh install: no settings, empty log
+        os.path.exists(app.SETTINGS) and os.remove(app.SETTINGS)
+        (gui.t["tmp"] / "adb-manager.log").write_text("")
+    else:
+        json.dump(old, open(app.SETTINGS, "w"))
+    gui.t["infos"].clear()
+    top = tk.Toplevel(gui.root)
+    app.App(top)
+    pump(gui)
+    gui.root.after(900)
+    pump(gui)
+    seen = [i for i in gui.t["infos"] if "Что нового" in str(i[0])]
+    assert bool(seen) is shown and json.load(open(app.SETTINGS))["seen_version"] == core.VERSION
+    gui.t["infos"].clear()
+    app.App(tk.Toplevel(gui.root))  # second start: never again
+    gui.root.after(900)
+    pump(gui)
+    assert not [i for i in gui.t["infos"] if "Что нового" in str(i[0])]
+
+
+def test_delta_update_flow(gui, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(app.updater, "update", lambda url, exe, cache, progress: progress(5, 10) or (2_000_000, 12_000_000))
+    assert gui.delta_update("https://github.com/x/adb-manager.exe") == "restart"
+    pump(gui)
+    assert "сэкономлено 10.0 МБ" in gui.logbox.get("1.0", "end") and not gui.bar.winfo_ismapped()
+
+    def missing(*a):
+        raise app.urllib.error.HTTPError("u", 404, "nf", {}, None)
+    monkeypatch.setattr(app.updater, "update", missing)
+    monkeypatch.setattr(core, "download_update", lambda url: seen.setdefault("full", url) or True)
+    assert gui.delta_update("https://github.com/x/adb-manager.exe") == "exit" and seen["full"].endswith(".exe")
+    started, destroyed = [], []
+    monkeypatch.setattr(app.subprocess, "Popen", lambda args, **k: started.append(k["env"]["PYINSTALLER_RESET_ENVIRONMENT"]))
+    root = gui.root
+    gui.root = type("R", (), {"destroy": lambda s: destroyed.append(1)})()
+    gui.restart("restart")
+    gui.restart(None)  # failed or cancelled: keep running
+    gui.root = root
+    assert started == ["1"] and destroyed == [1]
+
+
+def test_whats_new_for_10x_user_without_settings(gui, monkeypatch):
+    monkeypatch.setattr(app.updater, "WHATS_NEW", {core.VERSION: "• Новое"})
+    os.path.exists(app.SETTINGS) and os.remove(app.SETTINGS)
+    (gui.t["tmp"] / "adb-manager.log").write_text("2026-12-01 Запуск ADB Manager 1.0.0\n", encoding="utf-8")
+    gui.t["infos"].clear()
+    app.App(tk.Toplevel(gui.root))
+    gui.root.after(900)
+    pump(gui)
+    assert [i for i in gui.t["infos"] if "Что нового" in str(i[0])]
+
+
+def test_delta_update_network_error_russian(gui, monkeypatch):
+    def down(*a):
+        raise OSError("[Errno 11001] getaddrinfo failed")
+    monkeypatch.setattr(app.updater, "update", down)
+    with pytest.raises(RuntimeError, match="продолжится с места остановки"):
+        gui.delta_update("https://github.com/x/adb-manager.exe")

@@ -1,16 +1,21 @@
 """ADB Manager: GUI for managing Android apps over adb."""
+import http.client
 import json
 import os
 import shutil
 import queue
+import subprocess
+import sys
 import threading
 import time
 import tkinter as tk
+import urllib.error
 import webbrowser
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
 import adbcore as core
+import updater
 
 KINDS = {"Пользовательские": "user", "Системные": "system", "Отключённые": "disabled",
          "Удалённые": "removed", "Все": "all"}
@@ -61,6 +66,11 @@ class App:
             self.cfg = {}
         if not isinstance(self.cfg, dict):  # e.g. settings.json holding [] or "dark"
             self.cfg = {}
+        try:  # 1.0.x wrote settings.json only on a theme change, but always logged: a non-empty log = used before
+            used = bool(self.cfg) or os.path.getsize(os.path.join(core.data_dir(), "adb-manager.log")) > 0
+        except OSError:
+            used = False
+        updated = used and self.cfg.get("seen_version") != core.VERSION  # fresh install: nothing shown
         self.cfg.setdefault("dark", self.cfg.get("theme", "dark") == "dark")  # "theme": 1.0.x settings
         for k, v in DEFAULTS.items():  # a hand-edited value of the wrong type falls back to the default
             if type(self.cfg.get(k, v)) is not type(v):
@@ -109,6 +119,7 @@ class App:
         # own full-width row: long hints wrap instead of being cut off
         self.status = ttk.Label(right, text="", padding=(8, 4), justify="left")
         self.status.pack(side="bottom", fill="x")
+        self.bar = ttk.Progressbar(right, maximum=1)  # shown only while an update downloads
         self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(e.width - 16, 100)))
         self.pages = {n: ttk.Frame(right, padding=(8, 8, 8, 0)) for n in SECTIONS}
         self.build_apps(self.pages[SECTIONS[0]])
@@ -126,6 +137,12 @@ class App:
         root.protocol("WM_DELETE_WINDOW", self.close)
         if self.cfg.get("auto_update", True):
             threading.Thread(target=self.auto_update, daemon=True).start()
+        if self.cfg.get("seen_version") != core.VERSION:
+            self.cfg["seen_version"] = core.VERSION
+            self.save_cfg()
+            if updated and core.VERSION in updater.WHATS_NEW:
+                root.after(800, lambda: messagebox.showinfo(f"Что нового в версии {core.VERSION}",
+                                                            updater.WHATS_NEW[core.VERSION]))
 
     def close(self):
         self.stop_logcat()
@@ -965,11 +982,45 @@ class App:
         ver, url = r
         if messagebox.askyesno("Обновление", f"Доступна новая версия {ver} (у вас {core.VERSION}).\n\nОбновить сейчас?"):
             core.log(f"Обновление до {ver}")
-            self.task(lambda: core.download_update(url), lambda quit_: quit_ and self.root.destroy(),
-                      busy="Загрузка обновления")
+            if getattr(sys, "frozen", False) and core.WIN and url.endswith(".exe"):
+                self.bar.pack(side="bottom", fill="x", padx=8, before=self.status)
+                self.task(lambda: self.delta_update(url), self.restart, busy="Загрузка обновления")
+            else:  # from source: the release page in the browser
+                self.task(lambda: core.download_update(url), lambda quit_: quit_ and self.root.destroy(),
+                          busy="Загрузка обновления")
+
+    def delta_update(self, url):
+        """Worker thread: only the changed parts; whole exe the old way if the release has no manifest."""
+        try:
+            got, size = updater.update(url, sys.executable, os.path.join(core.data_dir(), "update-cache"),
+                                       lambda d, t: self.later(self.bar.configure, {"value": d / max(t, 1)}))
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            core.log("Манифест обновления не найден, загружается весь файл.")
+            return core.download_update(url) and "exit"
+        except (OSError, http.client.HTTPException) as e:  # network gone mid-way; parts already saved stay
+            raise RuntimeError("Ошибка: нет соединения с GitHub или загрузка прервалась. Попробуйте ещё раз: "
+                               f"загрузка продолжится с места остановки. ({e})") from e
+        finally:
+            self.later(self.bar.pack_forget)
+        core.log(f"Загружено {got / 1e6:.1f} МБ из {size / 1e6:.1f} МБ (сэкономлено {(size - got) / 1e6:.1f} МБ).")
+        return "restart"
+
+    def restart(self, how):
+        if how == "restart":
+            subprocess.Popen([sys.executable], close_fds=True,
+                             env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))  # unpack the new exe fresh
+        if how:
+            self.root.destroy()
 
 
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:  # the updater runs the new exe this way before keeping it
+        tk.Tk().destroy()
+        sys.exit(0)
+    if getattr(sys, "frozen", False):  # previous version kept for rollback: no longer needed
+        threading.Thread(target=lambda: [time.sleep(3), updater.cleanup(sys.executable)], daemon=True).start()
     root = tk.Tk()
     App(root)
     root.mainloop()

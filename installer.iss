@@ -38,3 +38,5 @@ Filename: "{app}\adb-manager.exe"; Description: "{cm:LaunchProgram,ADB Manager}"
 [UninstallDelete]
 Type: files; Name: "{app}\settings.json"
 Type: files; Name: "{app}\adb-manager.log"
+Type: filesandordirs; Name: "{app}\update-cache"
+Type: files; Name: "{app}\adb-manager.exe.old"

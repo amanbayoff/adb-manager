@@ -19,7 +19,7 @@ Qarorlar (egasi tasdiqlagan):
 - [x] 1. Qobiq (yon panel, 5 bo'lim, palitra), Wi-Fi ulanish va tarix, ilova nomlari
 - [x] 2. Инструменты (qurilma kartochkasi, skrinshot, ekran yozish, qayta yuklash, tugmalar, wm size, scrcpy)
 - [x] 3. Консоль (Shell, LogCat, Fastboot, tezkor buyruqlar, qidiruv)
-- [ ] 4. Настройки va О программе
+- [x] 4. Настройки va О программе
 - [ ] 5. Delta yangilanish (CDC bo'laklar + HTTP Range, manifest CI'da, resume, SHA-256, rollback, progress bar)
 - [ ] 5b. "Что нового": yangilanishdan keyin bir marta ruscha oyna (adbcore.WHATS_NEW, settings seen_version), CI tekshiradi, RULES release qadamiga qo'shiladi
 - [ ] Release v1.1.0
@@ -33,6 +33,8 @@ Qarorlar (egasi tasdiqlagan):
 - 2-bosqich: kod va testlar commit qilindi (312af12). 2-agent 3 xato + 3-agent 6 muammo (muhim yo'q) tuzatildi. PR #12 merge qilindi.
 - 3-bosqich: kod; 2-agent 6 xato, 3-agent 5 muammo (1 muhim — fastboot tasdiqni chetlab o'tish, 2-agent tuzatgan) tuzatildi. PR #13 merge qilindi.
 - 4-bosqich: kod, LICENSE; 2-agent 3 xato, 3-agent 5 muammo (1 muhim: katta shriftda tugmalar yo'qolardi → shrift 8–10) tuzatildi. updater.py + testlar + build.yml manifest ham shu PR'da (app'ga hali ulanmagan). Keyingi: PR, CI, merge, so'ng 5-bosqich (app'ga ulash, Что нового).
+
+- 5-bosqich (stage5 lokal branch, PR #14 merge'dan keyin ccr branch'ga): updater app'ga ulandi, Что нового, README/CHANGELOG/RULES. Real Linux PyInstaller e2e: delta 4.1% (0.53/13 MB), selftest va rollback ishladi. PR #14 merge qilindi. 2-agent 4 xato, 3-agent 6 muammo (muhim yo'q) tuzatildi. Keyingi: PR, merge, release v1.1.0.
 
 ## To'xtash
 (hozircha yo'q)
