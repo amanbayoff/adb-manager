@@ -1,0 +1,47 @@
+# Loyiha qoidalari (avval shuni o'qi)
+
+Ishni boshlashdan oldin `CHANGELOG.md` va `ai/` ichidagi kerakli fayllarni o'qi.
+`ai/` papkasi o'chirilgan bo'lsa ham dastur, testlar va build ishlashi shart: kod yoki CI `ai/`ga bog'lanmasin.
+
+## Ish tartibi (har bir o'zgarish shunday qilinadi)
+1. Foydalanuvchi o'zgarishni tushuntiradi.
+2. Sen tushunganingni bitta qisqa reja qilib berasan (nima qo'shiladi yoki o'zgaradi, qaysi fayllar, qanday sinaladi) va tasdiqni kutasan. Tasdiqsiz kod yozma.
+3. Tasdiqdan keyin yangi branch ochib, 3 agentni ishga tushir:
+   - 1-agent, quruvchi (`ai/agents/builder.md`): rejani kodga aylantiradi.
+   - 2-agent, tekshiruvchi (`ai/agents/reviewer.md`): xatolarni topadi, test yozadi va tuzatadi.
+   - 3-agent, foydalanuvchi (`ai/agents/user-tester.md`): dasturni oddiy odam kabi sinaydi va muammolarni 2-agentga qaytaradi.
+   - 2- va 3-agent aylanishi muhim muammo qolmaguncha davom etadi.
+4. `CHANGELOG.md`dagi `## [Chiqmagan]` bo'limiga yoz. Push qil, PR och, CI (windows-latest) o'tsa merge qil.
+5. Foydalanuvchiga qisqa hisobot ber: nima qilindi, nima sinalmadi. Keyin release qilishga ruxsat so'ra.
+6. Ruxsat bo'lsa, release qil (pastdagi "Release" bo'limiga qara).
+Kichik ishlarda (matn, hujjat, bitta qator) agentlarsiz o'zing qilishing mumkin, lekin reja va tasdiq baribir kerak.
+
+## Muloqot
+- Foydalanuvchi yozgan tilda javob ber (o'zbek, qozoq yoki rus). Javob qisqa bo'lsin: avval javob, ortiqcha kirish va xulosasiz.
+- Ma'lumot yetishmasa, bitta qisqa savol ber, taxmin qilma.
+- Sinalmagan narsani ochiq ayt, hech narsani o'ylab topma.
+- Biror narsa ikki marta xato bersa, to'xta va foydalanuvchiga ayt.
+
+## Kod
+- `ai/skills/ponytail.md` bo'yicha ishla: eng kam va sodda, lekin to'liq ishlaydigan kod.
+- Python + tkinter, faqat standart kutubxona. Interfeys rus tilida, README o'zbekcha.
+- Clean-room: boshqa dasturning kodi, nomi, ikonkasi va matni olinmaydi.
+- Har bir tuzatilgan xato uchun test yoz.
+- Xavfli amaldan oldin tasdiq so'ra, muhim tizim ilovalarida ogohlantir, amallarni logga yoz.
+- Telefonsiz sinash uchun: `ai/tools/fakeadb.py`.
+
+## Changelog
+- Har bir o'zgarishni `CHANGELOG.md`dagi `## [Chiqmagan]` bo'limiga o'zbekcha yoz (Qo'shildi / O'zgardi / Tuzatildi).
+- GitHub Release matni `release_notes.py` orqali shu fayldan olinadi. Versiya uchun bo'lim bo'lmasa, build to'xtaydi.
+
+## Git va release
+- Ish branch'da qilinadi, keyin PR va merge. Commit va PR matni o'zbekcha.
+- Release (faqat foydalanuvchi ruxsatidan keyin):
+  1. `adbcore.VERSION`ni oshir (tuzatish: 1.0.1, yangi funksiya: 1.1.0).
+  2. `## [Chiqmagan]`ni `## [X.Y.Z] - YYYY-MM-DD` deb nomla, tepasiga yangi bo'sh `## [Chiqmagan]` qo'sh.
+  3. Buni PR orqali merge qil.
+  4. Teg qo'y va push qil: `vX.Y.Z`. Agar teg push bloklansa, GitHub release'ni API orqali `main`dan `vX.Y.Z` teg bilan yarat (`POST /repos/{owner}/{repo}/releases`) yoki build'ni qo'lda ishga tushir (`workflow_dispatch`, `tag` = `vX.Y.Z`). Bu ham ishlamasa, foydalanuvchiga qanday qilishni ayt.
+  5. CI tugashini kut. Release'da `adb-manager-setup.exe`, `adb-manager.exe` va `adb-manager-windows.zip` borligini tekshir va havolani ber.
+- Teg versiyasi `adbcore.VERSION` bilan bir xil bo'lishi shart, aks holda yangilanish funksiyasi ishlamaydi.
+- Har bir release'da Inno Setup o'rnatuvchisi (`installer.iss`) bo'lishi shart.
+- Build xato bersa, tuzat. Ikki marta tuzalmasa, to'xta va foydalanuvchiga ayt.
