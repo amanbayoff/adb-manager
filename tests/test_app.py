@@ -1303,6 +1303,12 @@ class FakeWinreg:
         self.vals = {}
 
     def OpenKey(self, *a):
+        if "nokey" in self.vals:
+            raise FileNotFoundError
+        return self
+
+    def CreateKeyEx(self, *a):
+        self.vals.pop("nokey", None)
         return self
 
     def __enter__(self):
@@ -1312,6 +1318,8 @@ class FakeWinreg:
         pass
 
     def SetValueEx(self, k, name, _, typ, val):
+        if "denied" in self.vals:
+            raise PermissionError
         self.vals[name] = val
 
     def DeleteValue(self, k, name):
@@ -1329,7 +1337,7 @@ def test_autostart_with_windows(gui, monkeypatch):
     assert app.autostart() is None  # tests run from .py: the option is shown disabled with a reason
     gui.show("settings")
     gui.show_sub("general")
-    assert "установленной программе" in " ".join(w.cget("text") for w in walk(gui.subs["general"]) if w.winfo_class() == "TLabel")
+    assert "adb-manager.exe на Windows" in " ".join(w.cget("text") for w in walk(gui.subs["general"]) if w.winfo_class() == "TLabel")
     reg = FakeWinreg()
     monkeypatch.setitem(sys.modules, "winreg", reg)
     monkeypatch.setattr(core, "WIN", True)
@@ -1344,8 +1352,57 @@ def test_autostart_with_windows(gui, monkeypatch):
     gui.autov.set(False)
     gui.save_settings()
     pump(gui)
-    assert reg.vals == {} and "Автозапуск с Windows выключен." in gui.logbox.get("1.0", "end")
+    assert reg.vals == {}  # the moved exe's entry is dropped quietly
 
 
 def test_window_icon_loaded(gui):
     assert gui.logo is not None and gui.logo.width() == 64 and gui.small_logo.width() == 32
+
+
+def test_autostart_no_run_key_or_no_access(gui, monkeypatch):
+    reg = FakeWinreg()
+    reg.vals["nokey"] = 1  # fresh profile without the Run key: still offered (was shown as unavailable)
+    monkeypatch.setitem(sys.modules, "winreg", reg)
+    monkeypatch.setattr(core, "WIN", True)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", r"C:\Apps\adb-manager.exe")
+    assert app.autostart() is False
+    assert app.autostart(True) is True and "nokey" not in reg.vals  # writing creates the key
+    del reg.vals["ADB Manager"]
+    reg.vals["denied"] = 1  # policy blocks the write: say so, never "enabled"
+    gui.show("settings")
+    gui.autov.set(True)
+    gui.save_settings()
+    pump(gui)
+    log = gui.logbox.get("1.0", "end")
+    assert "Не удалось изменить автозапуск" in log and "Автозапуск с Windows включён." not in log
+
+
+def test_uninstall_removes_autostart_entry():
+    iss = open(os.path.join(os.path.dirname(app.__file__), "installer.iss"), encoding="utf-8").read()
+    assert 'ValueName: "ADB Manager"; Flags: uninsdeletevalue' in iss and app.RUN_KEY in iss
+
+
+def test_reset_keeps_language_and_quiet_autostart_log(gui, monkeypatch):
+    gui.show("settings")
+    gui.var["lang"].set("uz")
+    gui.save_settings()
+    pump(gui)
+    try:
+        gui.t["answers"][:] = [True]
+        gui.reset_settings()
+        pump(gui)
+        assert app.i18n.LANG == "uz"
+    finally:
+        gui.var["lang"].set("ru")
+        gui.save_settings()
+        pump(gui)
+    reg = FakeWinreg()
+    monkeypatch.setitem(sys.modules, "winreg", reg)
+    monkeypatch.setattr(core, "WIN", True)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    gui.autov.set(False)
+    gui.save_settings()
+    gui.save_settings()
+    pump(gui)
+    assert "o'chirildi" not in gui.logbox.get("1.0", "end") and "выключен" not in gui.logbox.get("1.0", "end")

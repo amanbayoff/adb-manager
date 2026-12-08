@@ -84,7 +84,11 @@ def autostart(on=None):
         return None
     try:
         import winreg
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+        if on is None:  # read only: a read must not need write access
+            k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY)
+        else:  # a fresh profile may have no Run key yet
+            k = winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE)
+        with k:
             if on:
                 winreg.SetValueEx(k, "ADB Manager", 0, winreg.REG_SZ, f'"{sys.executable}"')
             elif on is not None:
@@ -96,6 +100,8 @@ def autostart(on=None):
                 return winreg.QueryValueEx(k, "ADB Manager")[0] == f'"{sys.executable}"'  # moved exe: not set
             except FileNotFoundError:
                 return False
+    except FileNotFoundError:  # no Run key: not set, can be turned on
+        return False
     except OSError:
         return None
 
@@ -968,8 +974,9 @@ class App:
             self.refresh()
         on, want = autostart(), self.autov.get()
         if on is not None and (on != want or not want):  # "off" also drops an entry of a moved exe
-            autostart(want)
-            core.log(t("autostart.on" if want else "autostart.off"))
+            ok = autostart(want) == want
+            if on != want or not ok:  # a silent cleanup of a moved exe's entry is not news
+                core.log(t(("autostart.on" if want else "autostart.off") if ok else "autostart.fail"))
         self.save_cfg()
         core.log(t("saved"))
         if look != [self.cfg[k] for k in ("lang", "theme", "accent")]:
@@ -978,7 +985,8 @@ class App:
     def reset_settings(self):
         if messagebox.askyesno(t("reset.btn"), t("reset.ask")):
             for k, val in DEFAULTS.items():
-                self.var[k].set(val)
+                if k != "lang":  # the user reads this language: keep it
+                    self.var[k].set(val)
             self.save_settings()
 
     def toggle_theme(self):
