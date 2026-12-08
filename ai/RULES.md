@@ -26,7 +26,8 @@ Egasi ko'pincha Claude Project maslahatchisi yozgan promptni yuboradi. Uni `<rol
 ## Maslahatchi (Claude Project) materiallari
 - `ai/advisor/`: proyekt ko'rsatmalari (`instructions.txt`), loyiha holati (`loyiha-haqida.md`), jurnal shabloni. `ai/PROMPT.md`: maslahatchining prompt yozish qoidalari.
 - Har bir merge'dan keyin `ai/advisor/loyiha-haqida.md`ni yangila (funksiyalar, cheklovlar, oxirgi release, sana). Ko'rsatma o'zgarsa, `instructions.txt`ni ham yangila.
-- Hisobot oxirida egasiga eslat: "Claude Project'da `yangilan` deb yozing."
+- `ai/advisor/instructions.txt` o'zgarsa, uning birinchi qatoridagi "Ko'rsatma versiyasi"ni 1 ga oshir. Maslahatchi shu raqam orqali o'zi eskirganini biladi va egasiga eslatadi.
+- Har bir merge hisobotining oxirida, alohida qatorda, albatta yoz: "🔄 Claude Project'da `yangilan` deb yozing." Egasi buni unutadi, shuning uchun bu eslatma hech qachon tushib qolmasin.
 
 ## Muloqot
 - Foydalanuvchi yozgan tilda javob ber (o'zbek, qozoq yoki rus). Javob qisqa bo'lsin: avval javob, ortiqcha kirish va xulosasiz.
