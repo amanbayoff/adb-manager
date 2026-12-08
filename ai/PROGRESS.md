@@ -29,5 +29,7 @@ Qarorlar (egasi tasdiqlagan):
 - 2026-12-08: egasi delta yangilanishni qo'shdi (5-bosqich). Tajriba: 12.6 MB onefile exe, kichik o'zgarishda CDC bo'yicha 0.47 MB kerak (6 s). Yaxlit reja tasdiqlandi.
 - 1-bosqich WIP commit qilindi: adbcore.py (NAMES, app_name, connect, disconnect) tayyor; app.py qobig'i yarim: connect/disconnect/set_keep/clear_history metodlari va yangi apply_theme (Side/Nav/NavSel/State/Dim/Link uslublari) hali yozilmagan, testlar moslanmagan.
 
+- 1-bosqich: kod + 2-agent (5 tuzatish) + 3-agent (8 muammo, muhim yo'q; 7 tasi tuzatildi, uzun nomlarning kesilishi qoldi) tugadi; README/CHANGELOG yozildi. Keyingi qadam: PR, CI, merge, loyiha-haqida.md.
+
 ## To'xtash
 (hozircha yo'q)

@@ -3,6 +3,12 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### Qo'shildi
+- Yangi interfeys: chap yon panel (qurilma holati, tanlash, "Обновить", Wi‑Fi ulanish) va bo'limlar "Приложения", "Инструменты", "Консоль", "Настройки", "О программе"; yuqori menyu olib tashlandi.
+- Yangi ranglar: tungi mavzu birlamchi, bitta to'q sariq aksent; qurilma holati rangda ko'rinadi.
+- Wi‑Fi orqali ulanish (`adb connect`/`disconnect`, port 5555 standart) va ulanish tarixi (sozlamada o'chiriladi, "Очистить историю").
+- Ro'yxatda va tasdiq oynalarida ilova nomi: "Nom (paket)"; qidiruv nom bo'yicha ham ishlaydi.
+- `ai/PROGRESS.md`: uzoq ishning jarayoni yoziladi, yangi sessiya shu yerdan davom etadi.
 ### O'zgardi
 - Maslahatchi jurnalni o'zi yozadi (ko'rsatma versiyasi 3); faylni qo'lda almashtirish shart emas.
 - Yangilash eslatmasi: Claude Code har bir merge'dan keyin, maslahatchi esa repoda yangi ko'rsatma versiyasini ko'rganda `yangilan` deb yozishni eslatadi.

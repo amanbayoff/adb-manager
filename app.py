@@ -12,9 +12,9 @@ KINDS = {"Пользовательские": "user", "Системные": "syst
          "Удалённые": "removed", "Все": "all"}
 THEMES = {  # one accent (amber) for both; dark is the default
     "dark": dict(bg="#1c1c1c", side="#141414", fg="#e7e5e4", field="#262626", btn="#333333",
-                 sel="#f59e0b", selfg="#1c1c1c", crit="#f87171", dim="#8a8a8a"),
+                 sel="#f59e0b", selfg="#1c1c1c", crit="#f87171", dim="#8a8a8a", acc="#f59e0b", ok="#4ade80"),
     "light": dict(bg="#f5f5f4", side="#e7e5e4", fg="#1c1917", field="#ffffff", btn="#d6d3d1",
-                  sel="#f59e0b", selfg="#1c1917", crit="#b91c1c", dim="#78716c"),
+                  sel="#f59e0b", selfg="#1c1917", crit="#b91c1c", dim="#78716c", acc="#92400e", ok="#15803d"),
 }
 SECTIONS = ["▦ Приложения", "✦ Инструменты", "› Консоль", "⚙ Настройки", "ⓘ О программе"]
 URL = f"https://github.com/{core.REPO}"
@@ -63,14 +63,14 @@ class App:
         self.dev.pack(fill="x", pady=(4, 4))
         self.dev.bind("<<ComboboxSelected>>", lambda e: self.on_device())
         self.btn(side, "Обновить", self.refresh).pack(fill="x")
-        ttk.Label(side, text="Wi‑Fi (IP[:порт], порт 5555):", style="Side.TLabel",
+        ttk.Label(side, text="Wi‑Fi: IP-адрес (порт 5555 по умолчанию)", style="Side.TLabel",
                   wraplength=170).pack(fill="x", pady=(10, 2))
         self.addr = ttk.Combobox(side, values=self.cfg.get("history", []), width=1)
         self.addr.pack(fill="x")
         self.addr.bind("<Return>", lambda e: self.connect())
         row = ttk.Frame(side, style="Side.TFrame")
         row.pack(fill="x", pady=(4, 0))
-        for i, (text, cmd) in enumerate((("Подключить", self.connect), ("Отключить", self.disconnect))):
+        for i, (text, cmd) in enumerate((("Подключить", self.connect), ("Разорвать", self.disconnect))):
             self.btn(row, text, cmd).configure(width=0, padding=(1, 4))  # no 11-char minimum, but never clip the text
             self.btns[-1].pack(side="left", fill="x", expand=True, padx=(2 * i, 0))
         ttk.Separator(side).pack(fill="x", pady=10)
@@ -147,7 +147,7 @@ class App:
         mid = ttk.Frame(pg)
         mid.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(mid, columns=("pkg", "type", "state"), show="headings", selectmode="extended")
-        for col, text, w in (("pkg", "Приложение (пакет)", 220), ("type", "Тип", 130), ("state", "Состояние", 90)):
+        for col, text, w in (("pkg", "Приложение (пакет)", 220), ("type", "Тип", 150), ("state", "Состояние", 90)):
             self.tree.heading(col, text=text)
             self.tree.column(col, width=w, minwidth=60, stretch=col == "pkg")
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
@@ -290,7 +290,8 @@ class App:
 
     def on_device(self):
         st = self.dev_state()
-        self.state_lbl.config(text="● " + (STATES.get(st, st) if st else "нет устройства").capitalize())
+        self.state_lbl.config(text="● " + (STATES.get(st, st) if st else "нет устройства").capitalize(),
+                              style="StateOk.TLabel" if st == "device" else "State.TLabel")
         self.hint = HINTS.get(st, f"Состояние устройства: {st}.")
         self.status.config(text=self.hint)
         if st == "device":
@@ -340,10 +341,11 @@ class App:
         _, title, fn = ACTIONS[key]
         if key in CONFIRM:
             ask, undo = CONFIRM[key]
-            lst = "\n".join(pkgs[:15]) + (f"\n… и ещё {len(pkgs) - 15}." if len(pkgs) > 15 else "")
+            nm = {p: f"{core.app_name(p)} ({p})" for p in pkgs}
+            lst = "\n".join(nm[p] for p in pkgs[:15]) + (f"\n… и ещё {len(pkgs) - 15}." if len(pkgs) > 15 else "")
             crit = [p for p in pkgs if core.is_critical(p)]
             if crit:  # straight to the strong warning, default "No"; all names, critical first and marked
-                names = [f"{p}  ← ВАЖНОЕ" for p in crit] + [p for p in pkgs if p not in crit]
+                names = [f"{nm[p]}  ← ВАЖНОЕ" for p in crit] + [nm[p] for p in pkgs if p not in crit]
                 lst = "\n".join(names[:15]) + (f"\n… и ещё {len(names) - 15}." if len(names) > 15 else "")
                 ok = messagebox.askyesno(
                     "ВНИМАНИЕ: важные системные приложения",
@@ -472,13 +474,14 @@ class App:
                foreground=[("disabled", c["dim"]), ("active", c["selfg"])])
         st.configure("Side.TFrame", background=c["side"])
         st.configure("Side.TLabel", background=c["side"], foreground=c["dim"])
-        st.configure("State.TLabel", background=c["side"], foreground=c["sel"], font=("TkDefaultFont", 10, "bold"))
+        st.configure("State.TLabel", background=c["side"], foreground=c["crit"], font=("TkDefaultFont", 10, "bold"))
+        st.configure("StateOk.TLabel", background=c["side"], foreground=c["ok"], font=("TkDefaultFont", 10, "bold"))
         st.configure("Nav.TButton", background=c["side"], anchor="w", padding=(10, 5), relief="flat")
         st.map("Nav.TButton", background=[("active", c["btn"])], foreground=[("active", c["fg"])])
         st.configure("NavSel.TButton", background=c["sel"], foreground=c["selfg"], anchor="w", padding=(10, 5))
         st.map("NavSel.TButton", background=[("active", c["sel"])], foreground=[("active", c["selfg"])])
         st.configure("Dim.TLabel", foreground=c["dim"])
-        st.configure("Link.TLabel", foreground=c["sel"])
+        st.configure("Link.TLabel", foreground=c["acc"])  # amber text is unreadable on light bg
         st.map("TCheckbutton", background=[("active", c["bg"])], indicatorbackground=[("selected", c["sel"])])
         st.map("TCombobox", fieldbackground=[("readonly", c["field"])], foreground=[("readonly", c["fg"])],
                selectbackground=[("readonly", c["field"])], selectforeground=[("readonly", c["fg"])],

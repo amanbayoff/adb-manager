@@ -203,8 +203,8 @@ def test_confirm_wording(gui, monkeypatch):
     gui.tree.selection_set(["com.user.app", "com.android.systemui"])
     gui.do("uninstall")
     assert len(seen) == 1 and seen[0][2] == {"icon": "warning", "default": "no"}
-    assert "com.android.systemui  ← ВАЖНОЕ" in seen[0][1] and "(2)" in seen[0][1]
-    assert "\ncom.user.app\n" in seen[0][1]  # the normal one is named too, unmarked
+    assert "Системный интерфейс (com.android.systemui)  ← ВАЖНОЕ" in seen[0][1] and "(2)" in seen[0][1]
+    assert "\nUser (com.user.app)\n" in seen[0][1]  # the normal one is named too, unmarked
 
 
 def test_action_failure_dialog_and_device_gone(gui, monkeypatch):
@@ -387,3 +387,12 @@ def test_checkbutton_accent_and_settings_save_error_logged(gui):
     gui.toggle_theme()
     pump(gui)
     assert "Не удалось сохранить настройки" in gui.logbox.get("1.0", "end")
+
+
+def test_state_colors_and_light_contrast(gui):
+    assert gui.state_lbl.cget("style") == "StateOk.TLabel"
+    gui.show_devices([("X9", "unauthorized", "")])
+    assert gui.state_lbl.cget("style") == "State.TLabel"
+    gui.cfg["theme"] = "light"
+    gui.apply_theme()
+    assert gui.style.lookup("Link.TLabel", "foreground") == app.THEMES["light"]["acc"] != app.THEMES["light"]["sel"]
