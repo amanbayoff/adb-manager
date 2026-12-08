@@ -452,3 +452,38 @@ def test_tools_screenshot_record_scrcpy(gui, monkeypatch, tmp_path):
     gui.task(lambda: None)
     pump(gui)
     assert gui.scr_btn.instate(["disabled"])  # task() must not re-enable it
+
+
+def test_record_cancel_save_runs_as_task(gui, monkeypatch):
+    # cancelled save: stop as a task (buttons off until rm is done), no pull to os.devnull
+    t = gui.t
+    monkeypatch.setattr(app.filedialog, "asksaveasfilename", lambda **k: "")
+    stopped = []
+    monkeypatch.setattr(core, "record_start", lambda s: "proc")
+    monkeypatch.setattr(core, "record_stop", lambda s, p, d: stopped.append(d) or (True, ""))
+    gui.record()
+    gui.record()
+    pump(gui)
+    assert stopped == [None] and "Запись экрана: OK" in gui.logbox.get("1.0", "end")
+
+
+def test_size_accepts_cyrillic_x(gui):
+    t = gui.t
+    t["answers"][:] = [True]
+    gui.set_size("720Х1280")  # Russian layout
+    pump(gui)
+    assert ["-s", "S", "shell", "wm", "size", "720x1280"] in t["calls"]
+
+
+def test_tools_info_follows_device_change(gui):
+    t = gui.t
+    t["table"]["devices -l"] = (True, "List of devices attached\nS device model:A\nT device model:B\n")
+    t["table"]["-s T shell getprop"] = (True, "[ro.product.model]: [Phone B]\n")
+    gui.refresh()
+    pump(gui)
+    gui.show(app.SECTIONS[1])
+    pump(gui)
+    gui.dev.current(1)
+    gui.on_device()
+    pump(gui)
+    assert "Phone B" in gui.info.cget("text")

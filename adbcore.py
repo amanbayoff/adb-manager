@@ -203,15 +203,16 @@ def record_start(serial):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
 
 
-def record_stop(serial, proc, dest):
-    """SIGINT lets screenrecord finish the mp4 properly, then pull it."""
+def record_stop(serial, proc, dest=None):
+    """SIGINT lets screenrecord finish the mp4 properly, then pull it (dest None: just delete it)."""
+    # shortcut: no pkill before Android 6, there the video is cut by kill and may not play; fix if such users appear
     run(["-s", serial, "shell", "pkill", "-INT", "screenrecord"], timeout=15)
     try:
         proc.wait(timeout=15)
     except subprocess.TimeoutExpired:
         proc.kill()
     time.sleep(1)  # the phone finishes writing the file after the process exits
-    ok, out = run(["-s", serial, "pull", REC, dest], timeout=300)
+    ok, out = run(["-s", serial, "pull", REC, dest], timeout=300) if dest else (True, "")
     run(["-s", serial, "shell", "rm", "-f", REC], timeout=15)
     return ok, out
 

@@ -341,3 +341,11 @@ def test_find_tool_and_missing_scrcpy(tmp_path, monkeypatch):
     assert core.find_tool("fastboot", str(tmp_path)).endswith(("fastboot", "fastboot.exe"))
     monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
     assert core.scrcpy("S") == "scrcpy не найден"
+
+
+def test_record_stop_without_dest_skips_pull(fake_run, monkeypatch):
+    _, calls = fake_run
+    monkeypatch.setattr(core.time, "sleep", lambda s: None)
+    proc = type("P", (), {"wait": lambda self, timeout: 0})()
+    assert core.record_stop("S", proc, None)[0]
+    assert not any("pull" in c for c in calls) and calls[-1] == ["-s", "S", "shell", "rm", "-f", core.REC]

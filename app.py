@@ -335,6 +335,8 @@ class App:
         self.status.config(text=self.hint)
         if st == "device":
             self.load()
+            if self.page == SECTIONS[1] and self.info_for != self.serial():  # info of the old phone
+                self.load_info()
         else:
             self.pkgs = []
             self.fill()
@@ -503,11 +505,8 @@ class App:
             dest = filedialog.asksaveasfilename(title="Сохранить видео", defaultextension=".mp4",
                                                 initialfile=time.strftime("video_%Y%m%d_%H%M%S.mp4"),
                                                 filetypes=[("MP4", "*.mp4")])
-            if dest:
-                self.run_act("Запись экрана", core.record_stop, s, proc, dest)
-            else:
-                # still stop it on the phone, off the UI thread
-                threading.Thread(target=core.record_stop, args=(s, proc, os.devnull), daemon=True).start()
+            # as a task even without dest: its rm must finish before a new recording can start
+            self.run_act("Запись экрана", core.record_stop, s, proc, dest or None)
             return
         s = self.need_serial()
         if s:
@@ -539,6 +538,7 @@ class App:
         s = self.need_serial()
         if not s:
             return
+        size = size.lower().replace("х", "x")  # Cyrillic х from the Russian keyboard layout
         if size != "reset" and not core.SIZE_RE.match(size):
             messagebox.showinfo("Размер экрана", "Введите размер в виде ШИРИНАxВЫСОТА, например 1080x1920.")
             return
