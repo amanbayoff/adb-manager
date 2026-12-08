@@ -6,6 +6,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 
 ## [1.0.0] - 2026-12-08
 ### Qo'shildi
+- Windows o'rnatuvchisi `adb-manager-setup.exe` (Inno Setup, administrator huquqisiz).
 - Qurilmani aniqlash (ulangan / ruxsat yo'q / tarmoqda emas holatlari).
 - Ilovalar ro'yxati: foydalanuvchi, tizim, o'chirilgan, olib tashlangan, hammasi; qidiruv.
 - Ilovani o'chirish (`pm uninstall --user 0`) va qaytarish.

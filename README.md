@@ -14,7 +14,10 @@ Dastur interfeysi rus tilida.
 
 ## Yuklab olish
 
-1. [Releases](https://github.com/amanbayoff/adb-manager/releases) sahifasidan `adb-manager-windows.zip` faylini yuklab oling.
+**O'rnatuvchi (tavsiya etiladi):** [Releases](https://github.com/amanbayoff/adb-manager/releases) sahifasidan `adb-manager-setup.exe` ni yuklab oling va ishga tushiring. Administrator huquqi kerak emas; dastur `%LOCALAPPDATA%\Programs\adb-manager` ga o'rnatiladi, `adb.exe` ham birga keladi. Windows SmartScreen ogohlantirsa: **Подробнее → Выполнить в любом случае**.
+
+**Portativ variant:**
+1. Releases sahifasidan `adb-manager-windows.zip` faylini yuklab oling.
 2. Arxivni istalgan papkaga oching (ichida `adb-manager.exe`, `adb.exe`, `AdbWinApi.dll`, `AdbWinUsbApi.dll` bor).
 3. `adb-manager.exe` ni ishga tushiring.
 
@@ -75,4 +78,4 @@ pytest -q
 pyinstaller --onefile --windowed --name adb-manager app.py
 ```
 
-Yangi reliz: `v1.0.1` kabi tag qo'ying va push qiling — GitHub Actions exe va zip faylni Releases ga joylaydi (`adbcore.py` dagi `VERSION` ni ham yangilang).
+Yangi reliz: `v1.0.1` kabi tag qo'ying va push qiling — GitHub Actions exe, o'rnatuvchi (Inno Setup) va zip faylni Releases ga joylaydi (`adbcore.py` dagi `VERSION` ni ham yangilang).
