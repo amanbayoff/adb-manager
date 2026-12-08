@@ -3,6 +3,15 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### Qo'shildi
+- Interfeys ikki tilda: rus va o'zbek (lotin). Til "Настройки → Общие"da almashtiriladi, saqlanadi va dastur qayta ishga tushmasdan qo'llanadi. Barcha matnlar (tasdiq oynalari, xatolar, log, "Что нового") `i18n.py` lug'atida.
+- Mavzu: yorug', qorong'i yoki tizimdagi (Windows sozlamasiga qarab); yuqori panelda mavzu tugmasi; 7 ta asosiy rangdan birini tanlash.
+- "Устройства" bo'limi: ulangan qurilmalar jadvali va Wi‑Fi ulanish.
+- Yuqori qidiruv (Ctrl+K) ilovalar ro'yxatini filtrlaydi.
+### O'zgardi
+- Yangi dizayn (`docs/design/design.png`): chap panelda 8 bo'lim (Обзор, Устройства, Приложения, Файлы, Трансляция экрана, Инструменты, Журнал, Настройки) va "Статус ADB"; yuqori panelda qurilma, holat belgisi, yangilash, qidiruv; kartochkalar va ko'k ranglar.
+- "Консоль" endi "Инструменты → Терминал"da, amallar logi "Журнал" bo'limida, scrcpy "Трансляция экрана"da, "О программе" esa "Настройки" ichida.
+- Sozlamalar to'rt qismga bo'lindi: Общие, Внешний вид, ADB, О программе.
 
 ## [1.1.0] - 2026-12-08
 ### Qo'shildi
