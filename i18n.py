@@ -175,7 +175,7 @@ T = {
     "cache.nodf": ("Команда выполнена, но занятое место измерить не удалось.",
                    "Buyruq bajarildi, lekin band joyni o'lchab bo'lmadi."),
     "allcache.btn": ("Очистить все кеши", "Barcha keshlarni tozalash"),
-    "wait.text": ("Собираются данные приложений и значки, пожалуйста, подождите...",
+    "wait.text": ("Собираются данные приложений и иконки, пожалуйста, подождите...",
                   "Ilova ma'lumotlari va ikonkalar yig'ilmoqda, iltimos kutib turing..."),
     "wait.skip": ("Продолжить без иконок", "Ikonkalarsiz davom etish"),
     "wait.timeout": ("Значки не получены за {n} с, продолжаем без них", "Ikonkalar {n} s ichida kelmadi, ularsiz davom etamiz"),

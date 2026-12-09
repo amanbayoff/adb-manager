@@ -761,15 +761,16 @@ class App:
         self.tree.column("#0", width=ICON + 12, minwidth=ICON + 12, stretch=False, anchor="center")  # app icon
         for col, key, w in cols:
             self.tree.heading(col, text=t(key) if key else "")
-            self.tree.column(col, width=w, minwidth=24 if not key else 40, stretch=col in ("name", "pkg"),
+            self.tree.column(col, width=w, minwidth=24 if not key else 70 if col in ("name", "pkg") else 40, stretch=col in ("name", "pkg"),
                              anchor="center" if col in ("chk", "act") else "w")
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")  # first: the table's wish for width must never push the scrollbar out
         self.tree.pack(side="left", fill="both", expand=True)
-        sb.pack(side="right", fill="y")
         self.tree.tag_configure("crit", foreground=self.c["err"])
         self.tree.tag_configure("off", foreground=self.c["warn"])
         self.tree.tag_configure("gone", foreground=self.c["dim"])
+        self.tree.bind("<Configure>", lambda e: self.fit_cols())
         self.tree.bind("<<TreeviewSelect>>", lambda e: self.on_select())
         self.tree.bind("<Button-1>", self.on_tree_click, add="+")
         self.tree.bind("<Button-3>", self.app_menu)
@@ -782,6 +783,18 @@ class App:
         self.menu.add_command(label=t("apk.save"), command=self.backup)
         self.paint_tabs()
         self.wait_ui(pg)
+
+    def fit_cols(self):
+        """Narrow window: drop Version, then Size, so Name and Package keep room and the scrollbar stays in view."""
+        cols = ["chk", "name", "pkg", "ver", "size", "state", "act"]
+        w = self.tree.winfo_width()
+        w -= self.tree.column("#0", "width")
+        for hide in ((), ("ver",), ("ver", "size")):
+            if w >= 2 * 70 + sum(self.tree.column(c, "width") for c in cols if c not in hide and c not in ("name", "pkg")) + 16:
+                break
+        show = [c for c in cols if c not in hide]
+        if list(self.tree["displaycolumns"]) != show and w > 1:  # w is 1 before the first layout
+            self.tree.configure(displaycolumns=show)
 
     @staticmethod
     def flow(parent, ws, width, gap=0):

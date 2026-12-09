@@ -545,6 +545,7 @@ COMMONS = API.format("commons.wikimedia.org") + "action=query&generator=search&g
           "&gsrsearch={}&prop=imageinfo&iiprop=url&iiurlwidth=300"
 FILEPATH = "https://commons.wikimedia.org/wiki/Special:FilePath/{}?width=300"  # redirects to upload.wikimedia.org
 IMG_HOSTS = ("upload.wikimedia.org", "commons.wikimedia.org")
+# shortcut: fixed variant words; "A5 (2017)" and other year/edition suffixes pass as the same model, extend when a wrong picture is reported
 VARIANTS = r"(5g|pro|plus|ultra|max|lite|mini|fe|s|e|x|\+|\d\w*)"  # "A52" is not "A52 5G" or "A52s"
 
 

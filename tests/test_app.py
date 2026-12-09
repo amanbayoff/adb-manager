@@ -1903,6 +1903,12 @@ def test_app_list_bigger_and_not_clipped(gui, lang):
     for col, text in need.items():
         assert gui.tree.column(col, "width") >= f.measure(text) + 8, col
     assert gui.tree.column("name", "width") >= 60 and gui.tree.column("pkg", "width") >= 60  # still room to read
+    sb = next(w for w in walk(gui.tree.master) if w.winfo_class() == "TScrollbar")  # tester: it was pushed out of the window
+    right = gui.root.winfo_rootx() + gui.root.winfo_width()
+    assert sb.winfo_ismapped() and sb.winfo_rootx() + sb.winfo_width() <= right
+    shown = [c for c in gui.tree["displaycolumns"]]
+    assert "name" in shown and "state" in shown  # Version/Size go first when it is tight
+    assert gui.tree.winfo_width() >= sum(gui.tree.column(c, "width") for c in shown) + gui.tree.column("#0", "width") - 2
 
 
 def test_picture_not_found_shows_silhouette_and_name(gui):
