@@ -1297,7 +1297,7 @@ def test_tools_tabs_wake_cache_dump_and_journal_logcat(gui, monkeypatch, tmp_pat
     t = gui.t
     gui.show("tools")
     tabs = [gui.tools_nb.tab(i, "text") for i in gui.tools_nb.tabs()]
-    assert tabs == ["Основные", "Дополнительно", "Инфо", "Терминал", "Процессы"]
+    assert tabs == ["Основные", "Дополнительно", "Инфо", "Терминал"]  # processes moved to Apps
     gui.cmd.insert(0, "getprop x")
     gui.wake()
     pump(gui)
@@ -1566,14 +1566,35 @@ PS = ("USER PID RSS NAME\nroot 1 4000 init\nsystem 900 200000 system_server\nu0_
       "u0_a2 2001 60000 com.android.systemui\nu0_a3 2002 50000 com.vendor.bloat\n")
 
 
+def test_apps_columns_legend_colors_and_stripes(gui):
+    gui.show("apps")
+    gui.kindv.set("all")
+    gui.load()
+    pump(gui)
+    gui.root.geometry("920x640")
+    pump(gui)
+    assert list(gui.tree["displaycolumns"]) == ["chk", "name", "pkg", "size", "act"]  # version and state: only on request
+    gui.set_app_cols(["ver", "state"])
+    pump(gui)
+    assert list(gui.tree["displaycolumns"]) == ["chk", "name", "pkg", "ver", "size", "state", "act"]
+    assert json.load(open(app.SETTINGS))["app_cols"] == ["ver", "state"]
+    gui.set_app_cols([])
+    assert "sysapp" in gui.tree.item("com.vendor.bloat", "tags") and "crit" in gui.tree.item("com.android.systemui", "tags")
+    assert not {"sysapp", "crit", "off"} & set(gui.tree.item("com.user.app", "tags"))
+    assert "odd" in gui.tree.item(gui.tree.get_children()[1], "tags") and "odd" not in gui.tree.item(gui.tree.get_children()[0], "tags")
+    texts = lambda root: [w.cget("text") for w in walk(root) if w.winfo_class() == "TLabel"]
+    assert {"Не удалять", "Осторожно", "Безопасно", "Отключено"} <= set(texts(gui.apps_body))  # legend under the app list
+    assert {"Не останавливать", "Осторожно", "Безопасно", "Без пакета"} <= set(texts(gui.procs_body))  # and under processes
+
+
 def test_process_manager(gui, monkeypatch):
     t = gui.t
     t["table"]["-s S shell ps -A -o USER,PID,RSS,NAME"] = (True, PS)
     t["table"]["-s S shell pm list packages -3"] = (True, "package:com.user.app")
-    gui.show("tools")
-    gui.tools_nb.select(4)
+    gui.show("apps")
+    gui.procs_btn.invoke()  # "Процессы" next to the app filters
     pump(gui)
-    assert gui.procs_for == "S"
+    assert gui.procs_for == "S" and gui.procs_body.winfo_ismapped() and not gui.apps_body.winfo_ismapped()
     assert gui.ptree.item("#user", "text") == "Пользовательские (1)" and gui.ptree.item("#sys", "text") == "Системные (4)"
     assert gui.ptree.parent("2000") == "#user" and gui.ptree.set("2000", "mem") == "81.9 МБ"
     assert "native" in gui.ptree.item("1", "tags") and "crit" in gui.ptree.item("2001", "tags")
@@ -1596,7 +1617,7 @@ def test_process_manager(gui, monkeypatch):
     gui.stop_procs()
     assert "ВНИМАНИЕ" in t["asks"][-1] and len(t["calls"]) == n
     gui.q.set("SERVER")  # Ctrl+K search filters the process list here
-    assert gui.page == "tools" and gui.ptree.get_children("#sys") == ("900",) and not gui.ptree.get_children("#user")
+    assert gui.page == "apps" and gui.ptree.get_children("#sys") == ("900",) and not gui.ptree.get_children("#user")
     gui.q.set("")
     t["table"]["-s S shell ps -A -o USER,PID,RSS,NAME"] = (True, PS.replace("u0_a3 2002 50000 com.vendor.bloat\n", ""))
     next(b for b in gui.btns if b.cget("text") == "Обновить данные" and str(b.cget("command")).endswith("load_procs")).invoke()
@@ -1945,10 +1966,11 @@ def test_app_list_bigger_and_not_clipped(gui, lang):
     gui.show("apps")
     pump(gui)
     f = gui.fonts["tree"]
-    assert app.ICON == 32 and f.cget("size") > gui.fonts["bold"].cget("size") - 7
+    assert app.ICON == 48 and f.cget("size") > gui.fonts["bold"].cget("size") - 7
     assert int(gui.style.lookup("Apps.Treeview", "rowheight")) >= app.ICON + 8
     assert gui.tree.winfo_height() > 60 and gui.tree.winfo_rootx() + gui.tree.winfo_width() <= gui.root.winfo_rootx() + gui.root.winfo_width()
     need = {"size": app.t("mb", n=999.9), "state": max((app.t("st." + k) for k in ("enabled", "disabled", "removed")), key=f.measure)}
+    assert "state" not in gui.tree["displaycolumns"] and "ver" not in gui.tree["displaycolumns"]  # added only through "Columns"
     for col, text in need.items():
         assert gui.tree.column(col, "width") >= f.measure(text) + 8, col
     assert gui.tree.column("name", "width") >= 60 and gui.tree.column("pkg", "width") >= 60  # still room to read
@@ -1956,7 +1978,7 @@ def test_app_list_bigger_and_not_clipped(gui, lang):
     right = gui.root.winfo_rootx() + gui.root.winfo_width()
     assert sb.winfo_ismapped() and sb.winfo_rootx() + sb.winfo_width() <= right
     shown = [c for c in gui.tree["displaycolumns"]]
-    assert "name" in shown and "state" in shown  # Version/Size go first when it is tight
+    assert "name" in shown and "pkg" in shown and "size" in shown
     assert gui.tree.winfo_width() >= sum(gui.tree.column(c, "width") for c in shown) + gui.tree.column("#0", "width") - 2
 
 

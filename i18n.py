@@ -331,6 +331,13 @@ T = {
                     "sozlamalardagi qidiruv orqali toping."),
 
     # processes
+    "cols.btn": ("Колонки", "Ustunlar"),
+    "leg.crit": ("Не удалять", "O'chirmang"),
+    "leg.sys": ("Осторожно", "Ehtiyot bo'ling"),
+    "leg.user": ("Безопасно", "Xavfsiz"),
+    "leg.off": ("Отключено", "O'chirilgan"),
+    "leg.pcrit": ("Не останавливать", "To'xtatmang"),
+    "leg.pnative": ("Без пакета", "Paketsiz"),
     "tab.procs": ("Процессы", "Jarayonlar"),
     "col.proc": ("Процесс", "Jarayon"),
     "col.pid": ("PID", "PID"),
