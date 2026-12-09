@@ -3,6 +3,8 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### Qo'shildi
+- "Обзор": "Быстрые действия" tugmalarida belgilar; "Последние действия" bo'sh bo'lsa "Действий пока нет" matni.
 
 ## [1.5.0] - 2026-12-09
 ### Qo'shildi

@@ -463,10 +463,10 @@ class App:
         self.ov["pic"].grid(row=0, column=2, rowspan=6, sticky="ne", padx=(8, 0))
         quick = self.ov_quick = ttk.Frame(mid, style="Card.TFrame", padding=(12, 8))
         ttk.Label(quick, text=t("ov.quick"), font=self.fonts["bold"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
-        for i, (key, cmd) in enumerate((("reboot.title", self.reboot_menu),
-                                        ("apk.install", self.install), ("screenshot", self.screenshot),
-                                        ("tab.terminal", self.open_terminal))):
-            self.btn(quick, t(key), cmd, "Accent.TButton" if i == 0 else "TButton").grid(
+        for i, (key, cmd, glyph) in enumerate((("reboot.title", self.reboot_menu, "↻"),
+                                               ("apk.install", self.install, "⤓"), ("screenshot", self.screenshot, "◉"),
+                                               ("tab.terminal", self.open_terminal, "›_"))):
+            self.btn(quick, f"{glyph}  {t(key)}", cmd, "Accent.TButton" if i == 0 else "TButton").grid(
                 row=1 + i // 2, column=i % 2, sticky="ew", padx=(0, 4) if i % 2 == 0 else 0, pady=2)
             quick.columnconfigure(i % 2, weight=1, uniform="q")
         rec = ttk.Frame(pg, style="Card.TFrame", padding=(12, 8))
@@ -484,6 +484,8 @@ class App:
         self.recent.tag_configure("ok", foreground=self.c["ok"])
         self.recent.tag_configure("err", foreground=self.c["err"])
         self.recent.pack(fill="both", expand=True, pady=(4, 0))
+        self.recent_empty = ttk.Label(self.recent, text=t("ov.recent.empty"), style="Dim.TLabel")  # empty state, over the rows
+        self.recent_empty.place(relx=0.5, rely=0.55, anchor="center")
         for line in self.loglines:
             self.add_recent(line)
 
@@ -495,6 +497,7 @@ class App:
             i = min((j for j in (msg.find(": " + f.split("{")[0]) for f in i18n.T["fail"]) if j > 0), default=-1)
             if i < 0:
                 return
+        self.recent_empty.place_forget()
         self.recent.insert("", 0, values=(line[11:19], msg[:ok.start() if ok else i], t("st.ok" if ok else "st.err")),
                            tags=("ok" if ok else "err",))
         extra = self.recent.get_children()[50:]

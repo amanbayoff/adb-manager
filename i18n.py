@@ -73,6 +73,7 @@ T = {
     "ov.info": ("Информация об устройстве", "Qurilma ma'lumotlari"),
     "ov.quick": ("Быстрые действия", "Tezkor amallar"),
     "ov.recent": ("Последние действия", "So'nggi amallar"),
+    "ov.recent.empty": ("Действий пока нет", "Hozircha amallar yo'q"),
     "ov.all": ("Все →", "Hammasi →"),
     "prop.conn": ("Подключение", "Ulanish"),
     "col.time": ("Время", "Vaqt"),

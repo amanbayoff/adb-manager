@@ -2113,3 +2113,9 @@ def test_autodetect_keeps_unauthorized_selection(gui):
     gui.poll()
     pump(gui)
     assert gui.dev.current() == 1 and gui.dev_state() == "device"  # the selection must not jump to the first phone
+
+
+def test_recent_empty_state_hides_after_first_action(gui):
+    assert gui.recent_empty.winfo_manager() == "place"
+    gui.add_recent("2026-12-09 21:06:03  Разблокировать экран: OK")
+    assert gui.recent_empty.winfo_manager() == ""
