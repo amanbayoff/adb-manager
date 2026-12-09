@@ -464,6 +464,33 @@ def test_tools_info(gui):
     assert not [c for c in t["calls"] if "wm" in c]  # screen size is gone
 
 
+def test_overview_battery_details_window(gui):
+    gui.t["table"]["-s S shell " + core.BAT_CMD] = (True, "level: 83\n  technology: Li-ion\n  voltage: 4217\n  temperature: 307\n"
+                                                    "===\ncycle_count=247\nfirst_use_date=20260212")
+    gui.battery_info()
+    pump(gui)
+    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Батарея: подробно")
+    text = " ".join(w.cget("text") for w in walk(win) if w.winfo_class() == "TLabel")
+    assert "247" in text and "4,217 V" in text and "30,7 °C" in text and "12.02.2026" in text
+    assert "Неизвестно" in text  # what the fake phone does not give
+
+
+def test_overview_reboot_opens_mode_menu(gui):
+    t = gui.t
+    t["answers"][:] = [True]
+    gui.reboot_menu()
+    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Перезагрузка")
+    btns = {b.cget("text"): b for b in walk(win) if b.winfo_class() == "TButton"}
+    assert set(btns) == {"Обычная", "Recovery", "Bootloader", "Отмена"}
+    btns["Recovery"].invoke()  # closes the menu, asks, reboots into recovery
+    pump(gui)
+    assert not win.winfo_exists() and ["-s", "S", "reboot", "recovery"] in t["calls"]
+    gui.reboot_menu()
+    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Перезагрузка")
+    next(b for b in walk(win) if b.winfo_class() == "TButton" and b.cget("text") == "Отмена").invoke()
+    assert not win.winfo_exists()
+
+
 def test_tools_reboot_confirm_and_keys(gui):
     t = gui.t
     t["answers"][:] = [False, True]

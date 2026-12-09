@@ -220,6 +220,7 @@ def getprop(serial):
 def device_info(serial):
     """[(label, value)] from one `getprop` call."""
     props = getprop(serial)
+    props["ro.product.model"] = device_name(props) or props.get("ro.product.model", "")  # the commercial name, not "SM-S731B"
     return [(t("prop." + label), props.get(key) or (serial if key == "ro.serialno" else "—")) for label, key in PROPS]
 
 
@@ -313,6 +314,45 @@ def battery(serial):
     ok, out = run(["-s", serial, "shell", "dumpsys", "battery"], timeout=15)
     m = ok and re.search(r"^\s*level: (\d+)", out, re.M)
     return int(m.group(1)) if m else None
+
+
+# shortcut: vendor sysfs names differ per phone and are not checked on real ones; the first non-empty name wins, else "?" (Unknown)
+BAT_DIR = "/sys/class/power_supply/battery/"
+BAT_NODES = {"cycles": ("cycle_count", "battery_cycle", "batt_cycle", "fg_cycle"),
+             "asoh": ("batt_asoc", "asoc", "fg_asoc"), "bsoh": ("batt_bsoh", "bsoh"),
+             "first": ("first_use_date", "batt_first_use", "fud"), "genuine": ("batt_authentic", "authentic", "batt_auth"),
+             "wfast": ("wc_fast_charge", "wireless_fast_charge")}
+BAT_CMD = "dumpsys battery; echo ===; for n in " + " ".join(n for v in BAT_NODES.values() for n in v) + \
+          "; do v=$(cat " + BAT_DIR + "$n 2>/dev/null); [ -n \"$v\" ] && echo \"$n=$v\"; done"
+
+
+def battery_details(serial):
+    """[(i18n key, value text)] for the battery details window; what the phone does not tell is "?"."""
+    ok, out = run(["-s", serial, "shell", BAT_CMD], timeout=30)
+    if not ok:
+        raise RuntimeError(t("core.adb", e=short(out)))
+    dump, _, nodes = out.partition("===")
+    d = dict(re.findall(r"^\s*([\w ]+?): (.*?)\s*$", dump, re.M))
+    n = dict(re.findall(r"^(\w+)=(.*?)\s*$", nodes, re.M))
+    node = lambda k: next((n[x] for x in BAT_NODES[k] if n.get(x)), "")
+    num = lambda v: float(v) if re.fullmatch(r"-?\d+(\.\d+)?", v or "") else None
+    dec = lambda x, f: f"{x:{f}}".replace(".", ",")
+    yes = lambda v: {"1": "yes", "true": "yes", "0": "no", "false": "no"}.get((v or "").lower(), "?")
+    volt, temp = num(d.get("voltage")), num(d.get("temperature"))
+    soh = lambda v: f"{int(num(v))} %" if num(v) is not None else "?"
+    first = node("first")
+    if re.fullmatch(r"\d{8}", first):  # 20260212 -> 12.02.2026
+        first = f"{first[6:]}.{first[4:6]}.{first[:4]}"
+    cyc = num(node("cycles"))
+    return [("bat.level", f"{d['level']}%" if d.get("level", "").isdigit() else "?"),
+            ("bat.tech", d.get("technology") or "?"),
+            ("bat.volt", (dec(volt / 1000, ".3f") + " V") if volt is not None else "?"),
+            ("bat.temp", (dec(temp / 10, ".1f") + " °C") if temp is not None else "?"),
+            ("bat.genuine", yes(node("genuine"))),
+            ("bat.wfast", {"yes": "yes", "no": "no"}.get(yes(node("wfast")), "?")),
+            ("bat.cycles", f"{int(cyc)}" if cyc is not None else "?"),
+            ("bat.asoh", soh(node("asoh"))), ("bat.bsoh", soh(node("bsoh"))),
+            ("bat.first", first or "?")]
 
 
 def storage(serial):
@@ -549,10 +589,25 @@ IMG_HOSTS = ("upload.wikimedia.org", "commons.wikimedia.org")
 VARIANTS = r"(5g|pro|plus|ultra|max|lite|mini|fe|s|e|x|\+|\d\w*)"  # "A52" is not "A52 5G" or "A52s"
 
 
+MARKET_PROPS = ("ro.product.marketname", "ro.config.marketing_name", "ro.product.vendor.marketname", "ro.vendor.product.display")
+# shortcut: only models checked by hand (Samsung sets no market name); key = "SM-" code without region letters, add when users report
+SAMSUNG = {"S731": "Galaxy S25 FE", "S931": "Galaxy S25", "S936": "Galaxy S25+", "S938": "Galaxy S25 Ultra",
+           "S921": "Galaxy S24", "S926": "Galaxy S24+", "S928": "Galaxy S24 Ultra", "A525": "Galaxy A52"}
+
+
+def market_name(props):
+    """Commercial model name ("Galaxy S25 FE"): the phone's own market-name property, else the Samsung table, else ""."""
+    for key in MARKET_PROPS:
+        if props.get(key, "").strip():
+            return props[key].strip()
+    m = re.match(r"SM-([A-Z]\d{3})", props.get("ro.product.model", "").strip())
+    return SAMSUNG.get(m.group(1), "") if m else ""
+
+
 def device_name(props):
     """"Samsung Galaxy A52": brand + market name (else model); the brand once."""
     brand = props.get("ro.product.brand") or props.get("ro.product.manufacturer") or ""
-    model = (props.get("ro.product.marketname") or props.get("ro.product.model") or "").strip()
+    model = (market_name(props) or props.get("ro.product.model") or "").strip()
     if not model:
         return ""
     makers = {brand.lower(), (props.get("ro.product.manufacturer") or "").lower()} - {""}

@@ -298,6 +298,12 @@ def test_device_info(fake_run):
     info = dict(core.device_info("S"))
     assert info["Модель"] == "Pixel 7" and info["ABI"] == "arm64-v8a" and info["Android"] == "14"
     assert info["Серийный номер"] == "S" and info["ROM"] == "—"
+    table["-s S shell getprop"] = (True, "[ro.product.model]: [SM-S731B]\n[ro.product.brand]: [samsung]\n")
+    assert dict(core.device_info("S"))["Модель"] == "Samsung Galaxy S25 FE"  # commercial name, not the code
+    table["-s S shell getprop"] = (True, "[ro.product.model]: [SM-X999Z]\n[ro.product.brand]: [samsung]\n")
+    assert dict(core.device_info("S"))["Модель"] == "Samsung SM-X999Z"  # not in the table: the code stays
+    table["-s S shell getprop"] = (True, "[ro.product.model]: [X1]\n[ro.config.marketing_name]: [Phone One]\n")
+    assert dict(core.device_info("S"))["Модель"] == "Phone One"
     table["-s S shell getprop"] = (False, "error: device offline")
     with pytest.raises(RuntimeError):
         core.device_info("S")
@@ -388,6 +394,22 @@ def test_console_windows_quotes_stripped(monkeypatch):
     monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: popen.append(args))
     core.logcat("S", '-s "My Tag" *:E')
     assert popen == [["adb", "-s", "S", "logcat", "-s", "My Tag", "*:E"]]
+
+
+def test_battery_details(fake_run):
+    table, _ = fake_run
+    key = "-s S shell " + core.BAT_CMD
+    table[key] = (True, "Current Battery Service state:\n  level: 83\n  technology: Li-ion\n  voltage: 4217\n"
+                        "  temperature: 307\n===\ncycle_count=247\nbatt_asoc=97\nfirst_use_date=20260212\nbatt_authentic=0")
+    d = dict(core.battery_details("S"))
+    assert d["bat.level"] == "83%" and d["bat.tech"] == "Li-ion" and d["bat.volt"] == "4,217 V" and d["bat.temp"] == "30,7 °C"
+    assert d["bat.cycles"] == "247" and d["bat.asoh"] == "97 %" and d["bat.first"] == "12.02.2026"
+    assert d["bat.genuine"] == "no" and d["bat.bsoh"] == "?" and d["bat.wfast"] == "?"  # not given: Unknown, never invented
+    table[key] = (True, "level: x\n===\n")
+    assert set(dict(core.battery_details("S")).values()) == {"?"}
+    table[key] = (False, "error: device offline")
+    with pytest.raises(RuntimeError):
+        core.battery_details("S")
 
 
 def test_battery_storage(monkeypatch):

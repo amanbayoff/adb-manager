@@ -413,6 +413,8 @@ class App:
             if key in ("battery", "storage"):
                 self.ov[key + ".bar"] = ttk.Progressbar(c, maximum=1, length=40)
                 self.ov[key + ".bar"].pack(fill="x", pady=(2, 0))
+            if key == "battery":
+                self.btn(c, t("bat.more"), self.battery_info).pack(fill="x", pady=(6, 0))
             if key == "storage":
                 self.cache_btn = self.btn(c, t("allcache.btn"), self.clear_cache)
                 self.cache_btn.pack(fill="x", pady=(6, 0))
@@ -431,7 +433,7 @@ class App:
         self.ov["pic"].grid(row=0, column=2, rowspan=6, sticky="ne", padx=(8, 0))
         quick = self.ov_quick = ttk.Frame(mid, style="Card.TFrame", padding=(12, 8))
         ttk.Label(quick, text=t("ov.quick"), font=self.fonts["bold"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
-        for i, (key, cmd) in enumerate((("reboot.title", lambda: self.reboot("", t("reboot.normal"))),
+        for i, (key, cmd) in enumerate((("reboot.title", self.reboot_menu),
                                         ("apk.install", self.install), ("screenshot", self.screenshot),
                                         ("tab.terminal", self.open_terminal))):
             self.btn(quick, t(key), cmd, "Accent.TButton" if i == 0 else "TButton").grid(
@@ -2007,6 +2009,36 @@ class App:
             messagebox.showerror("scrcpy", err)
         elif s:
             core.log(t("scrcpy.started"))
+
+    def battery_info(self):
+        """Overview battery card, "More": every figure the phone gives about its battery."""
+        s = self.need_serial()
+        if not s:
+            return
+
+        def done(rows):
+            w, f = self.modal(t("bat.title"))
+            for r, (key, val) in enumerate(rows):
+                if val in ("?", "yes", "no"):
+                    val = t(f"{key}.{val}" if key == "bat.wfast" and val != "?" else "bat." + val)
+                ttk.Label(f, text=t(key) + ":", style="Dim.TLabel").grid(row=r, column=0, sticky="w", padx=(0, 16), pady=1)
+                ttk.Label(f, text=val).grid(row=r, column=1, sticky="w", pady=1)
+            ttk.Label(f, text=t("bat.note"), style="Dim.TLabel", wraplength=360, justify="left").grid(
+                row=len(rows), column=0, columnspan=2, sticky="w", pady=8)
+            self.btn(f, t("close"), w.destroy, "Accent.TButton").grid(row=len(rows) + 1, column=1, sticky="e")
+        self.task(lambda: core.battery_details(s), done, busy=t("bat.title"))
+
+    def reboot_menu(self):
+        """Overview "Reboot": pick Normal / Recovery / Bootloader, then the usual confirmation."""
+        if not self.need_serial():
+            return
+        w, f = self.modal(t("reboot.title"))
+        ttk.Label(f, text=t("reboot.choose")).pack(anchor="w", pady=(0, 8))
+        for mode in ("", "recovery", "bootloader"):
+            text = t("reboot." + (mode or "normal"))
+            self.btn(f, text, lambda m=mode, x=text: (w.destroy(), self.reboot(m, x)),
+                     "Accent.TButton" if not mode else "TButton").pack(fill="x", pady=2)
+        self.btn(f, t("cancel"), w.destroy).pack(fill="x", pady=(8, 0))
 
     def reboot(self, mode, text):
         s = self.need_serial()
