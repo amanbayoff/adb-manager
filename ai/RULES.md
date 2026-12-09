@@ -1,6 +1,7 @@
 # Loyiha qoidalari (avval shuni o'qi)
 
 Ishni boshlashdan oldin `ai/PROGRESS.md`, `CHANGELOG.md` va `ai/` ichidagi kerakli fayllarni o'qi.
+ADB yoki fastboot bilan bog'liq har qanday yangi funksiya, vazifa yoki tuzatishdan oldin `ai/adb-docs/INDEX.md`ni, so'ng vazifaga mos faylni o'qi. Rejaga qaysi fayldan foydalanganingni yoz. Hujjatda yo'q buyruq yoki bayroqni o'ylab topma: asl havolani tekshir yoki egasiga ayt. Yangi bilim topsang (haqiqiy chiqish, versiya farqi), tegishli faylga qo'sh.
 Uzoq ish (bir necha qadam yoki bosqich) `ai/PROGRESS.md`ga yoziladi: reja, bajarilgan qadamlar, to'xtash sababi. Har qadamdan keyin yangilanadi va commit qilinadi; yangi sessiya shu fayldan davom etadi.
 `ai/` papkasi o'chirilgan bo'lsa ham dastur, testlar va build ishlashi shart: kod yoki CI `ai/`ga bog'lanmasin.
 
