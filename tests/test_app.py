@@ -1279,7 +1279,7 @@ def test_tools_tabs_wake_cache_dump_and_journal_logcat(gui, monkeypatch, tmp_pat
     t["answers"][:] = [True]
     gui.clear_cache()
     pump(gui)
-    assert ["-s", "S", "shell", "pm", "trim-caches", "999G"] in t["calls"] and t["infos"][-1][1] == "Кэш очищен."
+    assert ["-s", "S", "shell", "pm", "trim-caches", "999G"] in t["calls"] and t["infos"][-1][1] == app.t("cache.nodf")  # fake df gives no numbers
     t["table"]["-s S logcat -d"] = (True, "line one\nline two\n")
     out = tmp_path / "log.txt"
     monkeypatch.setattr(app.filedialog, "asksaveasfilename", lambda **k: str(out))

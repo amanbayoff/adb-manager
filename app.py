@@ -358,7 +358,7 @@ class App:
         cv.pack(fill="both", expand=True)
 
         def fit(e=None):
-            self.layout_overview(cv.winfo_width() < 620)
+            self.layout_overview(cv.winfo_width() < max(620, 4 * (self.cache_btn.winfo_reqwidth() + 26) + 24))  # 4 cards across only if the cache button fits one
             inner.update_idletasks()  # reqheight of the new layout, not of the old one
             need = inner.winfo_reqheight() > cv.winfo_height()
             h = max(inner.winfo_reqheight(), cv.winfo_height())  # fits: fill the view, the last table grows
@@ -412,7 +412,8 @@ class App:
                 self.ov[key + ".bar"] = ttk.Progressbar(c, maximum=1, length=40)
                 self.ov[key + ".bar"].pack(fill="x", pady=(2, 0))
             if key == "storage":
-                self.btn(c, t("allcache.btn"), self.clear_cache).pack(fill="x", pady=(6, 0))
+                self.cache_btn = self.btn(c, t("allcache.btn"), self.clear_cache)
+                self.cache_btn.pack(fill="x", pady=(6, 0))
         mid = self.ov_mid = ttk.Frame(pg, style="Bg.TFrame")
         mid.pack(fill="x", pady=(8, 0))
         mid.columnconfigure(0, weight=1, uniform="mid")
