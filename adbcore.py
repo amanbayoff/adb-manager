@@ -15,7 +15,7 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -272,6 +272,17 @@ def clear_cache(serial):
     return _act(serial, "shell", "pm", "trim-caches", "999G", timeout=120)
 
 
+def clear_all_caches(serial):
+    """clear_cache plus df before and after: (ok, out, freed bytes, used before, used after). Freed is never negative
+    (other writes can fill the disk meanwhile); no df answer: None for the sizes."""
+    before = storage(serial)
+    ok, out = clear_cache(serial)
+    after = storage(serial) if ok else before
+    if not before or not after:
+        return ok, out, None, before and before[0], after and after[0]
+    return ok, out, max(0, before[0] - after[0]), before[0], after[0]
+
+
 def log_dump(serial, path):
     """Save the phone log (logcat -d) to a file."""
     ok, out = run(["-s", serial, "logcat", "-d"], timeout=120)
@@ -523,10 +534,18 @@ def clear_own_cache():
     return before - sum(n for _, _, n in own_cache())
 
 
-# --- device picture (English Wikipedia) ---
+# --- device picture (Wikimedia: Wikipedia, Wikidata, Commons; official APIs, free licences) ---
 UA = f"adb-manager/{VERSION} (https://github.com/{REPO})"  # Wikimedia answers 429 to clients without a contact
-WIKI = "https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch={}&gsrlimit=1" \
+API = "https://{}/w/api.php?format=json&"
+WIKI = API.format("en.wikipedia.org") + "action=query&generator=search&gsrsearch={}&gsrlimit=1" \
        "&prop=pageimages&piprop=thumbnail&pithumbsize=300"
+WD_FIND = API.format("www.wikidata.org") + "action=wbsearchentities&language=en&limit=3&search={}"
+WD_GET = API.format("www.wikidata.org") + "action=wbgetentities&props=claims&ids={}"
+COMMONS = API.format("commons.wikimedia.org") + "action=query&generator=search&gsrnamespace=6&gsrlimit=3" \
+          "&gsrsearch={}&prop=imageinfo&iiprop=url&iiurlwidth=300"
+FILEPATH = "https://commons.wikimedia.org/wiki/Special:FilePath/{}?width=300"  # redirects to upload.wikimedia.org
+IMG_HOSTS = ("upload.wikimedia.org", "commons.wikimedia.org")
+VARIANTS = r"(5g|pro|plus|ultra|max|lite|mini|fe|s|e|x|\+|\d\w*)"  # "A52" is not "A52 5G" or "A52s"
 
 
 def device_name(props):
@@ -541,18 +560,72 @@ def device_name(props):
     return brand[:1].upper() + brand[1:] + " " + model
 
 
+def _tokens(name):
+    return [w for w in name.lower().split() if any(ch.isdigit() for ch in w)]
+
+
 def wiki_match(name, title, file):
     """Owner's strict rule: page title is the name (brand may be missing) and the file names the model."""
     low, title = name.lower(), title.lower().replace("_", " ")
     rest = low.split(" ", 1)[1] if " " in low else low
-    tokens = [w for w in low.split() if any(ch.isdigit() for ch in w)]
-    return title in (low, rest) and any(w in file.lower().replace("_", " ") for w in tokens)
+    return title in (low, rest) and any(w in file.lower().replace("_", " ") for w in _tokens(name))
 
 
-def _get(url, limit):
+def commons_match(name, title, file):
+    """Commons has no page per phone: the file name must hold the model (brand optional) and no other variant after it."""
+    low = name.lower()
+    rest = low.split(" ", 1)[1] if " " in low else low
+    f = re.sub(r"^\d+px-", "", os.path.splitext(file.lower().replace("_", " "))[0])
+    for n in (low, rest):
+        m = re.search(r"(?<![a-z0-9])" + re.escape(n) + r"(?![a-z0-9])(.*)", f)
+        if m and _tokens(name) and not re.match(r"^[\s,-]*" + VARIANTS + r"(?![a-z0-9])", m.group(1)):
+            return True
+    return False
+
+
+def _get(url, limit, host=None):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=10) as r:
+        if host and urllib.parse.urlsplit(r.geturl()).hostname != host:  # a redirect must not leave Wikimedia
+            raise ValueError(r.geturl())
         return r.read(limit)
+
+
+def _json(url):
+    return json.loads(_get(url, 1_000_000))
+
+
+def _pages(data):
+    return list(((data.get("query") or {}).get("pages") or {}).values())
+
+
+def _from_wikipedia(name):
+    return [(str(p.get("title", "")), str((p.get("thumbnail") or {}).get("source") or ""))
+            for p in _pages(_json(WIKI.format(urllib.parse.quote(name))))]
+
+
+def _from_wikidata(name):
+    found = _json(WD_FIND.format(urllib.parse.quote(name))).get("search") or []
+    ids = "|".join(str(x["id"]) for x in found if re.fullmatch(r"Q\d+", str(x.get("id"))))
+    if not ids:
+        return []
+    ents = _json(WD_GET.format(ids)).get("entities") or {}
+    out = []
+    for x in found:  # P18 = "image": a Commons file name
+        claims = (ents.get(x.get("id")) or {}).get("claims", {}).get("P18") or []
+        file = next((str(c["mainsnak"]["datavalue"]["value"]) for c in claims
+                     if (c.get("mainsnak") or {}).get("datavalue")), "")
+        if file:
+            out.append((str(x.get("label", "")), FILEPATH.format(urllib.parse.quote(file.replace(" ", "_")))))
+    return out
+
+
+def _from_commons(name):
+    return [("", str((p.get("imageinfo") or [{}])[0].get("thumburl") or "")) for p in _pages(_json(COMMONS.format(
+        urllib.parse.quote(name))))]
+
+
+SOURCES = ((_from_wikipedia, wiki_match), (_from_wikidata, wiki_match), (_from_commons, commons_match))
 
 
 def to_png(src, dst):
@@ -572,7 +645,7 @@ def to_png(src, dst):
 
 
 def device_image(serial):
-    """("ok", png path) | ("none", None) | ("offline", None) | ("error", None). Asks Wikipedia once per model:
+    """("ok", png path) | ("none", None) | ("offline", None) | ("error", None). Asks Wikimedia once per model:
     a picture or a "none" marker stays in the images cache; no answer (offline, error) leaves no marker."""
     name = device_name(getprop(serial))
     if not name:
@@ -583,22 +656,24 @@ def device_image(serial):
         return "ok", base + ".png"
     if os.path.isfile(base + ".none"):
         return "none", None
+    img = ext = None
     try:
-        data = json.loads(_get(WIKI.format(urllib.parse.quote(name)), 1_000_000))
-        page = next(iter(((data.get("query") or {}).get("pages") or {}).values()), {})
-        src = str((page.get("thumbnail") or {}).get("source") or "")
-        url = urllib.parse.urlsplit(src)
-        file = urllib.parse.unquote(url.path.rsplit("/", 1)[-1])
-        ext = os.path.splitext(file)[1].lower()
-        img = None
-        if url.scheme == "https" and url.hostname == "upload.wikimedia.org" and \
-                wiki_match(name, str(page.get("title", "")), file) and ext in (".png", ".gif", ".jpg", ".jpeg"):
-            img = _get(src, 5_000_000)
+        for source, match in SOURCES:  # the first source with a strict match wins; later ones are not asked
+            for title, src in source(name):
+                url = urllib.parse.urlsplit(src)
+                file = urllib.parse.unquote(url.path.rsplit("/", 1)[-1])
+                e = os.path.splitext(file)[1].lower()
+                if url.scheme == "https" and url.hostname in IMG_HOSTS and match(name, title, file) and \
+                        e in (".png", ".gif", ".jpg", ".jpeg"):
+                    img, ext = _get(src, 5_000_000, host="upload.wikimedia.org"), e
+                    break
+            if img:
+                break
     except urllib.error.HTTPError:  # 429 and friends: not an answer about this model
         return "error", None
     except OSError:  # no internet, DNS, timeout
         return "offline", None
-    except (ValueError, AttributeError, TypeError):  # not the JSON we expect
+    except (ValueError, AttributeError, TypeError, KeyError):  # not the JSON we expect
         return "error", None
     os.makedirs(d, exist_ok=True)
     if img:

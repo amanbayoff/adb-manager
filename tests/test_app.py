@@ -46,6 +46,7 @@ def gui(monkeypatch, tmp_path):
     monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
     monkeypatch.setattr(app, "SETTINGS", str(tmp_path / "settings.json"))
     monkeypatch.setattr(app.threading, "Thread", SyncThread)
+    monkeypatch.setattr(app, "POLL", 0)  # no background timer in tests: poll() is called by hand
     answers = []
     monkeypatch.setattr(app.messagebox, "askyesno", lambda t, m, **k: asks.append(t) or answers.pop(0))
     monkeypatch.setattr(app.messagebox, "askyesnocancel", lambda t, m, **k: asks.append(t) or answers.pop(0))
@@ -1720,3 +1721,194 @@ def test_overview_picture_unexpected_error_shows_message(gui, monkeypatch):
 def test_overview_picture_of_other_phone_not_shown(gui, monkeypatch):
     gui.got_picture("OTHER", ("offline", None))
     assert gui.ov["pic"].cget("text") != "Нет изображения: нет подключения к интернету"
+
+
+# --- v1.4.0: auto-detect, waiting overlay, all-caches report, bigger app list ---
+NONE = (True, "List of devices attached\r\n")
+ONE = TABLE["devices -l"]
+
+
+def test_autodetect_plug_and_unplug(gui):
+    t = gui.t
+    assert [d[0] for d in gui.devs] == ["S"]
+    t["table"]["devices -l"] = NONE  # unplugged
+    gui.poll()
+    pump(gui)
+    assert gui.devs == [] and gui.dev.get() == "" and gui.dev_state() is None
+    n = t["calls"].count(["devices", "-l"])
+    gui.poll()  # nothing changed: no reload of the lists
+    pump(gui)
+    assert gui.devs == [] and t["calls"].count(["devices", "-l"]) == n + 1 and ["-s", "S", "shell", "dumpsys", "battery"] not in t["calls"][-3:]
+    t["table"]["devices -l"] = ONE  # plugged in
+    gui.poll()
+    pump(gui)
+    assert [d[0] for d in gui.devs] == ["S"] and gui.dev_state() == "device" and gui.pkgs
+    assert any("S" in l and l[21:].startswith(app.t("poll.on", s="S")) for l in gui.loglines)
+
+
+def test_autodetect_skips_while_busy_and_survives_adb_error(gui, monkeypatch):
+    t = gui.t
+    t["table"]["devices -l"] = NONE
+    gui.busy = 1  # a long action runs
+    n = len(t["calls"])
+    gui.poll()
+    pump(gui)
+    assert len(t["calls"]) == n and gui.devs
+    gui.busy = 0
+    monkeypatch.setattr(core, "devices", lambda: (_ for _ in ()).throw(RuntimeError("adb server broke")))
+    gui.poll()
+    pump(gui)
+    assert gui.devs and not gui.polling  # list kept, next check can run
+    monkeypatch.setattr(core, "devices", lambda: (_ for _ in ()).throw(OSError("boom")))
+    gui.poll()
+    pump(gui)
+    assert gui.devs and not gui.polling
+
+
+def test_autodetect_result_dropped_if_task_started_meanwhile(gui):
+    gui.polled([])  # an answer arriving while busy
+    assert gui.devs
+    gui.busy = 1
+    gui.polled([])
+    gui.busy = 0
+    assert gui.devs
+
+
+def real_threads(monkeypatch):
+    import threading
+    monkeypatch.setattr(app.threading, "Thread", threading.Thread)
+
+
+def test_overlay_shows_then_closes_when_helper_answers(gui, monkeypatch):
+    import threading
+    real_threads(monkeypatch)
+    go, seen = threading.Event(), []
+    monkeypatch.setattr(core, "helper_install", lambda s: (go.wait(5), (True, "ok"))[1])
+    monkeypatch.setattr(core, "helper_dump", lambda s, d: ({"com.user.app": "My App"}, {}))
+    gui.helper.clear()
+    gui.show("apps")
+    gui.load_icons("S")
+    pump(gui)
+    assert gui.wait_for == "S" and gui.wait_box.winfo_ismapped()
+    go.set()
+    for _ in range(40):
+        gui.root.after(25)
+        gui.root.update()
+        if gui.wait_for is None:
+            break
+    assert gui.wait_for is None and not gui.wait_box.winfo_ismapped()
+    assert gui.tree.set("com.user.app", "name") == "My App"  # names arrived with the data
+
+
+def test_overlay_time_limit_and_skip_button(gui, monkeypatch):
+    import threading
+    real_threads(monkeypatch)
+    go = threading.Event()
+    monkeypatch.setattr(app, "ICON_WAIT", 0.15)
+    monkeypatch.setattr(core, "helper_install", lambda s: (go.wait(5), (False, "missing"))[1])
+    gui.helper.clear()
+    gui.show("apps")
+    gui.load_icons("S")
+    gui.root.update()
+    assert gui.wait_box.winfo_ismapped()
+    for _ in range(40):  # helper never answers: the overlay closes by itself
+        gui.root.after(25)
+        gui.root.update()
+        if gui.wait_for is None:
+            break
+    assert gui.wait_for is None and not gui.wait_box.winfo_ismapped()
+    assert any(app.t("wait.timeout", n=0.15) in l for l in gui.loglines)
+    monkeypatch.setattr(app, "ICON_WAIT", 60)  # skip button
+    gui.helper.clear()
+    gui.load_icons("S")
+    gui.root.update()
+    assert gui.wait_box.winfo_ismapped()
+    skip = next(w for w in walk(gui.wait_box) if w.winfo_class() == "TButton")
+    assert skip.cget("text") == app.t("wait.skip")
+    skip.invoke()
+    assert gui.wait_for is None and not gui.wait_box.winfo_ismapped()
+    go.set()
+    pump(gui)
+
+
+def test_overlay_texts_both_languages():
+    for lang in (0, 1):
+        assert "..." in app.i18n.T["wait.text"][lang] and app.i18n.T["wait.skip"][lang]
+    assert "Ikonkalarsiz" in app.i18n.T["wait.skip"][1] and "iltimos kutib turing" in app.i18n.T["wait.text"][1]
+
+
+def used(kb):
+    return (True, f"Filesystem     1K-blocks     Used Available Use% Mounted on\n/dev/x 128000000 {kb} 1 1% /data")
+
+
+def test_clear_all_caches_report(gui):
+    t = gui.t
+    df = "-s S shell df -k /data"
+    seq = [used(60_000_000), used(59_000_000)]
+    gui.t["table"][df] = (True, "")
+    calls = iter(seq)
+    app.core.run, orig = (lambda args, adb=None, timeout=120: (t["calls"].append(args),
+                          next(calls) if args[-3:] == ["df", "-k", "/data"] else (True, "Success"))[1]), app.core.run
+    try:
+        t["answers"][:] = [True]
+        gui.clear_cache()
+        pump(gui)
+    finally:
+        app.core.run = orig
+    assert ["-s", "S", "shell", "pm", "trim-caches", "999G"] in t["calls"]
+    text = t["infos"][-1][1]
+    assert text == app.t("cache.report", x="1024.0 МБ".replace("1024.0", "1024.0"), y="61.4 ГБ", z="60.4 ГБ") or "1024.0" in text
+    assert "61.4" in text and "60.4" in text and "МБ" in text
+    assert not any("clear" in c for a in t["calls"] for c in a if c == "clear")  # no `pm clear`
+
+
+def test_clear_all_caches_nothing_freed_is_zero_mb(gui, monkeypatch):
+    seq = iter([used(60_000_000), used(60_000_000)])
+    r = lambda args, adb=None, timeout=120: next(seq) if args[-3:] == ["df", "-k", "/data"] else (True, "Success")
+    monkeypatch.setattr(core, "run", r)
+    assert core.clear_all_caches("S")[2:] == (0, 61_440_000_000, 61_440_000_000)
+    seq = iter([used(60_000_000), used(61_000_000)])  # the disk filled up meanwhile: never a negative number
+    assert core.clear_all_caches("S")[2] == 0
+    seq = iter([(True, ""), (True, "")])  # no df answer: no made-up numbers
+    assert core.clear_all_caches("S")[2:] == (None, None, None)
+
+
+def test_clear_all_caches_button_on_overview_and_failure(gui):
+    t = gui.t
+    gui.show("overview")
+    btn = next(w for w in walk(gui.pages["overview"]) if w.winfo_class() == "TButton" and w.cget("text") == app.t("allcache.btn"))
+    assert btn in gui.btns
+    t["table"]["-s S shell pm trim-caches 999G"] = (False, "Error: nope")
+    t["answers"][:] = [True]
+    btn.invoke()
+    pump(gui)
+    assert t["infos"][-1][0] == "error"  # failure shown, no report
+
+
+@pytest.mark.parametrize("lang", ["ru", "uz"])
+def test_app_list_bigger_and_not_clipped(gui, lang):
+    gui.cfg.update(lang=lang, font_size=app.LIMITS["font_size"][1])
+    gui.apply_settings()
+    gui.rebuild()
+    gui.root.geometry("700x480")
+    gui.show("apps")
+    pump(gui)
+    f = gui.fonts["tree"]
+    assert app.ICON == 32 and f.cget("size") > gui.fonts["bold"].cget("size") - 7
+    assert int(gui.style.lookup("Apps.Treeview", "rowheight")) >= app.ICON + 8
+    assert gui.tree.winfo_height() > 60 and gui.tree.winfo_rootx() + gui.tree.winfo_width() <= gui.root.winfo_rootx() + gui.root.winfo_width()
+    need = {"size": app.t("mb", n=999.9), "state": max((app.t("st." + k) for k in ("enabled", "disabled", "removed")), key=f.measure)}
+    for col, text in need.items():
+        assert gui.tree.column(col, "width") >= f.measure(text) + 8, col
+    assert gui.tree.column("name", "width") >= 60 and gui.tree.column("pkg", "width") >= 60  # still room to read
+
+
+def test_picture_not_found_shows_silhouette_and_name(gui):
+    gui.ov["device.sub"].config(text="Pixel 7")
+    gui.pics["S"] = ("none", None)
+    gui.show_picture("S")
+    assert gui.ov["pic"].cget("compound") == "top" and gui.ov["pic"].cget("image")
+    assert app.t("img.none") in gui.ov["pic"].cget("text") and "Pixel 7" in gui.ov["pic"].cget("text")
+    gui.pics["S"] = ("offline", None)
+    gui.show_picture("S")
+    assert not gui.ov["pic"].cget("image") and gui.ov["pic"].cget("text") == app.t("img.offline")
