@@ -9,7 +9,7 @@ Egasi rejani tasdiqladi. 3-band (NanoReview) o'rniga: Wikipedia + Wikidata P18 +
 - [x] GUI testlari: bu muhitda tkinter yo'q edi (apt python3-tk, python3.12 venv); GUI testlari avval o'tkazib yuborilgan edi, endi ishlaydi (~277 test).
 - [x] Tekshiruvchi: 2 xato (avto-aniqlashda tanlov sakrashi, Commons qisqa model). Foydalanuvchi sinovchi: 700x480 da Приложения kesilishi (tuzatildi: Версия/Размер ustuni yashirinadi, scrollbar birinchi pack), ruscha atama.
 - [x] PR #28, CI o'tdi, merge, loyiha-haqida.
-- [ ] Release (faqat egasi ruxsati bilan).
+- [x] Egasi ruxsat berdi; CHANGELOG [1.4.0], PR, tag/workflow_dispatch.
 
 ## Oldingi ish: v1.3.0 — TUGADI (2026-12-09) (14 band + android-helper)
 Egasi rejani tasdiqladi (2026-12-09). Release faqat egasi ruxsati bilan.

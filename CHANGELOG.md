@@ -3,6 +3,8 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+
+## [1.4.0] - 2026-12-09
 ### Qo'shildi
 - Avto-aniqlash: fon oqimi har ~2 soniyada `adb devices`ni so'raydi; telefon ulanganda yoki uzilganda ro'yxat va holat o'zi yangilanadi (jurnalga yoziladi). Uzoq amal paytida tekshiruv to'xtaydi, adb xatosida dastur qotmaydi; "Найти телефон" tugmasi qoladi.
 - "Приложения": nom va ikonkalar yig'ilayotganda kutish oynasi (progress indikator) — ko'pi bilan 60 s, "Продолжить без иконок" tugmasi bilan ham yopiladi; yordamchi keyin tugatsa, ikonkalar o'zi paydo bo'ladi.
