@@ -47,6 +47,7 @@ CHOICES = dict(theme=("light", "dark", "system"), lang=tuple(i18n.LANGS), accent
 LIMITS = dict(font_size=(8, 10), alpha=(50, 100))  # font above 10 clips buttons at the 700x480 minimum size
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
+ICON_RETRY = 30  # s: pause before a phone without helper result is asked again
 PIC, ICON = 110, 32  # px: device picture on the overview, app icon in the list (helper icons are 96 px: shrunk by 3)
 POLL = 2000  # ms between background "adb devices" checks (auto-detect); 0 = off
 ICON_WAIT = 60  # s the "collecting icons" overlay stays at most
@@ -123,6 +124,7 @@ class App:
         self.vers, self.sizes = {}, {}  # per phone: {serial: {pkg: version}}, {(serial, pkg): bytes}
         self.polling, self.wait_for, self.wait_job = False, None, None
         self.pics, self.helper = {}, {}  # per phone this session: picture result, helper (labels, icon paths)
+        self.helper_fail, self.helper_busy = {}, set()  # per phone: when the helper last gave nothing; run in progress
         self.imgs, self.helper_warned = {}, False  # PhotoImages by file (Tk drops unreferenced ones)
         self.hint, self.page, self.sub, self.info_for, self.rec, self.logproc = "", "overview", "general", None, None, None
         root.title(f"ADB Manager {core.VERSION}")
@@ -1354,11 +1356,14 @@ class App:
                     self.set_pkgs(r[0])
             self.task(work, done)
 
-    def load_icons(self, s):
-        """App labels and icons from the helper app, once per phone this session, in the background."""
-        if s in self.helper:
+    def load_icons(self, s, force=False):
+        """App labels and icons from the helper app, in the background. A phone that gave nothing is asked again
+        (not before ICON_RETRY s pass, unless "Refresh data" forces it): one failed run must not last until restart."""
+        if s in self.helper_busy or s in self.helper and (self.helper[s] or not force and time.monotonic() - self.helper_fail.get(s, 0) < ICON_RETRY):
             return
         self.helper[s] = None
+        self.helper_fail[s] = time.monotonic()
+        self.helper_busy.add(s)
         self.wait_show(s)
 
         def work():
@@ -1371,6 +1376,7 @@ class App:
         threading.Thread(target=work, daemon=True).start()
 
     def show_icons(self, s, ok, out, res):
+        self.helper_busy.discard(s)
         self.helper[s] = res
         self.wait_end(s)
         if res and s == self.serial():
@@ -1583,6 +1589,8 @@ class App:
         self.vers.pop(s, None)
         self.sizes = {k: v for k, v in self.sizes.items() if k[0] != s}
         self.load()
+        if s:
+            self.load_icons(s, force=True)
 
     def clear_app_cache(self):
         s = self.need_serial()

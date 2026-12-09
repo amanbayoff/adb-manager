@@ -3,6 +3,8 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### Tuzatildi
+- "Приложения": ikonkalar ba'zan umuman chiqmasdi (yordamchining birinchi urinishi bo'lmasa, dastur qayta ochilmaguncha qayta so'ramasdi). Endi yordamchi 1 marta avtomatik qayta uriniladi, muvaffaqiyatsiz natija eslab qolinmaydi: "Обновить данные" bosilganda yoki 30 s dan keyin qayta so'raladi. Muvaffaqiyatsizlik sababi (o'rnatilmadi, `am start`, `index.json` kelmadi, `pull`) jurnalga yoziladi.
 
 ## [1.4.0] - 2026-12-09
 ### Qo'shildi

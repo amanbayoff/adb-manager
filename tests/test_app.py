@@ -1807,6 +1807,27 @@ def test_overlay_shows_then_closes_when_helper_answers(gui, monkeypatch):
     assert gui.tree.set("com.user.app", "name") == "My App"  # names arrived with the data
 
 
+def test_helper_failure_is_asked_again_after_pause_or_refresh(gui, monkeypatch):
+    real_threads(monkeypatch)
+    calls = []
+    monkeypatch.setattr(core, "helper_install", lambda s: (True, ""))
+    monkeypatch.setattr(core, "helper_dump", lambda s, d: calls.append(s))  # None: gave nothing
+    gui.helper.clear()
+    gui.helper_fail.clear()
+    gui.load_icons("S")
+    spin(gui, 3000, lambda: "S" not in gui.helper_busy)
+    gui.load_icons("S")  # right after the failure: not again (no loop on every refresh)
+    spin(gui, 300, lambda: False)
+    assert len(calls) == 1
+    gui.load_icons("S", force=True)  # "Refresh data"
+    spin(gui, 3000, lambda: len(calls) == 2 and "S" not in gui.helper_busy)
+    assert len(calls) == 2
+    monkeypatch.setattr(app, "ICON_RETRY", 0)  # the pause is over
+    gui.load_icons("S")
+    spin(gui, 3000, lambda: len(calls) == 3)
+    assert len(calls) == 3
+
+
 def test_overlay_time_limit_and_skip_button(gui, monkeypatch):
     real_threads(monkeypatch)
     go = threading.Event()
@@ -1822,6 +1843,7 @@ def test_overlay_time_limit_and_skip_button(gui, monkeypatch):
     assert any(app.t("wait.timeout", n=0.15) in l for l in gui.loglines)
     monkeypatch.setattr(app, "ICON_WAIT", 60)  # skip button
     gui.helper.clear()
+    gui.helper_busy.clear()  # the first run is still waiting for go: this test starts a new one
     gui.load_icons("S")
     gui.root.update()
     assert gui.wait_box.winfo_ismapped()
