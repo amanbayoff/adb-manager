@@ -17,16 +17,16 @@ Qarorlar:
 
 ## Bosqichlar (v1.3.0)
 - [x] 0. Rasm qamrovi sinovi: 8 javobdan 3 aniq, 3 yaqin model, 1 noto'g'ri, 1 rasmsiz (4 tasi 429). Egasi 1-yo'lni tanladi: qat'iy moslik (sahifa nomi = model, fayl nomida model qismi), aks holda "Rasm topilmadi".
-- [ ] 1. B shartnomasi + android-helper (Java) + CI job
-- [ ] 2. A1: 1, 2, 5, 7, 8, 9
-- [ ] 3. A2: 10, 12, 13
-- [ ] 4. A3: 11, 6
+- [x] 1. B shartnomasi + android-helper (Java) + CI job
+- [x] 2–4. A1–A3: 1, 2, 5–13 (quruvchi, 226 test; tekshiruv va foydalanuvchi sinovi hali)
 - [ ] 5. A4: 3, 14, 4 (scrcpy, installer)
 - [ ] 6. VERSION, WHATS_NEW, CHANGELOG, loyiha-haqida, PR, CI, merge
 - [ ] Release v1.3.0 (egasi ruxsati bilan)
 
 ## Jurnal
 - 2026-12-09: reja tasdiqlandi, branch claude/adb-manager-v1-3-0-hvmalv.
+- B: android-helper APK lokalda yig'ildi (12.7 KB), CI job qo'shildi.
+- Quruvchi: 1, 2, 5–13 bandlar, 226 test. Keyingi: 3, 4, 14.
 
 ## Oldingi ish: v1.2.0 — TUGADI (2026-12-08), tafsilot git tarixida.
 
