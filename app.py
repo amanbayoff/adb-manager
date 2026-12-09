@@ -17,6 +17,7 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
 import adbcore as core
+import ui
 import i18n
 import updater
 from i18n import t
@@ -90,10 +91,7 @@ def dwm_titlebar(win, c, dark):
         pass
 
 
-def blend(a, b, k):
-    """Color between a (k=0) and b (k=1)."""
-    x, y = int(a[1:], 16), int(b[1:], 16)
-    return "#" + "".join(f"{round((x >> s & 255) * (1 - k) + (y >> s & 255) * k):02x}" for s in (16, 8, 0))
+blend = ui.blend
 
 
 def system_dark():
@@ -221,7 +219,7 @@ class App:
         tk.Frame(root, bg=c["border"], width=1).pack(side="left", fill="y")
         tk.Label(side, text=" ADB Manager", font=self.fonts["h2"], bg=c["side"], fg=c["fg"], anchor="w",
                  image=self.small_logo or "", compound="left").pack(fill="x", padx=12, pady=(12, 10))
-        self.nav = {}
+        self.nav, self.pills = {}, {}
         for key in SECTIONS:
             f = tk.Frame(side, cursor="hand2")
             f.pack(fill="x", padx=8, pady=1)
@@ -231,7 +229,12 @@ class App:
             tx.pack(side="left", fill="x", expand=True, padx=(0, 12))
             for w in (f, ic, tx):
                 w.bind("<Button-1>", lambda e, k=key: self.show(k))
+            cvs = ui.corners(f)
+            for w in cvs:
+                w.configure(cursor="hand2")
+                w.bind("<Button-1>", lambda e, k=key: self.show(k))
             self.nav[key] = (f, ic, tx)
+            self.pills[key] = cvs
         box = tk.Frame(side, bg=c["card"], highlightthickness=1, highlightbackground=c["border"])
         box.pack(side="bottom", fill="x", padx=8, pady=10)
         tk.Label(box, text=t("adb.status"), bg=c["card"], fg=c["fg"], anchor="w").pack(fill="x", padx=8, pady=(6, 0))
@@ -309,7 +312,7 @@ class App:
         return lbl
 
     def card(self, parent, **pack):
-        f = ttk.Frame(parent, style="Card.TFrame", padding=12)
+        f = ui.Card(parent, padding=12)
         f.pack(**pack or dict(fill="both", expand=True))
         return f
 
@@ -358,8 +361,10 @@ class App:
         self.pages[name].pack(fill="both", expand=True)
         c = self.c
         for k, (f, ic, tx) in self.nav.items():
+            fill = c["acc"] if k == name else c["side"]
+            ui.paint(self.pills[k], c["side"], fill, fill)
             for w in (f, ic, tx):
-                w.configure(bg=c["acc"] if k == name else c["side"])
+                w.configure(bg=fill)
             for w in (ic, tx):
                 w.configure(fg=WHITE if k == name else c["fg"])
         if name in ("tools", "overview") and self.serial() and self.info_for != self.serial():
@@ -433,7 +438,7 @@ class App:
         row.pack(fill="x", pady=(10, 0))
         self.ov_cards = []
         for key in ("device", "android", "battery", "storage"):  # the 4 stat cards
-            c = ttk.Frame(row, style="Card.TFrame", padding=(10, 8))
+            c = ui.Card(row, padding=(10, 8))
             self.ov_cards.append(c)
             ttk.Label(c, text=t("ov." + key), style="Dim.TLabel").pack(anchor="w")
             self.ov[key] = ttk.Label(c, text="—", font=self.fonts["h2"])
@@ -451,7 +456,7 @@ class App:
         mid = self.ov_mid = ttk.Frame(pg, style="Bg.TFrame")
         mid.pack(fill="x", pady=(8, 0))
         mid.columnconfigure(0, weight=1, uniform="mid")
-        info = ttk.Frame(mid, style="Card.TFrame", padding=(12, 8))
+        info = ui.Card(mid, padding=(12, 8))
         info.grid(row=0, column=0, sticky="nsew")
         ttk.Label(info, text=t("ov.info"), font=self.fonts["bold"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
         for r, key in enumerate(("model", "serial", "android", "rom", "conn"), 1):
@@ -461,7 +466,7 @@ class App:
         info.columnconfigure(1, weight=1)
         self.ov["pic"] = ttk.Label(info, style="Dim.TLabel", wraplength=PIC, justify="center", anchor="center")
         self.ov["pic"].grid(row=0, column=2, rowspan=6, sticky="ne", padx=(8, 0))
-        quick = self.ov_quick = ttk.Frame(mid, style="Card.TFrame", padding=(12, 8))
+        quick = self.ov_quick = ui.Card(mid, padding=(12, 8))
         ttk.Label(quick, text=t("ov.quick"), font=self.fonts["bold"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
         for i, (key, cmd, glyph) in enumerate((("reboot.title", self.reboot_menu, "↻"),
                                                ("apk.install", self.install, "⤓"), ("screenshot", self.screenshot, "◉"),
@@ -469,7 +474,7 @@ class App:
             self.btn(quick, f"{glyph}  {t(key)}", cmd, "Accent.TButton" if i == 0 else "TButton").grid(
                 row=1 + i // 2, column=i % 2, sticky="ew", padx=(0, 4) if i % 2 == 0 else 0, pady=2)
             quick.columnconfigure(i % 2, weight=1, uniform="q")
-        rec = ttk.Frame(pg, style="Card.TFrame", padding=(12, 8))
+        rec = ui.Card(pg, padding=(12, 8))
         rec.pack(fill="both", expand=True, pady=(8, 0))
         head = ttk.Frame(rec)
         head.pack(fill="x")
@@ -2416,6 +2421,7 @@ class App:
         acc, hover = c["acc"], blend(c["card"], c["acc"], 0.12)
         self.root.after_idle(dwm_titlebar, self.root, c, self.dark())  # after the window exists
         st = self.style
+        ui.Card.colors = (c["bg"], c["card"], c["border"])
         st.configure(".", background=c["card"], foreground=c["fg"], fieldbackground=c["field"], bordercolor=c["border"],
                      lightcolor=c["card"], darkcolor=c["card"], troughcolor=c["bg"], selectbackground=acc,
                      selectforeground=WHITE, insertcolor=c["fg"], arrowcolor=c["fg"], focuscolor=acc)
@@ -2438,6 +2444,16 @@ class App:
                      bordercolor=c["border"])
         st.configure("Sub.TButton", anchor="w", foreground=c["fg"], bordercolor=c["card"], padding=(10, 5))
         st.configure("SubSel.TButton", anchor="w", background=hover, foreground=acc, bordercolor=hover, padding=(10, 5))
+        self.btnimgs = []  # PhotoImages of the rounded buttons (Tk drops unreferenced ones)
+        card, errc, dark = c["card"], c["err"], blend(acc, "#000000", 0.15)
+        for name, normal, active, off in (
+                ("TButton", (card, blend(card, acc, .35)), (hover, blend(card, acc, .35)), (card, c["border"])),
+                ("Accent.TButton", (acc, acc), (dark, dark), (c["border"], c["border"])),
+                ("Danger.TButton", (card, blend(card, errc, .45)), (c["errbg"], blend(card, errc, .45)), (card, c["border"])),
+                ("Icon.TButton", (card, c["border"]), (hover, c["border"]), (card, c["border"])),
+                ("Sub.TButton", (card, card), (hover, hover), (card, card)),
+                ("SubSel.TButton", (hover, hover), (hover, hover), (hover, hover))):
+            ui.round_button(st, name, card, (normal, active, off), self.btnimgs)
         for name in ("Ok", "Warn", "Err", "Info"):  # status badges
             k = name.lower()
             st.configure(f"{name}.TLabel", background=c[k + "bg"], foreground=c[k], padding=(8, 2))

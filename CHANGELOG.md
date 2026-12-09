@@ -4,6 +4,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 
 ## [Chiqmagan]
 ### Qo'shildi
+- Yumaloq dizayn (yangi `ui.py`): kartalar va sidebar'dagi faol band yumaloq burchakli, tugmalar (oddiy, asosiy, xavfli, ikonka) yumaloq va ikkala mavzuda ishlaydi.
 - "Обзор": "Быстрые действия" tugmalarida belgilar; "Последние действия" bo'sh bo'lsa "Действий пока нет" matni.
 
 ## [1.5.0] - 2026-12-09
