@@ -20,7 +20,7 @@ Qarorlar:
 - [x] 1. B shartnomasi + android-helper (Java) + CI job
 - [x] 2–4. A1–A3: 1, 2, 5–13
 - [x] 5. A4: 3, 14, 4 (quruvchi, 247 test; scrcpy v5.0.1; tekshiruv va foydalanuvchi sinovi hali)
-- [ ] 6. VERSION (1.3.0 va WHATS_NEW qilindi), WHATS_NEW, CHANGELOG, loyiha-haqida, PR, CI, merge
+- [x] 6. VERSION, WHATS_NEW, CHANGELOG, PR #25 (CI o'tdi), merge, loyiha-haqida
 - [ ] Release v1.3.0 (egasi ruxsati bilan)
 
 ## Jurnal
