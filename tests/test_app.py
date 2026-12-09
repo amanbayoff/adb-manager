@@ -1220,6 +1220,31 @@ def test_files_page_browse_search_upload_download(gui, monkeypatch, tmp_path):
     assert "Скачивание song.mp3: OK" in gui.logbox.get("1.0", "end")
 
 
+def test_titlebar_colors_and_noop_off_windows(gui):
+    assert app.colorref("#112233") == 0x332211 and app.colorref("#ffffff") == 0xFFFFFF and app.colorref("#000000") == 0
+    app.dwm_titlebar(gui.root, gui.c, True)  # Linux: nothing happens, no error
+    assert not core.WIN
+
+
+def test_titlebar_sets_dwm_attributes_on_windows(gui, monkeypatch):
+    import types
+    calls = []
+    dwm = types.SimpleNamespace(DwmSetWindowAttribute=types.SimpleNamespace(), )
+
+    def setattr_(hwnd, attr, ref, size):
+        calls.append((hwnd, attr, ref._obj.value, size))
+    dwm.DwmSetWindowAttribute = setattr_
+    fake = types.SimpleNamespace(windll=types.SimpleNamespace(user32=types.SimpleNamespace(GetParent=lambda i: 77), dwmapi=dwm),
+                                 c_void_p=object, c_uint=object, c_int=__import__("ctypes").c_int,
+                                 byref=__import__("ctypes").byref, sizeof=__import__("ctypes").sizeof)
+    monkeypatch.setitem(sys.modules, "ctypes", fake)
+    monkeypatch.setattr(core, "WIN", True)
+    app.dwm_titlebar(gui.root, gui.c, True)
+    assert [(a, v) for _, a, v, _ in calls] == [(20, 1), (33, 2), (34, app.colorref(gui.c["border"])),
+                                                (35, app.colorref(gui.c["side"])), (36, app.colorref(gui.c["fg"]))]
+    assert all(h == 77 and n == 4 for h, _, _, n in calls)
+
+
 def test_terminal_runs_adb_commands(gui, monkeypatch):
     t = gui.t
     t["table"]["devices"] = (True, "List of devices attached\nS\tdevice")

@@ -3,6 +3,17 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### Qo'shildi
+- "Обзор": qurilma nomi tijoriy ko'rinishda ("Samsung Galaxy S25 FE", "SM-S731B" o'rniga): telefonning market nomi (`ro.product.marketname` va boshqalar), bo'lmasa kichik Samsung jadvali, bo'lmasa model kodi.
+- "Обзор": "Перезагрузка" tugmasi 3 rejimli oyna ochadi (Обычная, Recovery, Bootloader), tasdiq saqlanadi.
+- "Обзор": batareya kartochkasida **Подробнее**: daraja, texnologiya, kuchlanish, harorat, ishlab chiqaruvchi va sikllar, salomatlik (ASOH, BSOH), birinchi foydalanish sanasi. Telefon bermagan qiymat "Неизвестно" (hech narsa o'ylab topilmaydi); sysfs nomlari haqiqiy telefonda sinalmagan.
+- "Приложения": **Процессы** tugmasi (jarayonlar "Инструменты"dan ko'chirildi) va ikkala ro'yxat ostida rangli legenda (qizil, sariq, oddiy, kulrang).
+- "Приложения": **Колонки** — Версия va Состояние ustunlarini qo'shish (saqlanadi).
+- "Файлы": **Удалить** (fayl va papka) — "Вы действительно хотите удалить…" tasdig'i bilan; `/`, `/sdcard`, `/storage/...` va tizim papkalari o'chirilmaydi; har bir amal logga yoziladi.
+- "Терминал": `adb ...` buyruqlari to'g'ridan-to'g'ri ishlaydi (`adb devices`, `adb shell ls /sdcard`, `adb pull`, `adb logcat` — to'xtatish tugmasi bilan); interaktiv `adb shell` va xavfli buyruqlar (`uninstall`, `reboot`, `remount`...) uchun ogohlantirish yoki tasdiq.
+- Windows 11: sarlavha paneli dastur ranglarida, qorong'i rejim va yumaloq burchaklar (DWM); ranglar mavzuga qarab o'zgaradi.
+### O'zgardi
+- "Приложения": yirik ro'yxat — ikonka 48 px, qator ~64 px, kattaroq shrift, qatorlar fonining almashinishi, hajm o'ngga tekis; Версия va Состояние ustunlari endi sukut bo'yicha yashirin. Ranglar: sariq — tizim ilovasi, kulrang — o'chirilgan yoki olib tashlangan (oldin o'chirilgan sariq edi).
 
 ## [1.4.1] - 2026-12-09
 ### Tuzatildi

@@ -63,6 +63,31 @@ def human(n):
     return t("gb", n=n / 1e9) if n >= 1e9 else t("mb", n=n / 1e6) if n >= 1e6 else t("kb", n=n / 1e3) if n >= 1e3 else t("bytes", n=n)
 
 
+def colorref(hexcolor):
+    """"#rrggbb" -> Windows COLORREF (0x00BBGGRR)."""
+    r, g, b = (int(hexcolor[i:i + 2], 16) for i in (1, 3, 5))
+    return r | g << 8 | b << 16
+
+
+def dwm_titlebar(win, c, dark):
+    """Windows 11 look for the native title bar: bar and text in the app's colors, dark mode, round corners.
+    Windows 10 only takes the dark mode; elsewhere and on any error this does nothing."""
+    # shortcut: native frame kept (snap layouts, shake, Alt+Tab keep working); a fully custom bar needs overrideredirect hacks
+    if not core.WIN:
+        return
+    try:
+        import ctypes
+        win.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(win.winfo_id())
+        dwm = ctypes.windll.dwmapi
+        dwm.DwmSetWindowAttribute.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint]
+        for attr, val in ((20, int(dark)), (33, 2), (34, colorref(c["border"])), (35, colorref(c["side"])), (36, colorref(c["fg"]))):
+            v = ctypes.c_int(val)  # 20 dark mode, 33 round corners, 34 border, 35 caption, 36 caption text
+            dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v))
+    except (OSError, AttributeError, ValueError, tk.TclError):
+        pass
+
+
 def blend(a, b, k):
     """Color between a (k=0) and b (k=1)."""
     x, y = int(a[1:], 16), int(b[1:], 16)
@@ -1701,6 +1726,7 @@ class App:
         w = tk.Toplevel(self.root, bg=self.c["card"])
         w.title(title)
         w.transient(self.root)
+        w.after_idle(dwm_titlebar, w, self.c, self.dark())
         w.bind("<Escape>", lambda e: w.destroy())
         w.bind("<Destroy>", lambda e: e.widget is w and setattr(
             self, "btns", [b for b in self.btns if not str(b).startswith(str(w) + ".")]), add="+")
@@ -2381,6 +2407,7 @@ class App:
         """ttk styles and dropdown colors; plain tk widgets take self.c when built."""
         c = self.c = dict(THEMES["dark" if self.dark() else "light"], acc=self.cfg["accent"])
         acc, hover = c["acc"], blend(c["card"], c["acc"], 0.12)
+        self.root.after_idle(dwm_titlebar, self.root, c, self.dark())  # after the window exists
         st = self.style
         st.configure(".", background=c["card"], foreground=c["fg"], fieldbackground=c["field"], bordercolor=c["border"],
                      lightcolor=c["card"], darkcolor=c["card"], troughcolor=c["bg"], selectbackground=acc,
