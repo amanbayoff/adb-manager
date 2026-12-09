@@ -25,6 +25,8 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.6.1": {"ru": "• Батарея «Подробнее»: циклы зарядки и состояние (ASOH) теперь читаются и из dumpsys battery и uevent, а не только из sysfs.",
+              "uz": "• Batareya \"Подробнее\": zaryad sikllari va holati (ASOH) endi dumpsys battery va uevent'dan ham o'qiladi, faqat sysfs'dan emas."},
     "1.6.0": {"ru": "• Новый вид: скруглённые карточки, кнопки и активный пункт меню (светлая и тёмная темы).\n"
                     "• Обзор: значки на быстрых кнопках, подсказка, когда действий ещё нет.\n"
                     "• Трансляция экрана: статус scrcpy, подсказки по управлению и картинка.\n"

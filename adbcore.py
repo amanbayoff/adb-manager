@@ -16,7 +16,7 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.6.0"
+VERSION = "1.6.1"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -323,7 +323,12 @@ BAT_NODES = {"cycles": ("cycle_count", "battery_cycle", "batt_cycle", "fg_cycle"
              "asoh": ("batt_asoc", "asoc", "fg_asoc"), "bsoh": ("batt_bsoh", "bsoh"),
              "first": ("first_use_date", "batt_first_use", "fud"), "genuine": ("batt_authentic", "authentic", "batt_auth"),
              "wfast": ("wc_fast_charge", "wireless_fast_charge")}
-BAT_CMD = "dumpsys battery; echo ===; for n in " + " ".join(n for v in BAT_NODES.values() for n in v) + \
+BAT_UEVENT = {"cycles": ("POWER_SUPPLY_CYCLE_COUNT", "POWER_SUPPLY_BATT_CYCLE", "POWER_SUPPLY_BATTERY_CYCLE"),
+              "asoh": ("POWER_SUPPLY_BATT_ASOC", "POWER_SUPPLY_ASOC")}  # same names in uevent, one file read
+# dumpsys battery itself carries them on some phones (e.g. Samsung: "battery_cycle", "mSavedBatteryAsoc")
+BAT_DUMP = {"cycles": ("battery_cycle", "batt_cycle", "cycle_count", "cycle count", "cycles"),
+            "asoh": ("mSavedBatteryAsoc", "batt_asoc", "asoc")}
+BAT_CMD = "dumpsys battery; echo ===; cat " + BAT_DIR + "uevent 2>/dev/null; for n in " + " ".join(n for v in BAT_NODES.values() for n in v) + \
           "; do v=$(cat " + BAT_DIR + "$n 2>/dev/null); [ -n \"$v\" ] && echo \"$n=$v\"; done"
 
 
@@ -335,7 +340,11 @@ def battery_details(serial):
     dump, _, nodes = out.partition("===")
     d = dict(re.findall(r"^\s*([\w ]+?): (.*?)\s*$", dump, re.M))
     n = dict(re.findall(r"^(\w+)=(.*?)\s*$", nodes, re.M))
-    node = lambda k: next((n[x] for x in BAT_NODES[k] if n.get(x)), "")
+    n = {k.lower(): v for k, v in n.items()}  # sysfs files and uevent lines, one namespace
+    n.update((k.lower(), v) for k, v in re.findall(r"^\s*([\w ]+?)=(.*?)\s*$", dump, re.M))
+    n.update((k.lower(), v) for k, v in d.items() if k.lower() not in n)
+    node = lambda k: next((n[x.lower()] for x in BAT_NODES.get(k, ()) + BAT_UEVENT.get(k, ()) + BAT_DUMP.get(k, ())
+                           if n.get(x.lower())), "")
     num = lambda v: float(v) if re.fullmatch(r"-?\d+(\.\d+)?", v or "") else None
     dec = lambda x, f: f"{x:{f}}".replace(".", ",")
     yes = lambda v: {"1": "yes", "true": "yes", "0": "no", "false": "no"}.get((v or "").lower(), "?")
