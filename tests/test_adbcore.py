@@ -874,3 +874,8 @@ def test_run_setup_downloads_this_version_into_app_dir(monkeypatch, tmp_path):
     exe = tmp_path / "update-cache" / "adb-manager-setup.exe"
     assert exe.read_bytes() == b"MZ"
     assert started == [[str(exe), "/DIR=C:\\Users\\Ivan Петров\\app"]]
+
+
+def test_commons_match_short_model_needs_brand():
+    assert core.commons_match("Nokia 7", "", "Samsung Galaxy Note 7.jpg") is False  # "7" alone is not a model
+    assert core.commons_match("Nokia 7", "", "Nokia_7.jpg") is True

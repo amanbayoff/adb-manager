@@ -576,7 +576,7 @@ def commons_match(name, title, file):
     low = name.lower()
     rest = low.split(" ", 1)[1] if " " in low else low
     f = re.sub(r"^\d+px-", "", os.path.splitext(file.lower().replace("_", " "))[0])
-    for n in (low, rest):
+    for n in (low,) if rest.isdigit() else (low, rest):  # a bare number ("7") is not a model name
         m = re.search(r"(?<![a-z0-9])" + re.escape(n) + r"(?![a-z0-9])(.*)", f)
         if m and _tokens(name) and not re.match(r"^[\s,-]*" + VARIANTS + r"(?![a-z0-9])", m.group(1)):
             return True

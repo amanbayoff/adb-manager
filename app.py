@@ -1434,7 +1434,8 @@ class App:
             core.log(t("poll.off", s=s))
         self.vers.clear()
         self.sizes.clear()
-        self.show_devices(r)
+        i = self.dev.current()  # serial() is None for an unauthorized phone: keep it selected anyway
+        self.show_devices(r, old=self.devs[i][0] if 0 <= i < len(self.devs) else None)
 
     def set_pkgs(self, pkgs):
         self.pkgs = pkgs

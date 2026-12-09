@@ -1914,3 +1914,15 @@ def test_picture_not_found_shows_silhouette_and_name(gui):
     gui.pics["S"] = ("offline", None)
     gui.show_picture("S")
     assert not gui.ov["pic"].cget("image") and gui.ov["pic"].cget("text") == app.t("img.offline")
+
+
+def test_autodetect_keeps_unauthorized_selection(gui):
+    two = (True, "List of devices attached\r\nS device product:p model:M transport_id:1\r\nU unauthorized transport_id:2\r\n")
+    gui.t["table"]["devices -l"] = two
+    gui.refresh()
+    pump(gui)
+    gui.dev.current(1)  # a phone that is not authorized yet: serial() is None
+    gui.t["table"]["devices -l"] = (True, two[1].replace("U unauthorized", "U device"))
+    gui.poll()
+    pump(gui)
+    assert gui.dev.current() == 1 and gui.dev_state() == "device"  # the selection must not jump to the first phone
