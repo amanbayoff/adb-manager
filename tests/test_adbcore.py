@@ -312,18 +312,13 @@ def test_screenshot_pulls_and_cleans(fake_run, tmp_path):
                      ["-s", "S", "shell", "rm", "-f", "/sdcard/adbm_screen.png"]]
 
 
-def test_reboot_key_wm_size(fake_run):
+def test_reboot_key(fake_run):
     table, calls = fake_run
     core.reboot("S")
     core.reboot("S", "recovery")
     core.key("S", 26)
     assert calls == [["-s", "S", "reboot"], ["-s", "S", "reboot", "recovery"],
                      ["-s", "S", "shell", "input", "keyevent", "26"]]
-    table["-s S shell wm size"] = (True, "Physical size: 1080x2400\nOverride size: 720x1600")
-    assert core.wm_size("S") == ("1080x2400", "720x1600")
-    assert core.wm_size("S", "1080x1920")[0] and core.wm_size("S", "reset")[0]
-    n = len(calls)
-    assert not core.wm_size("S", "1080x1920; reboot")[0] and len(calls) == n  # never reaches adb
 
 
 def test_record_stop(fake_run, tmp_path, monkeypatch):
@@ -438,3 +433,159 @@ def test_versions_and_apk_size(monkeypatch):
     assert core.apk_size("S", "com.a") == 1234 and core.apk_size("S", "com.none") is None
     out["dumpsys package packages | grep -E 'Package \\[|versionName='"] = (False, "error: closed")
     assert core.versions("S") == {}
+
+
+def test_conn_type():
+    assert core.conn_type("R58M123") == "USB" and core.conn_type("emulator-5554") == "USB"
+    assert core.conn_type("192.168.1.5:5555") == "Wi‑Fi"
+    assert core.conn_type("adb-R58M123-AbCd._adb-tls-connect._tcp") == "Wi‑Fi"
+
+
+def test_no_screen_size_and_no_pm_clear_in_code():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("adbcore.py", "app.py"):
+        src = open(os.path.join(root, name), encoding="utf-8").read()
+        assert "pm clear" not in src and '"pm", "clear"' not in src, name  # wipes app data, never use
+        assert "wm size" not in src and '"wm", "size"' not in src, name
+
+
+def test_open_reset_tries_screens_then_settings(fake_run):
+    table, calls = fake_run
+    bad = "Error type 3\nError: Activity class {x} does not exist."
+    for c in core.RESET_SCREENS:
+        table["-s S shell am start -n '" + c + "'"] = (True, bad)
+    assert core.open_reset("S") == (True, "settings")
+    assert calls[-1] == ["-s", "S", "shell", "am", "start", "-a", "android.settings.SETTINGS"]
+    assert all("$" in c[-1] and c[-1].count("'") == 2 for c in calls[:-1])  # $ quoted for the phone's shell
+    table["-s S shell am start -n '" + core.RESET_SCREENS[1] + "'"] = (True, "Starting: Intent { cmp=x }")
+    calls.clear()
+    assert core.open_reset("S") == (True, "reset") and len(calls) == 2
+    table["-s S shell am start -n '" + core.RESET_SCREENS[0] + "'"] = (False, "adb: device 'S' not found")
+    assert core.open_reset("S")[0] is False
+
+
+HOME = "-s S shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+IME = "-s S shell settings get secure default_input_method"
+
+
+@pytest.mark.parametrize("pkg", ["com.android.systemui", "com.android.phone", "com.google.android.dialer",
+                                 "com.android.stk", "com.android.stk2", "com.android.providers.contacts",
+                                 "com.google.android.packageinstaller", "com.android.permissioncontroller", "android",
+                                 "com.android.bluetooth", "com.android.nfc", "com.google.android.gms",
+                                 "com.google.android.webview", "io.github.amanbayoff.adbhelper", "com.miui.home.launcher",
+                                 "com.sec.android.app.launcher", "com.samsung.android.honeyboard.keyboard",
+                                 "com.android.settings", "com.samsung.android.app.settings",
+                                 "com.android.server.telecom", "com.vendor.inputmethod.x"])
+def test_protected(pkg):
+    assert core.protected(pkg)
+
+
+def test_protected_uses_this_phones_launcher_and_keyboard(fake_run):
+    table, _ = fake_run
+    table[HOME] = (True, "priority=0 preferredOrder=0 match=0x108000\ncom.miui.home/.launcher.Launcher")
+    table[IME] = (True, "com.touchtype.swiftkey/com.touchtype.KeyboardService")
+    extra = core.home_and_ime("S")
+    assert extra == {"com.miui.home", "com.touchtype.swiftkey"}
+    assert core.protected("com.miui.home", extra) and not core.protected("com.miui.home")
+    assert not core.protected("com.miui.analytics", extra) and not core.protected("com.google.android.youtube", extra)
+
+
+def test_debloat_lists_never_hold_protected_and_levels_add_up(fake_run):
+    table, _ = fake_run
+    for lst in core.DEBLOAT:
+        assert not [p for p in lst if core.protected(p)]
+    flat = [p for lst in core.DEBLOAT for p in lst]
+    assert len(flat) == len(set(flat))
+    table["-s S shell pm list packages -e"] = (True, "package:com.miui.analytics\npackage:com.miui.weather2\n"
+                                                    "package:com.google.android.youtube\npackage:com.whatsapp")
+    table[HOME] = (True, "com.miui.analytics/.Fake")  # even a listed app is dropped when it is the launcher
+    assert core.debloat("S", 1) == []
+    assert core.debloat("S", 4) == [("com.miui.weather2", 2), ("com.google.android.youtube", 4)]
+    monkey = core.DEBLOAT[0]
+    try:
+        core.DEBLOAT[0] = monkey + ["com.android.systemui"]  # a bad list entry is still filtered at runtime
+        table["-s S shell pm list packages -e"] = (True, "package:com.android.systemui")
+        assert core.debloat("S", 1) == []
+    finally:
+        core.DEBLOAT[0] = monkey
+
+
+def test_clear_app_cache(fake_run, monkeypatch):
+    table, calls = fake_run
+    d = "/sdcard/Android/data/com.app/cache"
+    du = iter(["2052\t" + d, "4\t" + d])  # before, after
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or (
+        (True, next(du)) if args[-1].startswith("du") else (True, "")))
+    assert core.clear_app_cache("S", "com.app") == ("ok", 2048 * 1024)
+    assert calls[1] == ["-s", "S", "shell", f"rm -rf {d}/* {d}/.[!.]*"]
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or table.get(
+        " ".join(args), (True, "")))
+    table["-s S shell du -sk " + d] = (True, "4\t" + d)
+    assert core.clear_app_cache("S", "com.app") == ("empty", 0)
+    table["-s S shell du -sk " + d] = (False, f"du: {d}: Permission denied")
+    assert core.clear_app_cache("S", "com.app") == ("none", 0)
+    n = len(calls)
+    assert core.clear_app_cache("S", "x; reboot") == ("none", 0) and len(calls) == n  # never reaches the shell
+
+
+def test_processes(fake_run):
+    table, _ = fake_run
+    table["-s S shell ps -A -o USER,PID,RSS,NAME"] = (True, "USER  PID  RSS NAME\nroot 1 5000 init\n"
+                                                             "system 900 200000 system_server\n"
+                                                             "u0_a1 2000 80000 com.user.app:push\n"
+                                                             "u0_a2 2001 60000 com.android.systemui\nbad line\n")
+    table["-s S shell pm list packages"] = (True, "package:com.user.app\npackage:com.android.systemui")
+    table["-s S shell pm list packages -3"] = (True, "package:com.user.app")
+    p = {x["name"]: x for x in core.processes("S")}
+    assert set(p) == {"init", "system_server", "com.user.app:push", "com.android.systemui"}
+    assert p["init"]["pkg"] is None and p["com.user.app:push"]["pkg"] == "com.user.app" and p["com.user.app:push"]["own"]
+    assert p["com.android.systemui"]["rss"] == 60000 and not p["com.android.systemui"]["own"]
+    table["-s S shell ps -A -o USER,PID,RSS,NAME"] = (False, "adb: device 'S' not found")
+    with pytest.raises(RuntimeError):
+        core.processes("S")
+
+
+def test_preset_roundtrip_and_validation(fake_run, tmp_path):
+    table, calls = fake_run
+    base = "-s S shell pm list packages"
+    table[base] = (True, "package:com.a\npackage:com.b\npackage:com.android.systemui")
+    table[base + " -u"] = (True, "package:com.a\npackage:com.b\npackage:com.gone\npackage:com.android.systemui")
+    table[base + " -d"] = (True, "package:com.b")
+    assert core.make_preset("S") == {"version": 1, "disabled": ["com.b"], "uninstalled": ["com.gone"]}
+    f = tmp_path / "p.json"
+    for bad in ('{"version": 2, "disabled": [], "uninstalled": []}', '{"version": 1, "disabled": "com.a"}',
+                '{"version": 1, "disabled": ["com.a; reboot"], "uninstalled": []}', "[1]", "{broken",
+                '{"version": 1, "disabled": [5], "uninstalled": []}'):
+        f.write_text(bad, encoding="utf-8")
+        with pytest.raises(ValueError):
+            core.read_preset(str(f))
+    with pytest.raises(ValueError):
+        core.read_preset(str(tmp_path / "missing.json"))
+    f.write_text(json.dumps({"version": 1, "disabled": ["com.a", "com.a", "com.android.systemui", "com.nothere"],
+                             "uninstalled": ["com.b"]}), encoding="utf-8")
+    data = core.read_preset(str(f))
+    assert data == {"disabled": ["com.a", "com.android.systemui", "com.nothere"], "uninstalled": ["com.b"]}
+    table["-s S shell pm uninstall -k --user 0 com.b"] = (True, "Failure [DELETE_FAILED_USER_RESTRICTED]")
+    steps = []
+    r = core.apply_preset("S", data, lambda i, n: steps.append((i, n)))
+    assert r["ok"] == ["com.a"] and r["missing"] == ["com.nothere"] and r["critical"] == ["com.android.systemui"]
+    assert [p for p, _ in r["failed"]] == ["com.b"] and steps[-1] == (4, 4)
+    assert ["-s", "S", "shell", "pm", "disable-user", "--user", "0", "com.a"] in calls
+    assert not [c for c in calls if "com.android.systemui" in c]  # critical: never touched
+
+
+def test_own_cache_clear_keeps_log_usable(monkeypatch, tmp_path):
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    img = tmp_path / "cache" / "images"
+    img.mkdir(parents=True)
+    (img / "a.jpg").write_bytes(b"x" * 3000)
+    (tmp_path / "update-cache").mkdir()
+    (tmp_path / "update-cache" / "c1").write_bytes(b"x" * 1000)
+    core.log("hello")
+    sizes = {k: n for k, _, n in core.own_cache()}
+    assert sizes["images"] == 3000 and sizes["update"] == 1000 and sizes["log"] > 0 and sizes["icons"] == 0
+    assert core.clear_own_cache() == 4000 + sizes["log"]
+    assert not img.exists() and not (tmp_path / "update-cache").exists()
+    core.log("after")  # the log file still works
+    assert (tmp_path / "adb-manager.log").read_text(encoding="utf-8").strip().endswith("after")
+    assert core.cache_dir("icons") == str(tmp_path / "cache" / "icons")

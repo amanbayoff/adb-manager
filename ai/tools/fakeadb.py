@@ -16,7 +16,7 @@ SYSTEM = ["android", "com.android.systemui", "com.android.settings", "com.androi
           "com.miui.msa.global", "com.miui.weather2", "com.miui.videoplayer", "com.android.bluetooth",
           "com.google.android.youtube", "com.google.android.apps.maps", "com.facebook.appmanager",
           "com.facebook.services", "com.facebook.system", "com.android.inputmethod.latin",
-          "com.xiaomi.mipicks"]
+          "com.xiaomi.mipicks", "com.miui.home", "com.miui.daemon", "com.mi.globalbrowser"]
 USER = ["com.facebook.katana", "com.whatsapp", "org.telegram.messenger", "com.instagram.android",
         "ru.sberbankmobile", "com.spotify.music", "com.zhiliaoapp.musically",
         "com.example.verylongpackagenamethatgoesonandonforeverandeverjusttotestthecolumnwidth.application.release"]
@@ -41,9 +41,12 @@ def fs(path):
     if not os.path.isdir(root):
         for d in ("Android", "DCIM", "Download/Telegram", "Download/Screenshots", "Movies", "Music", "Pictures", "Documents"):
             os.makedirs(os.path.join(root, "sdcard", d))
-        for n, size in (("app-release.apk", 25400), ("wallpaper.jpg", 3200), ("notes.txt", 1)):
-            with open(os.path.join(root, "sdcard", "Download", n), "wb") as f:
+        for n, size in (("Download/app-release.apk", 25400), ("Download/wallpaper.jpg", 3200), ("Download/notes.txt", 1),
+                        ("Android/data/com.whatsapp/cache/img1.bin", 1500), ("Android/data/com.whatsapp/cache/.tmp", 300)):
+            os.makedirs(os.path.dirname(os.path.join(root, "sdcard", n)), exist_ok=True)
+            with open(os.path.join(root, "sdcard", n), "wb") as f:
                 f.write(b"x" * size * 1024)
+        os.makedirs(os.path.join(root, "sdcard", "Android/data/org.telegram.messenger/cache"))  # empty cache
     return os.path.join(root, path.strip("/"))
 
 
@@ -135,14 +138,42 @@ def main(a):
         print("[ro.product.model]: [M2012K11AG]\n[ro.product.manufacturer]: [Xiaomi]\n[ro.serialno]: [" + SERIAL + "]\n"
               "[ro.board.platform]: [kona]\n[ro.product.cpu.abi]: [arm64-v8a]\n[ro.build.version.release]: [13]\n"
               "[ro.build.version.sdk]: [33]\n[ro.build.display.id]: [TKQ1.220829.002 test-keys]"); return 0
-    if a[:2] == ["shell", "wm"]:
-        f = os.path.join(D, "wmsize.txt")
-        if a[2:] == ["size"]:
-            print("Physical size: 1080x2400" + (f"\nOverride size: {open(f).read()}" if os.path.exists(f) else "")); return 0
-        if a[3] == "reset":
-            os.path.exists(f) and os.remove(f)
-        else:
-            open(f, "w").write(a[3])
+    if a[:3] == ["shell", "ps", "-A"]:  # processes: a few native ones, then every enabled package
+        print("USER           PID   RSS NAME")
+        for i, n in enumerate(["init", "zygote64", "surfaceflinger", "system_server"]):
+            print(f"root {i + 1:>9} {5000 + i * 90000:>6} {n}")
+        for i, (p, v) in enumerate(st.items()):
+            if v["installed"] and v["enabled"] and p != "android":
+                print(f"u0_a{i:<6} {2000 + i:>5} {30000 + len(p) * 1500:>6} {p}")
+                if p == "com.whatsapp":
+                    print(f"u0_a{i:<6} {3000 + i:>5} {12000:>6} {p}:pushservice")
+        return 0
+    if a[:3] == ["shell", "am", "force-stop"]:
+        return 0
+    if a[:2] == ["shell", "am start -n 'com.android.settings/.Settings$ResetDashboardActivity'"]:  # Android 10 style
+        print("Starting: Intent { cmp=com.android.settings/.Settings$ResetDashboardActivity }"); return 0
+    if a[:1] == ["shell"] and len(a) == 2 and a[1].startswith("am start -n "):
+        print(f"Starting: Intent {{ cmp={a[1][12:]} }}\nError type 3\nError: Activity class {{{a[1][12:]}}} does not exist.")
+        return 0
+    if a[:3] == ["shell", "am", "start"]:
+        print("Starting: Intent { act=android.settings.SETTINGS }"); return 0
+    if a[:4] == ["shell", "cmd", "package", "resolve-activity"]:
+        print("priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.miui.home/.launcher.Launcher")
+        return 0
+    if a[1:] == ["settings", "get", "secure", "default_input_method"]:
+        print("com.android.inputmethod.latin/.LatinIME"); return 0
+    if a[:1] == ["shell"] and len(a) == 2 and a[1].startswith("du -sk "):  # app cache size
+        import shlex
+        path = fs(shlex.split(a[1])[2])
+        if not os.path.isdir(path):
+            print(f"du: {shlex.split(a[1])[2]}: No such file or directory"); return 1
+        kb = 4 + sum(-(-os.path.getsize(os.path.join(r, f)) // 4096) * 4 for r, _, fs_ in os.walk(path) for f in fs_)
+        print(f"{kb}\t{shlex.split(a[1])[2]}"); return 0
+    if a[:1] == ["shell"] and len(a) == 2 and a[1].startswith("rm -rf "):  # app cache contents (globs)
+        import glob, shlex
+        for pat in shlex.split(a[1])[2:]:
+            for f in glob.glob(fs(pat)):
+                shutil.rmtree(f) if os.path.isdir(f) else os.remove(f)
         return 0
     if a[:2] in (["shell", "screencap"], ["shell", "rm"], ["shell", "input"], ["shell", "pkill"]):
         return 0

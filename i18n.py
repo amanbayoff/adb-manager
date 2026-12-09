@@ -146,9 +146,10 @@ T = {
     "title.apk": ("Установка APK", "APK o'rnatish"),
     "title.backup": ("Сохранение APK", "APK saqlash"),
     "apk.split": ("Выбрано файлов: {n}.\n\nЭто части одного приложения (split APK)?\n\n«Да» — установить их вместе "
-                  "как одно приложение.\n«Нет» — установить каждый файл отдельно.",
+                  "как одно приложение.\n«Нет» — установить каждый файл отдельно, по очереди.\n«Отмена» — ничего не устанавливать.",
                   "Tanlangan fayllar: {n}.\n\nBular bitta ilovaning qismlarimi (split APK)?\n\n«Ha» — hammasini bitta "
-                  "ilova sifatida o'rnatish.\n«Yo'q» — har bir faylni alohida o'rnatish."),
+                  "ilova sifatida o'rnatish.\n«Yo'q» — har bir faylni alohida, navbat bilan o'rnatish.\n«Bekor qilish» — hech narsa "
+                  "o'rnatilmaydi."),
     "backup.folder": ("Папка для сохранения APK", "APK saqlanadigan papka"),
     "backup.ok": ("OK, файлов: {n}", "OK, fayllar: {n}"),
     "backup.done": ("Сохранено файлов: {n}.\nПапка: {folder}", "Saqlangan fayllar: {n}.\nPapka: {folder}"),
@@ -160,7 +161,7 @@ T = {
     # tools
     "tab.main": ("Основные", "Asosiy"),
     "tab.more": ("Дополнительно", "Qo'shimcha"),
-    "tab.info": ("Информация", "Ma'lumot"),
+    "tab.info": ("Инфо", "Ma'lumot"),
     "tools.video": ("Видео:", "Video:"),
     "tools.cache": ("Кэш приложений:", "Ilovalar keshi:"),
     "tools.logs": ("Журнал телефона:", "Telefon jurnali:"),
@@ -183,7 +184,6 @@ T = {
     "tools.screen": ("Экран:", "Ekran:"),
     "tools.reboot": ("Перезагрузка:", "Qayta yuklash:"),
     "tools.keys": ("Кнопки:", "Tugmalar:"),
-    "tools.size": ("Размер экрана:", "Ekran o'lchami:"),
     "screenshot": ("Скриншот", "Skrinshot"),
     "rec.start": ("Начать запись", "Yozishni boshlash"),
     "rec.stop": ("Остановить запись", "Yozishni to'xtatish"),
@@ -203,24 +203,152 @@ T = {
     "key.camera": ("Камера", "Kamera"),
     "key.log": ("Кнопка {k}", "Tugma {k}"),
     "apply": ("Применить", "Qo'llash"),
-    "reset": ("Сбросить", "Tiklash"),
     "info.title": ("Сведения об устройстве", "Qurilma ma'lumotlari"),
     "shot.save": ("Сохранить скриншот", "Skrinshotni saqlash"),
     "shot.saved": ("Скриншот сохранён: {p}", "Skrinshot saqlandi: {p}"),
     "video.save": ("Сохранить видео", "Videoni saqlash"),
-    "size.title": ("Размер экрана", "Ekran o'lchami"),
-    "size.help": ("Введите размер в виде ШИРИНАxВЫСОТА, например 1080x1920.",
-                  "O'lchamni ENIxBALANDLIK ko'rinishida kiriting, masalan 1080x1920."),
-    "size.ask": ("Вы хотите установить размер экрана {s}?\n\nПри неверном размере изображение может стать неудобным. "
-                 "Вернуть: кнопка «Сбросить».",
-                 "Ekran o'lchami {s} qilinsinmi?\n\nNoto'g'ri o'lchamda tasvir noqulay bo'lib qolishi mumkin. "
-                 "Qaytarish: «Tiklash» tugmasi."),
-    "size.ask_reset": ("Вы хотите вернуть исходный размер экрана?\n\nПри неверном размере изображение может стать "
-                       "неудобным. Вернуть: кнопка «Сбросить».",
-                       "Ekranning asl o'lchami qaytarilsinmi?\n\nNoto'g'ri o'lchamda tasvir noqulay bo'lib qolishi "
-                       "mumkin. Qaytarish: «Tiklash» tugmasi."),
-    "size.log": ("Размер экрана {s}", "Ekran o'lchami {s}"),
-    "size.log_reset": ("Размер экрана (сброс)", "Ekran o'lchami (tiklash)"),
+
+    "find.phone": ("Найти телефон", "Telefonni topish"),
+    "reload": ("Обновить данные", "Ma'lumotni yangilash"),
+    "cancel": ("Отмена", "Bekor qilish"),
+    "close": ("Закрыть", "Yopish"),
+    "apk.progress": ("Установка APK {i}/{n}: {name}", "APK o'rnatish {i}/{n}: {name}"),
+    "apk.report": ("Установлено {ok} из {n}.", "{n} tadan {ok} tasi o'rnatildi."),
+
+    # app cache (one app)
+    "acache.btn": ("Очистить кэш", "Keshni tozalash"),
+    "acache.title": ("Очистка кэша приложения", "Ilova keshini tozalash"),
+    "acache.ask": ("Очистить кэш выбранных приложений ({n})?\n\n{list}\n\nУдаляются только временные файлы в "
+                   "Android/data/<пакет>/cache. Данные, вход в аккаунты и настройки остаются.",
+                   "Tanlangan ilovalar ({n}) keshi tozalansinmi?\n\n{list}\n\nFaqat Android/data/<paket>/cache "
+                   "ichidagi vaqtinchalik fayllar o'chiriladi. Ma'lumotlar, akkauntga kirish va sozlamalar qoladi."),
+    "acache.freed": ("освобождено {n}", "{n} bo'shatildi"),
+    "acache.empty": ("кэш уже пуст", "kesh allaqachon bo'sh"),
+    "acache.none": ("внешний кэш не найден или недоступен", "tashqi kesh topilmadi yoki unga kirib bo'lmaydi"),
+    "acache.note": ("Внутренний кэш приложения без root очистить нельзя. Чтобы освободить место во всех приложениях "
+                    "сразу: «Инструменты» → «Дополнительно» → «Очистить кэш».",
+                    "Ilovaning ichki keshini root'siz tozalab bo'lmaydi. Hamma ilovalarda birdaniga joy bo'shatish: "
+                    "«Asboblar» → «Qo'shimcha» → «Keshni tozalash»."),
+
+    # unwanted apps wizard
+    "wiz.btn": ("Мастер отключения", "O'chirish ustasi"),
+    "wiz.title": ("Поиск и отключение нежелательных приложений", "Keraksiz ilovalarni topish va muzlatish"),
+    "wiz.l1": ("Базовый", "Asosiy"),
+    "wiz.l2": ("Безопасный", "Xavfsiz"),
+    "wiz.l3": ("Средний", "O'rta"),
+    "wiz.l4": ("Максимальный", "Maksimal"),
+    "wiz.d1": ("Реклама, аналитика и сбор статистики производителя. Отключение не влияет на работу телефона.",
+               "Reklama, analitika va ishlab chiqaruvchining statistika yig'ishi. Muzlatish telefon ishiga ta'sir qilmaydi."),
+    "wiz.d2": ("Плюс необязательные приложения производителя: погода, советы, магазины приложений, очистители.",
+               "Qo'shimcha: ishlab chiqaruvchining majburiy bo'lmagan ilovalari: ob-havo, maslahatlar, ilova "
+               "do'konlari, tozalagichlar."),
+    "wiz.d3": ("Плюс встроенные браузеры, музыка, видео и игровые центры. Нужны, только если вы ими пользуетесь.",
+               "Qo'shimcha: o'rnatilgan brauzerlar, musiqa, video va o'yin markazlari. Faqat ulardan foydalansangiz kerak."),
+    "wiz.d4": ("ОСТОРОЖНО: плюс приложения Google и производителя (YouTube, Карты, Фото, Заметки…). Отметки не "
+               "ставятся: выберите сами только то, чем точно не пользуетесь.",
+               "EHTIYOT BO'LING: qo'shimcha Google va ishlab chiqaruvchi ilovalari (YouTube, Xaritalar, Foto, "
+               "Eslatmalar…). Belgi qo'yilmaydi: faqat aniq foydalanmaydiganlaringizni o'zingiz tanlang."),
+    "wiz.col": ("Уровень", "Daraja"),
+    "wiz.count": ("Отмечено {n} из {total}", "{total} tadan {n} tasi belgilangan"),
+    "wiz.none": ("На этом уровне подходящих приложений не найдено.", "Bu darajada mos ilova topilmadi."),
+    "wiz.pick": ("Отметьте приложения в списке.", "Ro'yxatdan ilovalarni belgilang."),
+    "wiz.go": ("Отключить отмеченные", "Belgilanganlarni muzlatish"),
+    "wiz.ask": ("Отключить отмеченные приложения ({n})?", "Belgilangan ilovalar ({n}) muzlatilsinmi?"),
+    "wiz.log": ("Мастер отключения", "O'chirish ustasi"),
+
+    # presets
+    "preset.save": ("Сохранить пресет", "Presetni saqlash"),
+    "preset.load": ("Загрузить пресет", "Presetni yuklash"),
+    "preset.title": ("Пресет", "Preset"),
+    "preset.saved": ("Пресет сохранён: отключённых {d}, удалённых {u}.\n{p}",
+                     "Preset saqlandi: muzlatilgan {d}, o'chirilgan {u}.\n{p}"),
+    "preset.bad": ("Файл не похож на пресет ADB Manager или повреждён.",
+                   "Fayl ADB Manager preseti emas yoki buzilgan."),
+    "preset.summary": ("Файл: {file}\nОтключить: {d}\nУдалить: {u}", "Fayl: {file}\nMuzlatish: {d}\nO'chirish: {u}"),
+    "preset.dis": ("Отключить:", "Muzlatish:"),
+    "preset.un": ("Удалить (для пользователя):", "O'chirish (foydalanuvchi uchun):"),
+    "preset.help": ("Приложений, которых нет на телефоне, и важных системных приложений это не коснётся. Вернуть: "
+                    "вкладки «Отключённые» и «Удалённые».",
+                    "Telefonda yo'q ilovalar va muhim tizim ilovalariga tegilmaydi. Qaytarish: «Muzlatilgan» va "
+                    "«O'chirilgan» vkladkalari."),
+    "preset.step": ("Пресет {i}/{n}", "Preset {i}/{n}"),
+    "preset.log": ("Пресет применён: успешно {ok}, нет на телефоне {m}, пропущено важных {c}, ошибок {f}.",
+                   "Preset qo'llandi: bajarildi {ok}, telefonda yo'q {m}, muhimlar o'tkazildi {c}, xatolar {f}."),
+    "preset.crit": ("Важные системные приложения не тронуты:", "Muhim tizim ilovalariga tegilmadi:"),
+
+    # factory reset
+    "tools.freset": ("Сброс телефона:", "Telefonni tiklash:"),
+    "freset.btn": ("Сброс до заводских…", "Zavod sozlamalariga…"),
+    "freset.title": ("Сброс до заводских настроек", "Zavod sozlamalariga qaytarish"),
+    "freset.text": ("Сброс удалит С ТЕЛЕФОНА ВСЁ: фото, видео, контакты, сообщения, приложения, аккаунты и "
+                    "настройки. Вернуть их будет нельзя. Сначала сохраните нужные файлы (раздел «Файлы») и "
+                    "запомните пароль Google-аккаунта: после сброса телефон его попросит.\n\nБез root программа не "
+                    "может сбросить телефон сама: она откроет экран сброса в настройках телефона, а подтвердите "
+                    "вы на самом телефоне.",
+                    "Tiklash TELEFONDAGI HAMMA NARSANI o'chiradi: foto, video, kontaktlar, xabarlar, ilovalar, "
+                    "akkauntlar va sozlamalar. Ularni qaytarib bo'lmaydi. Avval kerakli fayllarni saqlang («Fayllar» "
+                    "bo'limi) va Google akkaunti parolini eslab qoling: tiklashdan keyin telefon uni so'raydi.\n\n"
+                    "Root'siz dastur telefonni o'zi tiklay olmaydi: telefon sozlamalaridagi tiklash ekranini ochadi, "
+                    "tasdiqlashni esa telefonning o'zida qilasiz."),
+    "freset.type": ("Чтобы продолжить, введите слово {word}:", "Davom etish uchun {word} so'zini kiriting:"),
+    "freset.go": ("Открыть экран сброса", "Tiklash ekranini ochish"),
+    "freset.opened": ("Открыто окно сброса до заводских настроек.", "Zavod sozlamalariga qaytarish oynasi ochildi."),
+    "freset.log": ("Сброс до заводских: экран на телефоне ({how})", "Zavod sozlamalari: telefondagi ekran ({how})"),
+    "freset.where": ("На телефоне открыты настройки. Дальше на самом телефоне: «Настройки» → «Система» → «Сброс» → "
+                     "«Удалить все данные». Названия пунктов зависят от марки (например, «О телефоне» → «Сброс "
+                     "настроек» или «Общие настройки» → «Сброс»).",
+                     "Telefonda sozlamalar ochildi. Keyin telefonning o'zida: «Sozlamalar» → «Tizim» → «Tiklash» → "
+                     "«Barcha ma'lumotlarni o'chirish». Bandlar nomi markaga qarab farq qiladi (masalan, «Telefon "
+                     "haqida» → «Sozlamalarni tiklash» yoki «Umumiy sozlamalar» → «Tiklash»)."),
+    "freset.main": ("Экран сброса на этом телефоне не найден, открыт главный экран настроек. Найдите пункт «Сброс» "
+                    "через поиск в настройках.",
+                    "Bu telefonda tiklash ekrani topilmadi, sozlamalarning asosiy ekrani ochildi. «Tiklash» bandini "
+                    "sozlamalardagi qidiruv orqali toping."),
+
+    # processes
+    "tab.procs": ("Процессы", "Jarayonlar"),
+    "col.proc": ("Процесс", "Jarayon"),
+    "col.pid": ("PID", "PID"),
+    "col.mem": ("Память", "Xotira"),
+    "col.user": ("Владелец", "Egasi"),
+    "proc.guser": ("Пользовательские", "Foydalanuvchi"),
+    "proc.gsys": ("Системные", "Tizim"),
+    "proc.stop": ("Остановить", "To'xtatish"),
+    "proc.title": ("Остановка", "To'xtatish"),
+    "proc.help": ("Остановка закрывает приложение (am force-stop), данные не удаляются. Приложение может "
+                  "запуститься снова само.",
+                  "To'xtatish ilovani yopadi (am force-stop), ma'lumotlar o'chmaydi. Ilova o'zi qayta ishga "
+                  "tushishi mumkin."),
+    "proc.native": ("системный процесс без пакета: без root остановить нельзя",
+                    "paketsiz tizim jarayoni: root'siz to'xtatib bo'lmaydi"),
+    "proc.crit": ("важен для работы телефона: остановка запрещена", "telefon ishlashi uchun muhim: to'xtatish taqiqlangan"),
+    "proc.pick": ("Выберите процессы в списке.", "Ro'yxatdan jarayonlarni tanlang."),
+    "proc.skipped": ("Эти процессы не будут остановлены:", "Bu jarayonlar to'xtatilmaydi:"),
+    "proc.ask": ("Остановить приложения ({n})?", "Ilovalar ({n}) to'xtatilsinmi?"),
+    "proc.sys_title": ("ВНИМАНИЕ: системные приложения", "DIQQAT: tizim ilovalari"),
+    "proc.sys_text": ("Среди них есть системные приложения. Их остановка может сбросить уведомления, будильники или "
+                      "связь, пока они не запустятся снова. Продолжить?",
+                      "Ular orasida tizim ilovalari bor. Ularni to'xtatish qayta ishga tushguncha bildirishnomalar, "
+                      "budilniklar yoki aloqani buzishi mumkin. Davom etasizmi?"),
+
+    # this program's cache (Settings)
+    "set.cache": ("Кэш", "Kesh"),
+    "own.dir": ("Папка: {p}", "Papka: {p}"),
+    "own.help": ("Кэш программы: временные файлы самого ADB Manager на этом компьютере. Телефон это не затрагивает.",
+                 "Dastur keshi: ADB Manager'ning shu kompyuterdagi vaqtinchalik fayllari. Telefonga tegilmaydi."),
+    "own.images": ("Изображения", "Rasmlar"),
+    "own.icons": ("Значки приложений", "Ilova belgilari"),
+    "own.log": ("Журнал действий", "Amallar jurnali"),
+    "own.update": ("Загрузки обновлений", "Yangilanish yuklamalari"),
+    "own.total": ("Всего: {n}", "Jami: {n}"),
+    "own.clear": ("Очистить кэш программы", "Dastur keshini tozalash"),
+    "own.title": ("Кэш программы", "Dastur keshi"),
+    "own.ask": ("Удалить кэш программы и очистить журнал действий?\n\nНастройки и история Wi‑Fi останутся. "
+                "Незавершённую загрузку обновления придётся начать заново.",
+                "Dastur keshi o'chirilsin va amallar jurnali tozalansinmi?\n\nSozlamalar va Wi‑Fi tarixi qoladi. "
+                "Tugallanmagan yangilanish yuklamasini qaytadan boshlashga to'g'ri keladi."),
+    "own.done": ("Освобождено: {n}.", "Bo'shatildi: {n}."),
+    "own.logged": ("Кэш программы очищен, освобождено {n}.", "Dastur keshi tozalandi, {n} bo'shatildi."),
 
     # screen mirroring
     "mirror.btn": ("Управление с ПК", "Kompyuterdan boshqarish"),
@@ -285,10 +413,10 @@ T = {
     "font": ("Размер шрифта:", "Shrift o'lchami:"),
     "alpha": ("Прозрачность окна, %:", "Oyna shaffofligi, %:"),
     "quiet": ("Тихий режим (меньше подтверждений)", "Jim rejim (kamroq tasdiq)"),
-    "quiet.help": ("Обычные приложения удаляются и отключаются без вопроса. Важные системные приложения, перезагрузка "
-                   "и размер экрана всегда требуют подтверждения.",
-                   "Oddiy ilovalar so'ramasdan o'chiriladi va muzlatiladi. Muhim tizim ilovalari, qayta yuklash va "
-                   "ekran o'lchami doim tasdiq so'raydi."),
+    "quiet.help": ("Обычные приложения удаляются, отключаются и останавливаются без вопроса. Важные системные "
+                   "приложения и перезагрузка всегда требуют подтверждения.",
+                   "Oddiy ilovalar so'ramasdan o'chiriladi, muzlatiladi va to'xtatiladi. Muhim tizim ilovalari va "
+                   "qayta yuklash doim tasdiq so'raydi."),
     "adb.src": ("adb:", "adb:"),
     "adb.folder": ("из папки программы", "dastur papkasidan"),
     "adb.path": ("системный (PATH)", "tizimdagi (PATH)"),
@@ -345,7 +473,6 @@ T = {
     # adbcore
     "core.adb": ("Ошибка adb: {e}", "Xato (adb): {e}"),
     "core.apk_missing": ("APK не найден", "APK topilmadi"),
-    "core.bad_size": ("Неверный размер. Пример: 1080x1920", "Noto'g'ri o'lcham. Misol: 1080x1920"),
     "core.no_scrcpy": ("scrcpy не найден", "scrcpy topilmadi"),
     "core.scrcpy_fail": ("Не удалось запустить scrcpy: {e}", "scrcpy ishga tushmadi: {e}"),
     "core.no_fastboot": ("fastboot не найден", "fastboot topilmadi"),

@@ -3,6 +3,23 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### Qo'shildi
+- Yuqori panelda ulanish turi: "Подключено · USB" yoki "· Wi‑Fi" (IP:port va mDNS `._adb-tls-connect._tcp` seriyalari Wi‑Fi hisoblanadi).
+- "Приложения": **Очистить кэш** — tanlangan ilovaning tashqi keshi (`/sdcard/Android/data/<paket>/cache`) tozalanadi va bo'shagan hajm ko'rsatiladi; ilova tanlanmaganda tugma o'chiq. `pm clear` ishlatilmaydi (test tekshiradi).
+- "Приложения": **Обновить данные** — ro'yxat, versiya va hajmlar darhol qayta o'qiladi.
+- "Приложения": **Мастер отключения** ("Поиск и отключение нежелательных приложений") — 4 daraja (Базовый, Безопасный, Средний, Максимальный), telefonda bor va yoqilgan ilovalar belgilanadi va muzlatiladi (`pm disable-user`), natija hisoboti. Muhim ilovalar (telefon, SystemUI, joriy launcher va klaviatura, sozlamalar, SIM menyusi, provayderlar, Google Play xizmatlari, WebView va h.k.) dastur ichida tekshirib chiqarib tashlanadi.
+- "Приложения": **Сохранить пресет** / **Загрузить пресет** — muzlatilgan va o'chirilgan ilovalar JSON faylga saqlanadi; yuklashda fayl tekshiriladi, xulosa va **Применить**, telefonda yo'q va muhim ilovalar o'tkazib yuboriladi, oxirida hisobot.
+- "Инструменты → Процессы": ishlayotgan jarayonlar (Пользовательские / Системные), **Остановить** (`am force-stop`), **Обновить данные**, Ctrl+K qidiruv. Paketsiz jarayonlar va muhim ilovalar to'xtatilmaydi, boshqa tizim ilovalari uchun ogohlantirish.
+- "Инструменты → Дополнительно": **Сброс до заводских…** — jiddiy ogohlantirish, `СБРОС` so'zini yozish shart; root'siz adb tiklay olmagani uchun telefondagi tiklash ekrani (topilmasa sozlamalar) ochiladi va qayerni bosish aytiladi.
+- "Настройки → Кэш": dastur keshi (rasmlar, ilova belgilari, jurnal, yangilanish yuklamalari) hajmi va bitta tugma bilan tozalash (jurnal fayli bo'shatiladi).
+### O'zgardi
+- Yangilash tugmasi endi **↻ Найти телефон** (kichik oynada faqat ↻ va sichqoncha ustida nomi): yangi ulangan telefonni dasturni qayta ochmasdan topadi.
+- Bir nechta APK tanlanganda: "split APK"mi, alohida ilovalarmi yoki bekor qilish so'raladi; alohida ilovalar navbat bilan o'rnatiladi, holat qatorida "i/N" va oxirida har bir fayl bo'yicha OK/xato hisoboti.
+- "Инструменты" vkladkasi "Информация" endi "Инфо" (beshta vkladka 700 px oynaga sig'ishi uchun).
+### Olib tashlandi
+- Ekran o'lchamini o'zgartirish (`wm size`) to'liq olib tashlandi.
+### Sinalmagan
+- Zavod sozlamalari ekranini ochish, ilova keshini tozalash va jarayonni to'xtatish haqiqiy telefonda sinalmagan (faqat fakeadb bilan).
 
 ## [1.2.0] - 2026-12-08
 ### Qo'shildi
