@@ -1220,10 +1220,14 @@ def test_files_page_browse_search_upload_download(gui, monkeypatch, tmp_path):
     assert "Скачивание song.mp3: OK" in gui.logbox.get("1.0", "end")
 
 
-def test_titlebar_colors_and_noop_off_windows(gui):
+def test_titlebar_colors_and_noop_off_windows(gui, monkeypatch):
     assert app.colorref("#112233") == 0x332211 and app.colorref("#ffffff") == 0xFFFFFF and app.colorref("#000000") == 0
-    app.dwm_titlebar(gui.root, gui.c, True)  # Linux: nothing happens, no error
-    assert not core.WIN
+    monkeypatch.setattr(core, "WIN", False)
+    app.dwm_titlebar(gui.root, gui.c, True)  # not Windows: nothing happens, no error
+
+
+def test_titlebar_real_call_never_raises(gui):
+    app.dwm_titlebar(gui.root, gui.c, True)  # on the Windows CI this is the real DWM call; elsewhere a no-op
 
 
 def test_titlebar_sets_dwm_attributes_on_windows(gui, monkeypatch):
