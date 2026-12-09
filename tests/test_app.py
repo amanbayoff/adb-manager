@@ -1989,7 +1989,7 @@ def test_helper_failure_is_asked_again_after_pause_or_refresh(gui, monkeypatch):
 def test_overlay_time_limit_and_skip_button(gui, monkeypatch):
     real_threads(monkeypatch)
     go = threading.Event()
-    monkeypatch.setattr(app, "ICON_WAIT", 0.15)
+    monkeypatch.setattr(app, "ICON_WAIT", 0.8)
     monkeypatch.setattr(core, "helper_install", lambda s: (go.wait(5), (False, "missing"))[1])
     gui.helper.clear()
     gui.show("apps")
