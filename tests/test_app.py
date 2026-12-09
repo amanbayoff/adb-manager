@@ -1998,7 +1998,7 @@ def test_overlay_time_limit_and_skip_button(gui, monkeypatch):
     assert gui.wait_box.winfo_ismapped()
     spin(gui, 3000, lambda: gui.wait_for is None)  # helper never answers: the overlay closes by itself
     assert gui.wait_for is None and not gui.wait_box.winfo_ismapped()
-    assert any(app.t("wait.timeout", n=0.15) in l for l in gui.loglines)
+    assert any(app.t("wait.timeout", n=0.8) in l for l in gui.loglines)
     monkeypatch.setattr(app, "ICON_WAIT", 60)  # skip button
     gui.helper.clear()
     gui.helper_busy.clear()  # the first run is still waiting for go: this test starts a new one
