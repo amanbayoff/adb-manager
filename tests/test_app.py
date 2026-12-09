@@ -1643,3 +1643,67 @@ def test_tools_tabs_fit_at_min_size(gui, lang):
     pump(gui)
     nb = gui.tools_nb
     assert nb.tk.call(nb, "identify", "tab", nb.winfo_width() - 3, 10) == ""  # the last tab ends inside
+
+
+def png(tmp, name, size):
+    path = str(tmp / name)
+    tk.PhotoImage(width=size, height=size).write(path, format="png")
+    return path
+
+
+def test_overview_picture_once_and_messages(gui, monkeypatch):
+    asked = []
+    big = png(gui.t["tmp"], "phone.png", 300)
+    monkeypatch.setattr(core, "device_image", lambda s: asked.append(s) or ("ok", big))
+    gui.pics.clear()
+    gui.show("overview")
+    gui.load_info()
+    pump(gui)
+    img = gui.ov["pic"].cget("image")
+    assert img and gui.ov["pic"].cget("text") == "" and asked == ["S"]
+    assert max(gui.root.tk.call("image", "width", img), gui.root.tk.call("image", "height", img)) <= app.PIC
+    gui.rebuild()  # new widgets, same session: not asked again
+    gui.load_info()
+    pump(gui)
+    assert gui.ov["pic"].cget("image") and asked == ["S"]
+    for what, text in (("offline", "Нет изображения: нет подключения к интернету"), ("none", "Изображение не найдено")):
+        gui.pics["S"] = (what, None)
+        gui.show_picture("S")
+        assert gui.ov["pic"].cget("text") == text and not gui.ov["pic"].cget("image")
+    gui.show_devices([])
+    assert gui.ov["pic"].cget("text") == "" and not gui.ov["pic"].cget("image")
+
+
+def test_helper_missing_apk_message_once_list_still_works(gui):
+    tops = [w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Значки приложений недоступны"]
+    assert len(tops) == 1  # the fixture's phone: no APK next to the program
+    text = " ".join(w.cget("text") for w in walk(tops[0]) if w.winfo_class() == "TLabel")
+    assert os.path.dirname(core.helper_apk()) in text and "без значков" in text and "adb-helper.apk" in text
+    assert gui.tree.get_children() == ("com.user.app",) and gui.tree.set("com.user.app", "name") == "User"
+    gui.helper.clear()
+    gui.refresh()
+    pump(gui)
+    assert len([w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel)]) == 1  # once per session
+
+
+def test_helper_labels_and_icons_in_list(gui, monkeypatch, tmp_path):
+    icon = png(tmp_path, "com.user.app.png", 96)
+    monkeypatch.setattr(core, "helper_install", lambda s: (True, ""))
+    monkeypatch.setattr(core, "helper_dump", lambda s, dest: ({"com.user.app": "Моё приложение"}, {"com.user.app": icon}))
+    gui.helper.clear()
+    gui.load_icons("S")
+    pump(gui)
+    assert gui.tree.set("com.user.app", "name") == "Моё приложение"
+    img = gui.tree.item("com.user.app", "image")[0]
+    assert gui.root.tk.call("image", "width", img) <= app.ICON + 1
+    gui.q.set("моё")  # search finds the helper's label
+    assert gui.tree.get_children() == ("com.user.app",)
+    gui.q.set("")
+    os.remove(icon)  # icons cache cleared: the image stays in memory, the list keeps working
+    gui.fill()
+    assert gui.tree.item("com.user.app", "image")
+
+
+def test_overview_picture_of_other_phone_not_shown(gui, monkeypatch):
+    gui.got_picture("OTHER", ("offline", None))
+    assert gui.ov["pic"].cget("text") != "Нет изображения: нет подключения к интернету"

@@ -350,6 +350,22 @@ T = {
     "own.done": ("Освобождено: {n}.", "Bo'shatildi: {n}."),
     "own.logged": ("Кэш программы очищен, освобождено {n}.", "Dastur keshi tozalandi, {n} bo'shatildi."),
 
+    # device picture (overview) and the helper app (app icons)
+    "img.none": ("Изображение не найдено", "Rasm topilmadi"),
+    "img.offline": ("Нет изображения: нет подключения к интернету", "Rasm yo'q: internetga ulanish yo'q"),
+    "img.error": ("Нет изображения: сервер не ответил, попробуйте позже", "Rasm yo'q: server javob bermadi, keyinroq urinib ko'ring"),
+    "helper.install": ("Установка помощника значков (ADB Helper)", "Belgilar yordamchisini (ADB Helper) o'rnatish"),
+    "helper.title": ("Значки приложений недоступны", "Ilova belgilari mavjud emas"),
+    "helper.missing": ("Не найден файл помощника adb-helper.apk.", "Yordamchi fayl adb-helper.apk topilmadi."),
+    "helper.text": ("Значки и названия приложений показывает маленькое приложение ADB Helper на телефоне. "
+                    "Установить его вручную:\n1. Скопируйте adb-helper.apk из папки\n{p}\nна телефон.\n"
+                    "2. Разрешите установку из неизвестных источников.\n3. Откройте файл на телефоне и установите.\n\n"
+                    "Список приложений работает и без значков.",
+                    "Ilova belgilari va nomlarini telefondagi kichik ADB Helper ilovasi ko'rsatadi. "
+                    "Uni qo'lda o'rnatish:\n1. adb-helper.apk faylini\n{p}\npapkasidan telefonga nusxalang.\n"
+                    "2. Noma'lum manbalardan o'rnatishga ruxsat bering.\n3. Telefonda faylni oching va o'rnating.\n\n"
+                    "Ilovalar ro'yxati belgilarsiz ham ishlaydi."),
+
     # screen mirroring
     "mirror.btn": ("Управление с ПК", "Kompyuterdan boshqarish"),
     "mirror.about": ("Экран телефона в окне на компьютере, управление мышью и клавиатурой (программа scrcpy).",

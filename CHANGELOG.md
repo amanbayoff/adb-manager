@@ -11,6 +11,9 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - "Приложения": **Сохранить пресет** / **Загрузить пресет** — muzlatilgan va o'chirilgan ilovalar JSON faylga saqlanadi; yuklashda fayl tekshiriladi, xulosa va **Применить**, telefonda yo'q va muhim ilovalar o'tkazib yuboriladi, oxirida hisobot.
 - "Инструменты → Процессы": ishlayotgan jarayonlar (Пользовательские / Системные), **Остановить** (`am force-stop`), **Обновить данные**, Ctrl+K qidiruv. Paketsiz jarayonlar va muhim ilovalar to'xtatilmaydi, boshqa tizim ilovalari uchun ogohlantirish.
 - "Инструменты → Дополнительно": **Сброс до заводских…** — jiddiy ogohlantirish, `СБРОС` so'zini yozish shart; root'siz adb tiklay olmagani uchun telefondagi tiklash ekrani (topilmasa sozlamalar) ochiladi va qayerni bosish aytiladi.
+- "Обзор": telefon rasmi ingliz Wikipedia'sidan (brend + model nomi). Qat'iy moslik: sahifa nomi model nomiga teng va rasm fayli nomida model raqami bo'lishi shart, aks holda "Изображение не найдено". Har bir model bir marta so'raladi (rasm yoki "topilmadi" belgisi keshda qoladi); internet bo'lmasa belgi yozilmaydi va "Нет изображения: нет подключения к интернету" chiqadi. JPEG Windows'da PowerShell (System.Drawing) bilan PNG'ga o'giriladi.
+- "Приложения": ilovalarning haqiqiy nomi va belgisi yordamchi ilova (ADB Helper) orqali. Telefon ulanganda yordamchi o'zi o'rnatiladi (imzo mos kelmasa o'chirib qayta o'rnatiladi), natija `index.json` tekshirilib o'qiladi, belgilar dastur keshida saqlanadi. APK topilmasa yoki o'rnatilmasa, bir marta qo'lda o'rnatish yo'riqnomasi (APK papkasi bilan) chiqadi; ro'yxat belgilarsiz ham ishlaydi.
+- scrcpy v5.0.1 (Apache-2.0) dastur bilan birga keladi (`scrcpy\` papkasi, `LICENSE.txt` va `NOTICE.txt` bilan): CI uni SHA-256 bilan tekshirib yuklaydi, scrcpy'ning o'z adb'si olib tashlanadi va scrcpy dasturning adb'sini ishlatadi.
 - "Настройки → Кэш": dastur keshi (rasmlar, ilova belgilari, jurnal, yangilanish yuklamalari) hajmi va bitta tugma bilan tozalash (jurnal fayli bo'shatiladi).
 ### O'zgardi
 - Yangilash tugmasi endi **↻ Найти телефон** (kichik oynada faqat ↻ va sichqoncha ustida nomi): yangi ulangan telefonni dasturni qayta ochmasdan topadi.
@@ -20,6 +23,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - Ekran o'lchamini o'zgartirish (`wm size`) to'liq olib tashlandi.
 ### Sinalmagan
 - Zavod sozlamalari ekranini ochish, ilova keshini tozalash va jarayonni to'xtatish haqiqiy telefonda sinalmagan (faqat fakeadb bilan).
+- Telefonda sinalmagan: yordamchi ilova (o'rnatish, ishga tushirish, `Android/data`dan `adb pull`), scrcpy (birga keladigan papkadan ishga tushishi), telefon rasmi (Windows'da JPEG'ni PNG'ga o'girish ham sinalmagan; faqat soxta tarmoq bilan testlar).
 
 ## [1.2.0] - 2026-12-08
 ### Qo'shildi

@@ -1,0 +1,12 @@
+scrcpy v5.0.1 (Windows x64), bundled with ADB Manager for "Управление с ПК".
+
+scrcpy: Copyright (C) 2018 Genymobile, Copyright (C) 2018-2026 Romain Vimont.
+License: Apache License 2.0 (full text: LICENSE.txt in this folder).
+Source code: https://github.com/Genymobile/scrcpy (tag v5.0.1)
+Release file: https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip
+SHA-256: b12a2c4ee8be317422451fc7dcf8ee20a71b5ea7ef9ad73ddd825a25316227a5
+
+The binaries are unmodified. The only change to the release folder: its own adb.exe, AdbWinApi.dll and
+AdbWinUsbApi.dll are removed, so scrcpy uses the adb next to adb-manager.exe (ADB environment variable).
+The DLLs in this folder (SDL, FFmpeg, dav1d, libusb) come with the scrcpy release under their own licenses;
+their sources are linked from the scrcpy repository (app/deps).

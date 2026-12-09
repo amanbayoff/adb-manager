@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 
@@ -79,9 +80,11 @@ def find_adb(base=None):
 
 
 def find_tool(name, base=None):
-    """Program folder first, then PATH (adb, fastboot, scrcpy)."""
-    p = os.path.join(base or base_dir(), name + ".exe" if WIN else name)
-    return p if os.path.isfile(p) else shutil.which(name)
+    """Program folder, then its <name> subfolder (bundled scrcpy), then PATH (adb, fastboot, scrcpy)."""
+    exe = name + ".exe" if WIN else name
+    p = next((p for p in (os.path.join(base or base_dir(), exe), os.path.join(base or base_dir(), name, exe))
+              if os.path.isfile(p)), None)
+    return p or shutil.which(name)
 
 
 def run(args, adb=None, timeout=120):
@@ -205,12 +208,17 @@ PROPS = [("model", "ro.product.model"), ("maker", "ro.product.manufacturer"),
 REC = "/sdcard/adbm_record.mp4"
 
 
-def device_info(serial):
-    """[(label, value)] from one `getprop` call."""
+def getprop(serial):
+    """{property: value} from one `getprop` call."""
     ok, out = run(["-s", serial, "shell", "getprop"], timeout=30)
     if not ok:
         raise RuntimeError(t("core.adb", e=short(out)))
-    props = dict(re.findall(r"^\[([^\]]+)\]: \[(.*)\]\s*$", out, re.M))
+    return dict(re.findall(r"^\[([^\]]+)\]: \[(.*)\]\s*$", out, re.M))
+
+
+def device_info(serial):
+    """[(label, value)] from one `getprop` call."""
+    props = getprop(serial)
     return [(t("prop." + label), props.get(key) or (serial if key == "ro.serialno" else "—")) for label, key in PROPS]
 
 
@@ -509,6 +517,164 @@ def clear_own_cache():
         elif os.path.isdir(path):
             shutil.rmtree(path, ignore_errors=True)
     return before - sum(n for _, _, n in own_cache())
+
+
+# --- device picture (English Wikipedia) ---
+UA = f"adb-manager/{VERSION} (https://github.com/{REPO})"  # Wikimedia answers 429 to clients without a contact
+WIKI = "https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch={}&gsrlimit=1" \
+       "&prop=pageimages&piprop=thumbnail&pithumbsize=300"
+
+
+def device_name(props):
+    """"Samsung Galaxy A52": brand + market name (else model); the brand once."""
+    brand = props.get("ro.product.brand") or props.get("ro.product.manufacturer") or ""
+    model = (props.get("ro.product.marketname") or props.get("ro.product.model") or "").strip()
+    if not model:
+        return ""
+    makers = {brand.lower(), (props.get("ro.product.manufacturer") or "").lower()} - {""}
+    if any(model.lower().startswith(m + " ") for m in makers) or not brand:
+        return model
+    return brand[:1].upper() + brand[1:] + " " + model
+
+
+def wiki_match(name, title, file):
+    """Owner's strict rule: page title is the name (brand may be missing) and the file names the model."""
+    low, title = name.lower(), title.lower().replace("_", " ")
+    rest = low.split(" ", 1)[1] if " " in low else low
+    tokens = [w for w in low.split() if any(ch.isdigit() for ch in w)]
+    return title in (low, rest) and any(w in file.lower().replace("_", " ") for w in tokens)
+
+
+def _get(url, limit):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return r.read(limit)
+
+
+def to_png(src, dst):
+    """JPEG -> PNG (Tk reads no JPEG). Windows only, via .NET System.Drawing; False elsewhere or on failure."""
+    # shortcut: needs Windows PowerShell + System.Drawing (every Windows 10/11 has them), add a decoder if that fails
+    if not WIN:
+        return False
+    q = lambda x: x.replace("'", "''")  # noqa: E731  PowerShell single-quoted string
+    ps = ("Add-Type -AssemblyName System.Drawing; $i = [System.Drawing.Image]::FromFile('%s'); "
+          "$i.Save('%s', [System.Drawing.Imaging.ImageFormat]::Png); $i.Dispose()" % (q(src), q(dst)))
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
+                       timeout=30, creationflags=NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return os.path.isfile(dst)
+
+
+def device_image(serial):
+    """("ok", png path) | ("none", None) | ("offline", None) | ("error", None). Asks Wikipedia once per model:
+    a picture or a "none" marker stays in the images cache; no answer (offline, error) leaves no marker."""
+    name = device_name(getprop(serial))
+    if not name:
+        return "none", None
+    d = cache_dir("images")
+    base = os.path.join(d, re.sub(r"[^\w.-]+", "_", name.lower()))
+    if os.path.isfile(base + ".png"):
+        return "ok", base + ".png"
+    if os.path.isfile(base + ".none"):
+        return "none", None
+    try:
+        data = json.loads(_get(WIKI.format(urllib.parse.quote(name)), 1_000_000))
+        page = next(iter(((data.get("query") or {}).get("pages") or {}).values()), {})
+        src = str((page.get("thumbnail") or {}).get("source") or "")
+        url = urllib.parse.urlsplit(src)
+        file = urllib.parse.unquote(url.path.rsplit("/", 1)[-1])
+        ext = os.path.splitext(file)[1].lower()
+        img = None
+        if url.scheme == "https" and url.hostname == "upload.wikimedia.org" and \
+                wiki_match(name, str(page.get("title", "")), file) and ext in (".png", ".gif", ".jpg", ".jpeg"):
+            img = _get(src, 5_000_000)
+    except urllib.error.HTTPError:  # 429 and friends: not an answer about this model
+        return "error", None
+    except OSError:  # no internet, DNS, timeout
+        return "offline", None
+    except (ValueError, AttributeError, TypeError):  # not the JSON we expect
+        return "error", None
+    os.makedirs(d, exist_ok=True)
+    if img:
+        tmp = base + ".tmp" + ext
+        with open(tmp, "wb") as f:
+            f.write(img)
+        if ext in (".png", ".gif"):  # Tk reads GIF from any file name
+            os.replace(tmp, base + ".png")
+            return "ok", base + ".png"
+        done = to_png(tmp, base + ".png")
+        os.remove(tmp)
+        if done:
+            return "ok", base + ".png"
+        if WIN:  # conversion broke here: try again next time
+            return "error", None
+    open(base + ".none", "w").close()
+    return "none", None
+
+
+# --- helper app: app labels and icons (android-helper/CONTRACT.md) ---
+HELPER_FILES = f"/sdcard/Android/data/{HELPER}/files"
+
+
+def helper_apk():
+    return os.path.join(base_dir(), "helper", "adb-helper.apk")
+
+
+def helper_install(serial):
+    """Put the helper on the phone if it is not there. Returns (ok, adb output or "missing": no APK on this PC)."""
+    # shortcut: an installed helper is never updated; compare versionCode once the contract changes
+    if HELPER in _pm(serial, HELPER):
+        return True, ""
+    apk = helper_apk()
+    if not os.path.isfile(apk):
+        return False, "missing"
+    ok, out = install_apk(serial, apk)
+    if not ok and ("INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out or "signatures do not match" in out.lower()):
+        run(["-s", serial, "uninstall", HELPER], timeout=60)  # each build signs with a new key: old one must go
+        ok, out = install_apk(serial, apk)
+    log(t("helper.install") + ": " + ("OK" if ok else t("fail", e=short(out))))
+    return ok, out
+
+
+def helper_dump(serial, dest, wait=60):
+    """Run the helper, pull its files into dest. Returns read_index(dest), or None if it gave nothing."""
+    run(["-s", serial, "shell", "rm", "-f", HELPER_FILES + "/index.json"], timeout=15)
+    ok, out = _act(serial, "shell", "am", "start", "-W", "-n", HELPER + "/.Dump", timeout=60)
+    if not ok:
+        return None
+    for i in range(wait):
+        ok, out = run(["-s", serial, "shell", "ls", HELPER_FILES + "/index.json"], timeout=15)
+        if ok and "No such" not in out:
+            break
+        time.sleep(1)
+    else:
+        return None
+    shutil.rmtree(dest, ignore_errors=True)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    ok, out = run(["-s", serial, "pull", HELPER_FILES, dest], timeout=300)  # dest missing: the folder becomes dest
+    return read_index(dest) if ok else None
+
+
+def read_index(folder):
+    """({pkg: label}, {pkg: icon path}) from the helper's index.json; anything odd is dropped (the phone wrote it)."""
+    try:
+        path = os.path.join(folder, "index.json")
+        if os.path.getsize(path) > 5_000_000:
+            return None
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    apps = data.get("apps") if isinstance(data, dict) and data.get("version") == 1 else None
+    if not isinstance(apps, dict):
+        return None
+    # a package name is a plain file name here, never a path
+    good = [p for p in apps if isinstance(p, str) and len(p) <= 255 and p.isascii() and PKG_RE.match(p)]
+    labels = {p: " ".join(apps[p].split())[:100] for p in good if isinstance(apps[p], str) and apps[p].strip()}
+    icons = {p: os.path.join(folder, p + ".png") for p in good if os.path.isfile(os.path.join(folder, p + ".png"))}
+    return labels, icons
 
 
 # --- files ---

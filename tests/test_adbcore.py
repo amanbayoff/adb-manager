@@ -589,3 +589,183 @@ def test_own_cache_clear_keeps_log_usable(monkeypatch, tmp_path):
     core.log("after")  # the log file still works
     assert (tmp_path / "adb-manager.log").read_text(encoding="utf-8").strip().endswith("after")
     assert core.cache_dir("icons") == str(tmp_path / "cache" / "icons")
+
+
+# --- device picture (Wikipedia) ---
+PROPS = {"ro.product.brand": "samsung", "ro.product.manufacturer": "samsung", "ro.product.model": "SM-A525F",
+         "ro.product.marketname": "Galaxy A52"}
+
+
+def wiki(title, src):
+    return json.dumps({"query": {"pages": {"1": {"title": title, "thumbnail": {"source": src}}}}}).encode()
+
+
+@pytest.fixture
+def web(monkeypatch, tmp_path):
+    """Mocked urlopen: answers[url-prefix] -> bytes or an exception; records (url, user agent)."""
+    seen, answers = [], {}
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+    def urlopen(req, timeout=None):
+        seen.append((req.full_url, req.get_header("User-agent")))
+        ans = next(v for k, v in answers.items() if req.full_url.startswith(k))
+        if isinstance(ans, Exception):
+            raise ans
+        return Resp(ans)
+    monkeypatch.setattr(core.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(core, "getprop", lambda s: dict(PROPS))
+    return seen, answers
+
+
+def test_device_name():
+    assert core.device_name(PROPS) == "Samsung Galaxy A52"
+    assert core.device_name({"ro.product.brand": "Redmi", "ro.product.manufacturer": "Xiaomi",
+                             "ro.product.marketname": "Redmi 9A"}) == "Redmi 9A"
+    assert core.device_name({"ro.product.manufacturer": "Google", "ro.product.model": "Pixel 7"}) == "Google Pixel 7"
+    assert core.device_name({}) == ""
+
+
+@pytest.mark.parametrize("name, title, file, ok", [
+    ("Samsung Galaxy A52", "Samsung Galaxy A52", "Samsung_Galaxy_A52.png", True),
+    ("Samsung Galaxy A52", "Galaxy A52", "A52_front.jpg", True),  # title without the brand
+    ("Huawei P30", "Huawei P30", "Huawei_P30_Pro.jpg", True),  # owner's rule: the model token is in the file
+    ("Redmi 9A", "Redmi 9A", "Street_in_Bangkok.jpg", False),  # real case: a street photo
+    ("Samsung Galaxy A52", "Samsung Galaxy A52 5G", "Samsung_Galaxy_A52.png", False),  # another page
+    ("Google Pixel Fold", "Google Pixel Fold", "Pixel_Fold.png", False),  # no model token with a digit
+])
+def test_wiki_strict_match(name, title, file, ok):
+    assert core.wiki_match(name, title, file) is ok
+
+
+def test_device_image_found_and_cached_once(web):
+    seen, answers = web
+    src = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Samsung_Galaxy_A52.png/300px-Samsung_Galaxy_A52.png"
+    answers["https://en.wikipedia.org/"] = wiki("Samsung Galaxy A52", src)
+    answers["https://upload.wikimedia.org/"] = b"\x89PNG fake"
+    what, path = core.device_image("S")
+    assert what == "ok" and open(path, "rb").read() == b"\x89PNG fake"
+    assert "gsrsearch=Samsung%20Galaxy%20A52" in seen[0][0] and len(seen) == 2
+    assert all(ua == f"adb-manager/{core.VERSION} (https://github.com/amanbayoff/adb-manager)" for _, ua in seen)
+    assert core.device_image("S") == ("ok", path) and len(seen) == 2  # never asked again
+
+
+def test_device_image_not_found_marker(web, monkeypatch):
+    seen, answers = web
+    answers["https://en.wikipedia.org/"] = wiki("Bangkok", "https://upload.wikimedia.org/x/Street.jpg")
+    assert core.device_image("S") == ("none", None) and len(seen) == 1  # rejected: no image download
+    assert core.device_image("S") == ("none", None) and len(seen) == 1
+    answers["https://en.wikipedia.org/"] = b'{"batchcomplete": ""}'  # no search result at all
+    web[0].clear()
+    monkeypatch.setattr(core, "getprop", lambda s: {"ro.product.model": "Nokia 3310"})
+    assert core.device_image("S") == ("none", None) and core.device_image("S") == ("none", None) and len(seen) == 1
+
+
+def test_device_image_offline_leaves_no_marker(web):
+    seen, answers = web
+    answers["https://en.wikipedia.org/"] = core.urllib.error.URLError("no network")
+    assert core.device_image("S") == ("offline", None)
+    answers["https://en.wikipedia.org/"] = core.urllib.error.HTTPError("u", 429, "Too Many", {}, None)
+    assert core.device_image("S") == ("error", None)
+    assert len(seen) == 2 and not os.path.isdir(core.cache_dir("images"))  # no marker: asked again next time
+
+
+def test_device_image_rejects_other_hosts(web):
+    seen, answers = web
+    answers["https://en.wikipedia.org/"] = wiki("Samsung Galaxy A52", "https://evil.example/Samsung_Galaxy_A52.png")
+    assert core.device_image("S") == ("none", None) and len(seen) == 1
+
+
+def test_device_image_jpeg(web, monkeypatch):
+    seen, answers, real = *web, core.to_png
+    answers["https://en.wikipedia.org/"] = wiki("Samsung Galaxy A52", "https://upload.wikimedia.org/a/Galaxy_A52.jpg")
+    answers["https://upload.wikimedia.org/"] = b"\xff\xd8jpeg"
+    monkeypatch.setattr(core, "WIN", True)
+    monkeypatch.setattr(core, "to_png", lambda src, dst: False)  # PowerShell failed: try again next time
+    assert core.device_image("S") == ("error", None)
+    monkeypatch.setattr(core, "to_png", lambda src, dst: open(dst, "wb").write(b"png") > 0)
+    what, path = core.device_image("S")
+    assert what == "ok" and path.endswith(".png") and os.listdir(os.path.dirname(path)) == [os.path.basename(path)]
+    os.remove(path)
+    monkeypatch.setattr(core, "WIN", False)  # elsewhere a JPEG cannot be shown: counts as not found
+    monkeypatch.setattr(core, "to_png", real)
+    assert core.device_image("S") == ("none", None) and core.device_image("S") == ("none", None) and len(seen) == 6
+
+
+# --- helper app ---
+def test_helper_install_when_missing(fake_run, monkeypatch, tmp_path):
+    table, calls = fake_run
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    assert core.helper_install("S") == (False, "missing") and len(calls) == 1  # no APK on this PC: nothing installed
+    (tmp_path / "helper").mkdir()
+    (tmp_path / "helper" / "adb-helper.apk").write_bytes(b"PK")
+    table["-s S install -r " + core.helper_apk()] = (True, "Success")
+    assert core.helper_install("S")[0] and calls[-1] == ["-s", "S", "install", "-r", core.helper_apk()]
+    table["-s S shell pm list packages " + core.HELPER] = (True, "package:" + core.HELPER)
+    calls.clear()
+    assert core.helper_install("S") == (True, "") and len(calls) == 1  # there already
+
+
+def test_helper_reinstall_on_signature_mismatch(monkeypatch, tmp_path):
+    calls, outs = [], [(False, "adb: failed to install x: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package "
+                               "io.github.amanbayoff.adbhelper signatures do not match newer version; ignoring!]"),
+                        (True, "Success")]
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or (
+        outs.pop(0) if args[2] == "install" else (True, "")))
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    (tmp_path / "helper").mkdir()
+    (tmp_path / "helper" / "adb-helper.apk").write_bytes(b"PK")
+    assert core.helper_install("S") == (True, "Success")
+    assert [c[2] for c in calls[1:]] == ["install", "uninstall", "install"] and calls[2][-1] == core.HELPER
+
+
+def test_read_index_validates(tmp_path):
+    (tmp_path / "com.ok.app.png").write_bytes(b"png")
+    (tmp_path / "index.json").write_text(json.dumps({"version": 1, "apps": {
+        "com.ok.app": "  Ok\n App ", "com.no.icon": "No icon", "../evil": "x", "com.bad.label": 5, "a b": "x",
+        "com.long": "L" * 500}}))
+    labels, icons = core.read_index(str(tmp_path))
+    assert labels == {"com.ok.app": "Ok App", "com.no.icon": "No icon", "com.long": "L" * 100}
+    assert icons == {"com.ok.app": str(tmp_path / "com.ok.app.png")}
+    for bad in ('{"version": 2, "apps": {}}', '{"version": 1, "apps": []}', "[]", "not json"):
+        (tmp_path / "index.json").write_text(bad)
+        assert core.read_index(str(tmp_path)) is None
+    assert core.read_index(str(tmp_path / "nothing")) is None
+
+
+def test_helper_dump(fake_run, monkeypatch, tmp_path):
+    table, calls = fake_run
+    monkeypatch.setattr(core.time, "sleep", lambda s: None)
+    idx = core.HELPER_FILES + "/index.json"
+    table["-s S shell ls " + idx] = (False, "ls: No such file or directory")
+    assert core.helper_dump("S", str(tmp_path / "d"), wait=3) is None and len(calls) == 5  # rm, am start, 3 polls
+    table["-s S shell am start -W -n " + core.HELPER + "/.Dump"] = (True, "Error: Activity class does not exist.")
+    calls.clear()
+    assert core.helper_dump("S", str(tmp_path / "d")) is None and len(calls) == 2  # not installed: no waiting
+    del table["-s S shell am start -W -n " + core.HELPER + "/.Dump"]
+    table["-s S shell ls " + idx] = (True, idx)
+    dest = tmp_path / "icons" / "S"
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or (
+        (dest.mkdir(), (dest / "index.json").write_text('{"version": 1, "apps": {"a.b": "AB"}}'), (True, ""))[-1]
+        if args[2] == "pull" else table.get(" ".join(args), (True, ""))))
+    assert core.helper_dump("S", str(dest)) == ({"a.b": "AB"}, {})
+    assert calls[-1] == ["-s", "S", "pull", core.HELPER_FILES, str(dest)]
+
+
+def test_find_tool_bundled_scrcpy(tmp_path, monkeypatch):
+    monkeypatch.setattr(core.shutil, "which", lambda n: None)
+    (tmp_path / "scrcpy").mkdir()
+    exe = tmp_path / "scrcpy" / ("scrcpy.exe" if core.WIN else "scrcpy")
+    exe.write_text("")
+    assert core.find_tool("scrcpy", str(tmp_path)) == str(exe)
+    started = []
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(core, "ADB", "/our/adb")
+    monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: started.append((args, k["env"]["ADB"])))
+    assert core.scrcpy("S") is None and started == [([str(exe), "-s", "S"], "/our/adb")]

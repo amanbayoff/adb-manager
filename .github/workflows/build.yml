@@ -63,6 +63,15 @@ jobs:
           Copy-Item dist/adb-manager.exe, LICENSE, pt/platform-tools/adb.exe, pt/platform-tools/AdbWinApi.dll, pt/platform-tools/AdbWinUsbApi.dll pkg/
           New-Item -ItemType Directory pkg/helper | Out-Null
           Copy-Item helper-apk/adb-helper.apk pkg/helper/
+          # scrcpy (Apache-2.0), pinned and hash-checked; its own adb is dropped: one adb (ours) via the ADB env var
+          $scr = "v5.0.1"
+          Invoke-WebRequest "https://github.com/Genymobile/scrcpy/releases/download/$scr/scrcpy-win64-$scr.zip" -OutFile scrcpy.zip
+          if ((Get-FileHash scrcpy.zip -Algorithm SHA256).Hash -ne "b12a2c4ee8be317422451fc7dcf8ee20a71b5ea7ef9ad73ddd825a25316227a5") { throw "scrcpy.zip SHA-256 mismatch" }
+          Expand-Archive scrcpy.zip -DestinationPath scrcpy-src
+          Move-Item scrcpy-src/scrcpy-win64-$scr pkg/scrcpy
+          Remove-Item pkg/scrcpy/adb.exe, pkg/scrcpy/AdbWinApi.dll, pkg/scrcpy/AdbWinUsbApi.dll
+          Copy-Item third_party/scrcpy-NOTICE.txt pkg/scrcpy/NOTICE.txt
+          if ((Test-Path pkg/scrcpy/scrcpy.exe, pkg/scrcpy/scrcpy-server, pkg/scrcpy/LICENSE.txt) -contains $false) { throw "scrcpy layout changed" }
           Compress-Archive pkg/* adb-manager-windows.zip
       - name: Installer (Inno Setup)
         shell: pwsh

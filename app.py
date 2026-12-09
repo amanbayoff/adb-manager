@@ -47,6 +47,7 @@ CHOICES = dict(theme=("light", "dark", "system"), lang=tuple(i18n.LANGS), accent
 LIMITS = dict(font_size=(8, 10), alpha=(50, 100))  # font above 10 clips buttons at the 700x480 minimum size
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
+PIC, ICON = 110, 20  # px: device picture on the overview, app icon in the list
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
 SETTINGS = os.path.join(core.data_dir(), "settings.json")
 ACTIONS = {"uninstall": core.uninstall, "restore": core.restore, "disable": core.disable, "enable": core.enable}
@@ -118,6 +119,8 @@ class App:
         self.files, self.files_at, self.files_for = [], ROOT, None
         self.procs, self.procs_for, self.proc_extra = [], None, set()
         self.vers, self.sizes = {}, {}  # per phone: {serial: {pkg: version}}, {(serial, pkg): bytes}
+        self.pics, self.helper = {}, {}  # per phone this session: picture result, helper (labels, icon paths)
+        self.imgs, self.helper_warned = {}, False  # PhotoImages by file (Tk drops unreferenced ones)
         self.hint, self.page, self.sub, self.info_for, self.rec, self.logproc = "", "overview", "general", None, None, None
         root.title(f"ADB Manager {core.VERSION}")
         try:
@@ -411,6 +414,9 @@ class App:
             ttk.Label(info, text=t("prop." + key) + ":", style="Dim.TLabel").grid(row=r, column=0, sticky="w", padx=(0, 10))
             self.ov["i." + key] = ttk.Label(info, text="—", wraplength=200)  # long ROM names wrap
             self.ov["i." + key].grid(row=r, column=1, sticky="w")
+        info.columnconfigure(1, weight=1)
+        self.ov["pic"] = ttk.Label(info, style="Dim.TLabel", wraplength=PIC, justify="center", anchor="center")
+        self.ov["pic"].grid(row=0, column=2, rowspan=6, sticky="ne", padx=(8, 0))
         quick = self.ov_quick = ttk.Frame(mid, style="Card.TFrame", padding=(12, 8))
         ttk.Label(quick, text=t("ov.quick"), font=self.fonts["bold"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
         for i, (key, cmd) in enumerate((("reboot.title", lambda: self.reboot("", t("reboot.normal"))),
@@ -469,6 +475,43 @@ class App:
         for key in ("model", "serial", "android", "rom"):
             self.ov["i." + key].config(text=v.get(key, "—"))
         self.ov["i.conn"].config(text=core.conn_type(s) if s else "—")
+        self.show_picture(s)
+
+    def load_picture(self, s):
+        """Device picture from Wikipedia, asked once per phone this session, in the background."""
+        if s in self.pics:
+            return self.show_picture(s)
+        self.pics[s] = ("wait", None)
+
+        def work():
+            try:
+                r = core.device_image(s)
+            except RuntimeError:  # getprop failed: phone gone
+                r = ("error", None)
+            self.later(self.got_picture, s, r)
+        threading.Thread(target=work, daemon=True).start()
+
+    def got_picture(self, s, r):
+        self.pics[s] = r
+        if s == self.serial():  # not the picture of a phone switched away from
+            self.show_picture(s)
+
+    def show_picture(self, s):
+        what, path = self.pics.get(s, ("wait", None)) if s else ("wait", None)
+        img = self.image(path, PIC) if what == "ok" else None
+        text = "" if img or what == "wait" else t("img." + ("none" if what == "ok" else what))
+        self.ov["pic"].config(image=img or "", text=text)
+
+    def image(self, path, size):
+        """PhotoImage of a PNG/GIF file shrunk to at most size px, kept in self.imgs; None if it can't be read."""
+        if (path, size) not in self.imgs:
+            try:
+                img = tk.PhotoImage(file=path)
+                k = -(-max(img.width(), img.height()) // size)  # whole steps: Tk only shrinks by integers
+                self.imgs[(path, size)] = img.subsample(k) if k > 1 else img
+            except tk.TclError:  # deleted by "clear cache", or not an image
+                self.imgs[(path, size)] = None
+        return self.imgs[(path, size)]
 
     def open_terminal(self):
         self.show("tools")
@@ -687,7 +730,8 @@ class App:
         mid.pack(fill="both", expand=True)
         cols = (("chk", "", 26), ("name", "col.name", 80), ("pkg", "col.pkg", 80), ("ver", "col.ver", 60),
                 ("size", "col.size", 74), ("state", "col.state", 90), ("act", "", 26))  # fits 700 px; name/pkg grow
-        self.tree = ttk.Treeview(mid, columns=[c for c, _, _ in cols], show="headings", selectmode="extended")
+        self.tree = ttk.Treeview(mid, columns=[c for c, _, _ in cols], show="tree headings", selectmode="extended")
+        self.tree.column("#0", width=ICON + 12, minwidth=ICON + 12, stretch=False, anchor="center")  # app icon
         for col, key, w in cols:
             self.tree.heading(col, text=t(key) if key else "")
             self.tree.column(col, width=w, minwidth=24 if not key else 40, stretch=col in ("name", "pkg"),
@@ -1234,6 +1278,7 @@ class App:
                 self.load_procs()
         if st == "device":
             self.load()
+            self.load_icons(self.serial())
             if self.page in ("tools", "overview") and self.info_for != self.serial():  # info of the old phone
                 self.load_info()
             if self.page == "files":
@@ -1265,6 +1310,33 @@ class App:
                     self.set_pkgs(r[0])
             self.task(work, done)
 
+    def load_icons(self, s):
+        """App labels and icons from the helper app, once per phone this session, in the background."""
+        if s in self.helper:
+            return
+        self.helper[s] = None
+
+        def work():
+            try:
+                ok, out = core.helper_install(s)
+                res = core.helper_dump(s, os.path.join(core.cache_dir("icons"), re.sub(r"[^\w.-]", "_", s))) if ok else None
+            except (RuntimeError, OSError) as e:
+                ok, out, res = False, str(e), None
+            self.later(self.show_icons, s, ok, out, res)
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_icons(self, s, ok, out, res):
+        self.helper[s] = res
+        if res and s == self.serial():
+            self.fill()
+        if ok or self.helper_warned:
+            return
+        self.helper_warned = True  # once per session: the list works without icons
+        w, f = self.modal(t("helper.title"))
+        why = t("helper.missing") if out == "missing" else t("fail.short", e=core.short(out))
+        self.para(f, why + "\n\n" + t("helper.text", p=os.path.dirname(core.helper_apk())), pady=(0, 10)).configure(width=60)
+        ttk.Button(f, text="OK", style="Accent.TButton", command=w.destroy).pack(anchor="e")
+
     def set_pkgs(self, pkgs):
         self.pkgs = pkgs
         self.fill()
@@ -1276,15 +1348,17 @@ class App:
         s = self.serial()
         vers = self.vers.get(s, {})
         n = 0
+        labels, icons = self.helper.get(s) or ({}, {})
         for p in self.pkgs:
             pkg = p["name"]
-            name = core.app_name(pkg)
+            name = labels.get(pkg) or core.app_name(pkg)
             if q and q not in f"{name} {pkg}".lower():
                 continue
             crit = core.is_critical(pkg)
             state = t("st.removed" if p["removed"] else "st.disabled" if p["disabled"] else "st.enabled")
             tags = ("crit",) if crit else ("gone",) if p["removed"] else ("off",) if p["disabled"] else ()
-            self.tree.insert("", "end", iid=pkg, tags=tags,
+            img = icons.get(pkg) and self.image(icons[pkg], ICON)
+            self.tree.insert("", "end", iid=pkg, tags=tags, image=img or "",
                              values=("☐", "⚠ " + name if crit else name, pkg, vers.get(pkg, ""), self.size_text(s, pkg), state, "⋮"))
             n += 1
         self.count.config(text=t("apps.all", n=n))
@@ -1758,6 +1832,7 @@ class App:
             info, bat, store = r
             self.info_for = s
             self.show_overview((info, bat, store))
+            self.load_picture(s)
             self.info.config(text="\n".join("   ".join(f"{k}: {v}" for k, v in info[i:i + 2])
                                             for i in range(0, len(info), 2)))
         self.task(work, done, busy=t("info.title"))

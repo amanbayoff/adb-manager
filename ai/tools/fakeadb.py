@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fake adb imitating one phone, for testing without a device.
 Files live in $FAKEADB_DIR (default: <tmp>/fakeadb). mode.txt: device | unauthorized | offline | none."""
-import json, os, sys, shutil, tempfile
+import json, os, sys, shutil, struct, tempfile, zlib
 
 D = os.environ.get("FAKEADB_DIR", os.path.join(tempfile.gettempdir(), "fakeadb"))
 os.makedirs(D, exist_ok=True)
@@ -9,6 +9,8 @@ STATE = os.environ.get("FAKEADB_STATE", os.path.join(D, "state.json"))
 MODEF = os.path.join(D, "mode.txt")
 CALLS = os.path.join(D, "calls.log")
 SERIAL = "a1b2c3d4"
+HELPER = "io.github.amanbayoff.adbhelper"  # helper app; file helper_oldsig in $FAKEADB_DIR: installed one has another key
+HELPER_FILES = "/sdcard/Android/data/" + HELPER + "/files"
 
 SYSTEM = ["android", "com.android.systemui", "com.android.settings", "com.android.phone",
           "com.android.providers.telephony", "com.android.providers.media", "com.google.android.gms",
@@ -32,7 +34,10 @@ def load():
 
 
 def save(st):
-    json.dump(st, open(STATE, "w"), indent=1)
+    tmp = f"{STATE}.{os.getpid()}"  # atomic: the app runs several fake adb calls at once
+    with open(tmp, "w") as f:
+        json.dump(st, f, indent=1)
+    os.replace(tmp, STATE)
 
 
 def fs(path):
@@ -48,6 +53,14 @@ def fs(path):
                 f.write(b"x" * size * 1024)
         os.makedirs(os.path.join(root, "sdcard", "Android/data/org.telegram.messenger/cache"))  # empty cache
     return os.path.join(root, path.strip("/"))
+
+
+def png(rgb, size=96):
+    """A real one-colour PNG (the helper's icons are 96x96)."""
+    row = b"\0" + bytes(rgb) * size
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))  # noqa: E731
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(row * size)) + chunk(b"IEND", b""))
 
 
 def mode():
@@ -86,9 +99,11 @@ def main(a):
         a = a[2:]
     st = load()
     if a[:4] == ["shell", "pm", "list", "packages"]:
-        fl = a[4:]
+        fl = [x for x in a[4:] if x.startswith("-")]
+        flt = next((x for x in a[4:] if not x.startswith("-")), "")
         out = []
         for p, s in st.items():
+            if flt not in p: continue
             if not s["installed"] and "-u" not in fl:
                 continue
             if "-3" in fl and s["system"]: continue
@@ -135,7 +150,7 @@ def main(a):
             print(f"package:{base}/split_config.arm64_v8a.apk")
         return 0
     if a[:2] == ["shell", "getprop"]:
-        print("[ro.product.model]: [M2012K11AG]\n[ro.product.manufacturer]: [Xiaomi]\n[ro.serialno]: [" + SERIAL + "]\n"
+        print("[ro.product.model]: [M2012K11AG]\n[ro.product.manufacturer]: [Xiaomi]\n[ro.product.brand]: [POCO]\n[ro.product.marketname]: [POCO F3]\n[ro.serialno]: [" + SERIAL + "]\n"
               "[ro.board.platform]: [kona]\n[ro.product.cpu.abi]: [arm64-v8a]\n[ro.build.version.release]: [13]\n"
               "[ro.build.version.sdk]: [33]\n[ro.build.display.id]: [TKQ1.220829.002 test-keys]"); return 0
     if a[:3] == ["shell", "ps", "-A"]:  # processes: a few native ones, then every enabled package
@@ -155,8 +170,34 @@ def main(a):
     if a[:1] == ["shell"] and len(a) == 2 and a[1].startswith("am start -n "):
         print(f"Starting: Intent {{ cmp={a[1][12:]} }}\nError type 3\nError: Activity class {{{a[1][12:]}}} does not exist.")
         return 0
+    if a[:3] == ["shell", "am", "start"] and a[-1] == HELPER + "/.Dump":  # helper: icons + index.json, last
+        if not st.get(HELPER, {}).get("installed"):
+            print(f"Error type 3\nError: Activity class {{{HELPER}/{HELPER}.Dump}} does not exist."); return 0
+        d = fs(HELPER_FILES)
+        os.makedirs(d, exist_ok=True)
+        apps = {p: p.split(".")[-1].capitalize() + " (helper)" for p, v in st.items() if v["installed"]}
+        for p, rgb in (("com.whatsapp", (37, 211, 102)), ("org.telegram.messenger", (42, 171, 238)),
+                       ("com.android.chrome", (234, 67, 53))):
+            with open(os.path.join(d, p + ".png"), "wb") as f:
+                f.write(png(rgb))
+        json.dump({"version": 1, "apps": apps}, open(os.path.join(d, "index.json"), "w"))
+        print(f"Starting: Intent {{ cmp={HELPER}/.Dump }}\nStatus: ok\nLaunchState: COLD\nComplete"); return 0
     if a[:3] == ["shell", "am", "start"]:
         print("Starting: Intent { act=android.settings.SETTINGS }"); return 0
+    if a[:2] == ["shell", "ls"] and len(a) == 3:
+        if not os.path.exists(fs(a[2])):
+            print(f"ls: {a[2]}: No such file or directory"); return 1
+        print(a[2]); return 0
+    if a[:3] == ["shell", "rm", "-f"] and len(a) == 4:
+        if os.path.isfile(fs(a[3])):
+            os.remove(fs(a[3]))
+        return 0
+    if a[:1] == ["uninstall"]:
+        if a[1] in st:
+            del st[a[1]]; save(st)
+        if a[1] == HELPER and os.path.exists(os.path.join(D, "helper_oldsig")):
+            os.remove(os.path.join(D, "helper_oldsig"))
+        print("Success"); return 0
     if a[:4] == ["shell", "cmd", "package", "resolve-activity"]:
         print("priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.miui.home/.launcher.Launcher")
         return 0
@@ -248,6 +289,11 @@ def main(a):
         if a[0] == "install" and "split_config" in a[-1]:
             print("Performing Streamed Install\nadb: failed to install " + a[-1] + ": Failure [INSTALL_FAILED_MISSING_SPLIT: Missing split for com.facebook.katana]"); return 1
         name = "com.example.apptest"
+        if os.path.basename(a[-1]) == "adb-helper.apk":
+            if os.path.exists(os.path.join(D, "helper_oldsig")):
+                print(f"Performing Streamed Install\nadb: failed to install {a[-1]}: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: "
+                      f"Existing package {HELPER} signatures do not match newer version; ignoring!]"); return 1
+            name = HELPER
         st[name] = {"system": False, "installed": True, "enabled": True}; save(st)
         import time; time.sleep(float(os.environ.get("SLOW","0"))); print("Performing Streamed Install\nSuccess"); return 0
     print(f"adb: unknown command {' '.join(a)}", file=sys.stderr)
