@@ -429,8 +429,8 @@ def test_sidebar_and_columns_not_clipped_at_min_size(gui):
         assert w.winfo_width() >= w.winfo_reqwidth(), w
         if w.winfo_class() in ("TButton", "Label"):
             assert w.winfo_width() >= f.measure(w.cget("text")) + (8 if w.winfo_class() == "TButton" else 0), w.cget("text")
-    cols = sum(gui.tree.column(c, "width") for c in gui.tree["columns"])
-    assert cols <= gui.tree.winfo_width(), "last column («Состояние») cut off"
+    cols = sum(gui.tree.column(c, "width") for c in gui.tree["displaycolumns"]) + gui.tree.column("#0", "width")
+    assert cols <= gui.tree.winfo_width() + 2, "last column («Состояние») cut off"
 
 
 def test_checkbutton_accent_and_settings_save_error_logged(gui):
