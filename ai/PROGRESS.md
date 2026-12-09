@@ -16,7 +16,7 @@ Qarorlar:
 - 3: Wikipedia API (pageimages), Wikimedia cloud IP'ni 429 bilan cheklaydi; UA'da repo havolasi shart.
 
 ## Bosqichlar (v1.3.0)
-- [ ] 0. Rasm qamrovi sinovi (10 model)
+- [x] 0. Rasm qamrovi sinovi: 8 javobdan 3 aniq, 3 yaqin model, 1 noto'g'ri, 1 rasmsiz (4 tasi 429). Egasi 1-yo'lni tanladi: qat'iy moslik (sahifa nomi = model, fayl nomida model qismi), aks holda "Rasm topilmadi".
 - [ ] 1. B shartnomasi + android-helper (Java) + CI job
 - [ ] 2. A1: 1, 2, 5, 7, 8, 9
 - [ ] 3. A2: 10, 12, 13
