@@ -775,6 +775,10 @@ class App:
         self.btn(wifi, t("disconnect"), self.disconnect).pack(side="right")
         self.btn(wifi, t("connect"), self.connect, "Accent.TButton").pack(side="right", padx=(8, 4))
         self.addr.pack(side="left", fill="x", expand=True)
+        extra = ttk.Frame(pg)  # own row: one row with 4 buttons does not fit 700 px
+        extra.pack(side="bottom", fill="x", pady=(10, 0))
+        self.btn(extra, t("pair"), self.pair).pack(side="left", padx=(0, 4))
+        self.btn(extra, t("restart_adb"), self.restart_adb).pack(side="left")
         self.dtree = ttk.Treeview(pg, columns=("name", "serial", "state"), show="headings", selectmode="browse", height=4)
         for col, key, w in (("name", "col.device", 140), ("serial", "col.serial", 150), ("state", "col.state", 100)):
             self.dtree.heading(col, text=t(key))
@@ -2427,6 +2431,38 @@ class App:
                 messagebox.showerror("Wi‑Fi", t("wifi.fail", a=addr, e=core.short(out)))
             self.refresh()
         self.task(work, done, busy=t("log.connect", a=addr))
+
+    def pair(self):
+        w, f = self.modal(t("pair"))
+        ttk.Label(f, text=t("pair.help"), wraplength=380, justify="left").pack(anchor="w", pady=(0, 8))
+        ttk.Label(f, text=t("pair.addr")).pack(anchor="w")
+        a = ttk.Entry(f, width=28)
+        a.pack(anchor="w", pady=(0, 6))
+        ttk.Label(f, text=t("pair.code")).pack(anchor="w")
+        c = ttk.Entry(f, width=12)
+        c.pack(anchor="w", pady=(0, 8))
+        a.focus_set()
+
+        def go():
+            addr, code = a.get().strip(), c.get().strip()
+            w.destroy()
+
+            def work():
+                ok, out = core.pair(addr, code)
+                self.result(t("log.pair", a=addr), ok, out)
+                return ok, out
+
+            def done(r):
+                messagebox.showinfo("Wi‑Fi", t("pair.ok")) if r[0] else messagebox.showerror("Wi‑Fi", t("pair.fail", e=core.short(r[1])))
+            self.task(work, done, busy=t("log.pair", a=addr))
+        self.btn(f, t("pair"), go, "Accent.TButton").pack(anchor="e")
+        c.bind("<Return>", lambda e: go())
+
+    def restart_adb(self):
+        def work():
+            ok, out = core.restart_server()
+            self.result(t("log.restart_adb"), ok, out)
+        self.task(work, lambda r: self.refresh(), busy=t("log.restart_adb"))
 
     def disconnect(self):
         addr = self.addr.get().strip()

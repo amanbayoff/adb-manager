@@ -94,6 +94,21 @@ T = {
                   "«Для разработчиков» → «Отладка по Wi‑Fi» или сначала по USB: adb tcpip 5555.",
                   "Telefonning IP-manzilini kiriting, masalan 192.168.1.5 (standart port 5555).\n\nTelefonda: "
                   "«Dasturchilar uchun» → «Wi‑Fi orqali tuzatish» yoki avval USB orqali: adb tcpip 5555."),
+    "pair": ("Сопряжение", "Juftlash"),
+    "pair.help": ("Android 11+: «Для разработчиков» → «Отладка по Wi‑Fi» → «Подключить устройство с помощью кода». "
+                  "Введите IP:порт и код из этого окна телефона, затем подключите по IP:порту из главного экрана отладки.",
+                  "Android 11+: «Dasturchilar uchun» → «Wi‑Fi orqali tuzatish» → «Kod bilan juftlash». "
+                  "Shu oynadagi IP:port va kodni kiriting, so'ng tuzatish ekranidagi IP:port bilan ulang."),
+    "pair.addr": ("IP:порт сопряжения", "Juftlash IP:porti"),
+    "pair.code": ("Код (6 цифр)", "Kod (6 raqam)"),
+    "pair.ok": ("Сопряжено. Теперь введите IP:порт из экрана «Отладка по Wi‑Fi» и нажмите «Подключить».",
+                "Juftlandi. Endi «Wi‑Fi orqali tuzatish» ekranidagi IP:portni kiriting va «Ulash» ni bosing."),
+    "pair.fail": ("Не удалось выполнить сопряжение.\n\n{e}", "Juftlab bo'lmadi.\n\n{e}"),
+    "core.bad_pair": ("Нужны IP:порт (например 192.168.1.5:37099) и код из цифр.",
+                      "IP:port (masalan 192.168.1.5:37099) va raqamli kod kerak."),
+    "log.pair": ("Сопряжение {a}", "Juftlash {a}"),
+    "restart_adb": ("Перезапустить adb", "adb ni qayta ishga tushirish"),
+    "log.restart_adb": ("Перезапуск adb-сервера", "adb-serverni qayta ishga tushirish"),
     "wifi.fail": ("Не удалось подключиться к {a}.\n\n{e}", "{a} ga ulanib bo'lmadi.\n\n{e}"),
     "log.connect": ("Подключение {a}", "Ulanish {a}"),
     "log.disconnect": ("Отключение {a}", "Uzish {a}"),

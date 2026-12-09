@@ -16,7 +16,7 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.6.1"
+VERSION = "1.7.0"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -89,13 +89,13 @@ def find_tool(name, base=None):
     return p or shutil.which(name)
 
 
-def run(args, adb=None, timeout=120):
+def run(args, adb=None, timeout=120, stdin=None):
     adb = adb or ADB or find_adb()
     if not adb:
         return False, t("adb.missing")
     try:
         r = subprocess.run([adb, *args], capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=timeout, creationflags=NO_WINDOW)
+                           errors="replace", timeout=timeout, creationflags=NO_WINDOW, input=stdin)
         return r.returncode == 0, (r.stdout + r.stderr).strip()
     except (OSError, subprocess.SubprocessError) as e:
         return False, str(e)
@@ -1005,6 +1005,21 @@ def connect(addr):
         addr += ":5555"
     ok, out = run(["connect", addr], timeout=20)
     return ok and "connected to" in out and "cannot" not in out, out
+
+
+def pair(addr, code):
+    """adb pair host:port (Android 11+ "Wireless debugging" > "Pair using pairing code"); the code goes to the prompt on stdin."""
+    addr, code = addr.strip(), code.strip()
+    if not ADDR_RE.match(addr) or ":" not in addr or not code.isdigit():
+        return False, t("core.bad_pair")
+    ok, out = run(["pair", addr], timeout=30, stdin=code + "\n")
+    return ok and "Successfully paired" in out, out
+
+
+def restart_server():
+    """adb kill-server + start-server: the cure for a stuck "offline" device."""
+    run(["kill-server"], timeout=15)
+    return run(["start-server"], timeout=30)
 
 
 def disconnect(addr):
