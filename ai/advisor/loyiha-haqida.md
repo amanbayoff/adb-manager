@@ -31,7 +31,7 @@ Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichi
 - `tests/`: 277 pytest testi; `updater.py`: delta yangilanish (adb soxta qilinadi).
 - `.github/workflows/build.yml`: windows-latest'da testlar, PyInstaller exe, Inno Setup o'rnatuvchisi va zip; teg bo'lsa Release (matn CHANGELOG.md'dan olinadi).
 - `installer.iss`: o'rnatuvchi, administrator huquqisiz (`%LOCALAPPDATA%\Programs\adb-manager`).
-- `ai/`: AI uchun qoidalar, 3 agent vazifasi, Ponytail va prompt engineering skill'lari (MIT), soxta adb, maslahatchi materiallari (`ai/advisor/`, `ai/PROMPT.md`). O'chirilsa ham dastur ishlaydi.
+- `ai/`: AI uchun qoidalar, 3 agent vazifasi, Ponytail va prompt engineering skill'lari (MIT), soxta adb, ADB/fastboot hujjatlari (`ai/adb-docs/`, agent yangi vazifadan oldin o'qiydi), maslahatchi materiallari (`ai/advisor/`, `ai/PROMPT.md`). O'chirilsa ham dastur ishlaydi.
 - Claude Code maslahatchi yozgan promptni bajarishdan oldin tekshiradi va kamchiliklarini aytadi.
 
 ## Qanday ishlab chiqildi

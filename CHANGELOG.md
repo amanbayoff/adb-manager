@@ -3,6 +3,8 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### Qo'shildi
+- Ichki hujjat: `ai/adb-docs/` (ADB, adb shell, dumpsys, logcat, fastboot konspekti va xavfli amallar jadvali). Dasturga ta'sir qilmaydi; agent yangi vazifadan oldin shu yerni o'qiydi.
 
 ## [1.6.0] - 2026-12-09
 ### Qo'shildi
