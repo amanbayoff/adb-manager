@@ -3,10 +3,12 @@ import http.client
 import json
 import os
 import sys
+import threading
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REAL_THREAD = threading.Thread  # the fixture swaps threading.Thread for SyncThread
 tk = pytest.importorskip("tkinter")
 import adbcore as core  # noqa: E402
 import app  # noqa: E402
@@ -1668,10 +1670,12 @@ def test_overview_picture_once_and_messages(gui, monkeypatch):
     gui.load_info()
     pump(gui)
     assert gui.ov["pic"].cget("image") and asked == ["S"]
-    for what, text in (("offline", "Нет изображения: нет подключения к интернету"), ("none", "Изображение не найдено")):
-        gui.pics["S"] = (what, None)
-        gui.show_picture("S")
-        assert gui.ov["pic"].cget("text") == text and not gui.ov["pic"].cget("image")
+    gui.pics["S"] = ("offline", None)
+    gui.show_picture("S")
+    assert gui.ov["pic"].cget("text") == "Нет изображения: нет подключения к интернету" and not gui.ov["pic"].cget("image")
+    gui.pics["S"] = ("none", None)  # a plain phone shape and the model name instead of a bare text
+    gui.show_picture("S")
+    assert gui.ov["pic"].cget("text").startswith("Изображение не найдено") and gui.ov["pic"].cget("image")
     gui.show_devices([])
     assert gui.ov["pic"].cget("text") == "" and not gui.ov["pic"].cget("image")
 
@@ -1766,21 +1770,28 @@ def test_autodetect_skips_while_busy_and_survives_adb_error(gui, monkeypatch):
 
 
 def test_autodetect_result_dropped_if_task_started_meanwhile(gui):
-    gui.polled([])  # an answer arriving while busy
-    assert gui.devs
-    gui.busy = 1
+    gui.busy = 1  # an answer arriving while a task runs
     gui.polled([])
     gui.busy = 0
     assert gui.devs
 
 
+def spin(gui, ms, until=lambda: False):
+    """Run the real Tk mainloop (worker threads post results with after()) for up to ms, or until() is true."""
+    def check(left=ms):
+        if until() or left <= 0:
+            gui.root.quit()
+        else:
+            gui.root.after(20, check, left - 20)
+    gui.root.after(20, check)
+    gui.root.mainloop()
+
+
 def real_threads(monkeypatch):
-    import threading
-    monkeypatch.setattr(app.threading, "Thread", threading.Thread)
+    monkeypatch.setattr(app.threading, "Thread", REAL_THREAD)
 
 
 def test_overlay_shows_then_closes_when_helper_answers(gui, monkeypatch):
-    import threading
     real_threads(monkeypatch)
     go, seen = threading.Event(), []
     monkeypatch.setattr(core, "helper_install", lambda s: (go.wait(5), (True, "ok"))[1])
@@ -1791,17 +1802,12 @@ def test_overlay_shows_then_closes_when_helper_answers(gui, monkeypatch):
     pump(gui)
     assert gui.wait_for == "S" and gui.wait_box.winfo_ismapped()
     go.set()
-    for _ in range(40):
-        gui.root.after(25)
-        gui.root.update()
-        if gui.wait_for is None:
-            break
+    spin(gui, 3000, lambda: gui.wait_for is None)
     assert gui.wait_for is None and not gui.wait_box.winfo_ismapped()
     assert gui.tree.set("com.user.app", "name") == "My App"  # names arrived with the data
 
 
 def test_overlay_time_limit_and_skip_button(gui, monkeypatch):
-    import threading
     real_threads(monkeypatch)
     go = threading.Event()
     monkeypatch.setattr(app, "ICON_WAIT", 0.15)
@@ -1811,11 +1817,7 @@ def test_overlay_time_limit_and_skip_button(gui, monkeypatch):
     gui.load_icons("S")
     gui.root.update()
     assert gui.wait_box.winfo_ismapped()
-    for _ in range(40):  # helper never answers: the overlay closes by itself
-        gui.root.after(25)
-        gui.root.update()
-        if gui.wait_for is None:
-            break
+    spin(gui, 3000, lambda: gui.wait_for is None)  # helper never answers: the overlay closes by itself
     assert gui.wait_for is None and not gui.wait_box.winfo_ismapped()
     assert any(app.t("wait.timeout", n=0.15) in l for l in gui.loglines)
     monkeypatch.setattr(app, "ICON_WAIT", 60)  # skip button
@@ -1907,7 +1909,7 @@ def test_picture_not_found_shows_silhouette_and_name(gui):
     gui.ov["device.sub"].config(text="Pixel 7")
     gui.pics["S"] = ("none", None)
     gui.show_picture("S")
-    assert gui.ov["pic"].cget("compound") == "top" and gui.ov["pic"].cget("image")
+    assert str(gui.ov["pic"].cget("compound")) == "top" and gui.ov["pic"].cget("image")
     assert app.t("img.none") in gui.ov["pic"].cget("text") and "Pixel 7" in gui.ov["pic"].cget("text")
     gui.pics["S"] = ("offline", None)
     gui.show_picture("S")

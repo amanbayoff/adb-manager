@@ -1407,7 +1407,8 @@ class App:
     def poll(self):
         """Auto-detect: every POLL ms ask adb for the device list in a thread (never while a task runs)."""
         try:
-            self.root.after(POLL, self.poll)
+            if POLL:
+                self.root.after(POLL, self.poll)
         except tk.TclError:  # window closed
             return
         if self.busy or self.polling or not core.ADB:
