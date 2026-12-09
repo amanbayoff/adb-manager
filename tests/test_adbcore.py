@@ -698,6 +698,25 @@ def test_device_image_jpeg(web, monkeypatch):
     assert core.device_image("S") == ("none", None) and core.device_image("S") == ("none", None) and len(seen) == 6
 
 
+def test_to_png_paths_not_in_powershell_code(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(core, "WIN", True)
+    monkeypatch.setattr(core.subprocess, "run", lambda args, **k: seen.update(args=args, env=k["env"]))
+    src, dst = "C:\\Users\\O\u2019Brien; calc\\a.jpg", "C:\\Пользователь\\a.png"  # ’ ends a PowerShell string
+    core.to_png(src, dst)
+    assert src not in seen["args"][-1] and "Brien" not in seen["args"][-1]
+    assert seen["env"]["ADBM_SRC"] == src and seen["env"]["ADBM_DST"] == dst
+
+
+def test_uninstall_deletes_own_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    iss = open(os.path.join(os.path.dirname(__file__), "..", "installer.iss"), encoding="utf-8").read()
+    section = iss.split("[UninstallDelete]")[1]
+    for _, path, _ in core.own_cache():
+        top = os.path.relpath(path, core.data_dir()).split(os.sep)[0]
+        assert '"{app}\\%s"' % top in section, top
+
+
 # --- helper app ---
 def test_helper_install_when_missing(fake_run, monkeypatch, tmp_path):
     table, calls = fake_run

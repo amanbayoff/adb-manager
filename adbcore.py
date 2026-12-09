@@ -556,12 +556,12 @@ def to_png(src, dst):
     # shortcut: needs Windows PowerShell + System.Drawing (every Windows 10/11 has them), add a decoder if that fails
     if not WIN:
         return False
-    q = lambda x: x.replace("'", "''")  # noqa: E731  PowerShell single-quoted string
-    ps = ("Add-Type -AssemblyName System.Drawing; $i = [System.Drawing.Image]::FromFile('%s'); "
-          "$i.Save('%s', [System.Drawing.Imaging.ImageFormat]::Png); $i.Dispose()" % (q(src), q(dst)))
+    # paths go in env vars: PowerShell also takes the typographic quotes (’ in a user name) as string ends
+    ps = ("Add-Type -AssemblyName System.Drawing; $i = [System.Drawing.Image]::FromFile($env:ADBM_SRC); "
+          "$i.Save($env:ADBM_DST, [System.Drawing.Imaging.ImageFormat]::Png); $i.Dispose()")
     try:
         subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
-                       timeout=30, creationflags=NO_WINDOW)
+                       timeout=30, creationflags=NO_WINDOW, env=dict(os.environ, ADBM_SRC=src, ADBM_DST=dst))
     except (OSError, subprocess.SubprocessError):
         return False
     return os.path.isfile(dst)

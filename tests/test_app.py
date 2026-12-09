@@ -1,4 +1,5 @@
 """GUI smoke tests with a fake adb. Skipped when there is no display (Linux: run under xvfb-run)."""
+import http.client
 import json
 import os
 import sys
@@ -1702,6 +1703,18 @@ def test_helper_labels_and_icons_in_list(gui, monkeypatch, tmp_path):
     os.remove(icon)  # icons cache cleared: the image stays in memory, the list keeps working
     gui.fill()
     assert gui.tree.item("com.user.app", "image")
+
+
+def test_overview_picture_unexpected_error_shows_message(gui, monkeypatch):
+    def boom(s):
+        raise http.client.IncompleteRead(b"")  # cut-off download: not an OSError
+    monkeypatch.setattr(core, "device_image", boom)
+    gui.pics.clear()
+    gui.show("overview")
+    gui.load_picture("S")
+    pump(gui)
+    assert gui.pics["S"] == ("error", None)
+    assert gui.ov["pic"].cget("text") == "Нет изображения: сервер не ответил, попробуйте позже"
 
 
 def test_overview_picture_of_other_phone_not_shown(gui, monkeypatch):

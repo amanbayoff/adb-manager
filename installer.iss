@@ -44,4 +44,5 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Type: files; Name: "{app}\settings.json"
 Type: files; Name: "{app}\adb-manager.log"
 Type: filesandordirs; Name: "{app}\update-cache"
+Type: filesandordirs; Name: "{app}\cache"
 Type: files; Name: "{app}\adb-manager.exe.old"

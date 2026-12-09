@@ -486,7 +486,8 @@ class App:
         def work():
             try:
                 r = core.device_image(s)
-            except RuntimeError:  # getprop failed: phone gone
+            except Exception as e:  # getprop failed (phone gone), a cut-off download, a disk error
+                core.log(t("error.x", e=e))
                 r = ("error", None)
             self.later(self.got_picture, s, r)
         threading.Thread(target=work, daemon=True).start()
