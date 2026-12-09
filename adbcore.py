@@ -718,23 +718,39 @@ def helper_install(serial):
     return ok, out
 
 
-def helper_dump(serial, dest, wait=60):
-    """Run the helper, pull its files into dest. Returns read_index(dest), or None if it gave nothing."""
+def _helper_once(serial, dest, wait):
+    """One helper run: (read_index(dest), "") or (None, why it gave nothing)."""
     run(["-s", serial, "shell", "rm", "-f", HELPER_FILES + "/index.json"], timeout=15)
     ok, out = _act(serial, "shell", "am", "start", "-W", "-n", HELPER + "/.Dump", timeout=60)
     if not ok:
-        return None
+        return None, "am start: " + short(out)
     for i in range(wait):
         ok, out = run(["-s", serial, "shell", "ls", HELPER_FILES + "/index.json"], timeout=15)
         if ok and "No such" not in out:
             break
         time.sleep(1)
     else:
-        return None
+        return None, "index.json"
     shutil.rmtree(dest, ignore_errors=True)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     ok, out = run(["-s", serial, "pull", HELPER_FILES, dest], timeout=300)  # dest missing: the folder becomes dest
-    return read_index(dest) if ok else None
+    if not ok:
+        return None, "pull: " + short(out)
+    res = read_index(dest)
+    return res, "" if res else "index.json?"
+
+
+def helper_dump(serial, dest, wait=60, tries=2):
+    """Run the helper, pull its files into dest. Returns read_index(dest), or None if it gave nothing.
+    A failed run is logged with its reason and tried again (the first run after the install is often too slow)."""
+    for n in range(tries):
+        res, why = _helper_once(serial, dest, wait)
+        if res:
+            return res
+        log(t("helper.fail", n=n + 1, why=why))
+        if n + 1 < tries:
+            time.sleep(3)
+    return None
 
 
 def read_index(folder):

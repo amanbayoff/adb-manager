@@ -366,6 +366,7 @@ T = {
     "img.offline": ("Нет изображения: нет подключения к интернету", "Rasm yo'q: internetga ulanish yo'q"),
     "img.error": ("Нет изображения: сервер не ответил, попробуйте позже", "Rasm yo'q: server javob bermadi, keyinroq urinib ko'ring"),
     "helper.install": ("Установка помощника значков (ADB Helper)", "Belgilar yordamchisini (ADB Helper) o'rnatish"),
+    "helper.fail": ("Помощник значков: попытка {n} не удалась ({why})", "Belgilar yordamchisi: {n}-urinish bo'lmadi ({why})"),
     "helper.title": ("Значки приложений недоступны", "Ilova belgilari mavjud emas"),
     "helper.missing": ("Не найден файл помощника adb-helper.apk. Переустановите программу установщиком adb-manager-setup.exe или возьмите файл из архива adb-manager-windows.zip (папка helper) на странице релизов GitHub.", "Yordamchi fayl adb-helper.apk topilmadi. Dasturni adb-manager-setup.exe bilan qayta o'rnating yoki faylni GitHub release sahifasidagi adb-manager-windows.zip arxividan (helper papkasi) oling."),
     "helper.text": ("Значки и названия приложений показывает маленькое приложение ADB Helper на телефоне. "

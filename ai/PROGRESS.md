@@ -3,7 +3,15 @@
 Uzoq ish shu yerda bosqichma-bosqich yoziladi. Yangi sessiya avval shu faylni o'qiydi va birinchi bajarilmagan qadamdan davom etadi.
 Har bir qadamdan keyin yangilanadi va commit qilinadi. To'xtab qolsa, sababi "To'xtash" bo'limiga yoziladi.
 
-## Oxirgi ish: v1.4.0 — MERGE QILINDI, release ruxsat kutmoqda (2026-12-09)
+## Oxirgi ish: v1.4.1 + v1.5.0 (3-bosqich ТЗ) — jarayonda (2026-12-09)
+Egasi rejani tasdiqladi; hammasini so'ramay davom ettir, release ruxsat etilgan. Ish usuli: yolg'iz + xavfli joyga 1 tekshiruvchi.
+- [ ] Bosqich 1 (v1.4.1): ikonka xatosi (retry, jurnal sababi, qayta so'rash). Kod va testlar tayyor (279 o'tdi), PR/CI/merge/release kutmoqda.
+- [ ] Bosqich 2 (v1.5.0): tijoriy nom, qayta yuklash menyusi, batareya "Подробнее", Приложения (yirik ko'rinish, "Колонки", Процессы tugmasi, legenda), fayl o'chirish, terminal `adb ...`.
+- [ ] Bosqich 3: WinUI sarlavha (alohida PR, oxirida).
+Qarorlar: Приложения ustunlari: katak, nom, paket, hajm; Версия/Состояние "Колонки" orqali qo'shiladi; faqat yirik ko'rinish (almashtirgich yo'q); terminal bitta buyruqli.
+Test muhiti: `apt-get install python3-tk`, `/usr/bin/python3.12 -m venv /tmp/venv312`, `xvfb-run -a python -m pytest tests` (~2 daq).
+
+## Oldingi ish: v1.4.0 — TUGADI (2026-12-09)
 Egasi rejani tasdiqladi. 3-band (NanoReview) o'rniga: Wikipedia + Wikidata P18 + Commons, topilmasa silueti (NanoReview'ga proksi 403, shartlar tekshirilmadi; "o'z rasmi" tugmasi kerak emas).
 - [x] Quruvchi: avto-aniqlash, kutish oynasi, Приложения kattaroq, kesh tugmasi va hisobot, rasm manbalari, VERSION/WHATS_NEW/CHANGELOG, testlar yozildi.
 - [x] GUI testlari: bu muhitda tkinter yo'q edi (apt python3-tk, python3.12 venv); GUI testlari avval o'tkazib yuborilgan edi, endi ishlaydi (~277 test).

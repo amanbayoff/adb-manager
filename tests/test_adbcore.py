@@ -821,10 +821,10 @@ def test_helper_dump(fake_run, monkeypatch, tmp_path):
     monkeypatch.setattr(core.time, "sleep", lambda s: None)
     idx = core.HELPER_FILES + "/index.json"
     table["-s S shell ls " + idx] = (False, "ls: No such file or directory")
-    assert core.helper_dump("S", str(tmp_path / "d"), wait=3) is None and len(calls) == 5  # rm, am start, 3 polls
+    assert core.helper_dump("S", str(tmp_path / "d"), wait=3, tries=1) is None and len(calls) == 5  # rm, am start, 3 polls
     table["-s S shell am start -W -n " + core.HELPER + "/.Dump"] = (True, "Error: Activity class does not exist.")
     calls.clear()
-    assert core.helper_dump("S", str(tmp_path / "d")) is None and len(calls) == 2  # not installed: no waiting
+    assert core.helper_dump("S", str(tmp_path / "d"), tries=1) is None and len(calls) == 2  # not installed: no waiting
     del table["-s S shell am start -W -n " + core.HELPER + "/.Dump"]
     table["-s S shell ls " + idx] = (True, idx)
     dest = tmp_path / "icons" / "S"
@@ -833,6 +833,29 @@ def test_helper_dump(fake_run, monkeypatch, tmp_path):
         if args[2] == "pull" else table.get(" ".join(args), (True, ""))))
     assert core.helper_dump("S", str(dest)) == ({"a.b": "AB"}, {})
     assert calls[-1] == ["-s", "S", "pull", core.HELPER_FILES, str(dest)]
+
+
+def test_helper_dump_retries_and_logs_reason(monkeypatch, tmp_path):
+    monkeypatch.setattr(core.time, "sleep", lambda s: None)
+    logs, runs = [], []
+    monkeypatch.setattr(core, "log", logs.append)
+    dest = tmp_path / "icons" / "S"
+    idx = core.HELPER_FILES + "/index.json"
+
+    def fake(args, adb=None, timeout=120):
+        cmd = " ".join(args)
+        runs.append(cmd)
+        if args[2] == "pull":
+            dest.mkdir(parents=True)
+            (dest / "index.json").write_text('{"version": 1, "apps": {"a.b": "AB"}}')
+            return True, ""
+        if cmd.endswith("ls " + idx):  # first run: the file is late, second run: there
+            return (len([r for r in runs if "am start" in r]) > 1), ""
+        return True, ""
+    monkeypatch.setattr(core, "run", fake)
+    assert core.helper_dump("S", str(dest), wait=2) == ({"a.b": "AB"}, {})  # 2nd try works
+    assert len(logs) == 1 and "index.json" in logs[0]  # the 1st failure is logged with its reason
+    assert core.helper_dump("S", str(dest), wait=2, tries=1) == ({"a.b": "AB"}, {})
 
 
 def test_find_tool_bundled_scrcpy(tmp_path, monkeypatch):
