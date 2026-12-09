@@ -3,7 +3,7 @@
 Uzoq ish shu yerda bosqichma-bosqich yoziladi. Yangi sessiya avval shu faylni o'qiydi va birinchi bajarilmagan qadamdan davom etadi.
 Har bir qadamdan keyin yangilanadi va commit qilinadi. To'xtab qolsa, sababi "To'xtash" bo'limiga yoziladi.
 
-## Joriy ish: v1.3.0 (14 band + android-helper)
+## Oxirgi ish: v1.3.0 — TUGADI (2026-12-09) (14 band + android-helper)
 Egasi rejani tasdiqladi (2026-12-09). Release faqat egasi ruxsati bilan.
 Qarorlar:
 - Imzo: (b) har build'da CI vaqtincha kalit yaratadi; imzo mos kelmasa dastur yordamchini o'chirib qayta o'rnatadi.
@@ -21,7 +21,7 @@ Qarorlar:
 - [x] 2–4. A1–A3: 1, 2, 5–13
 - [x] 5. A4: 3, 14, 4 (quruvchi, 247 test; scrcpy v5.0.1; tekshiruv va foydalanuvchi sinovi hali)
 - [x] 6. VERSION, WHATS_NEW, CHANGELOG, PR #25 (CI o'tdi), merge, loyiha-haqida
-- [ ] Release v1.3.0 (egasi ruxsati bilan)
+- [x] Release v1.3.0 (workflow_dispatch, 4 fayl bor)
 
 ## Jurnal
 - 2026-12-09: reja tasdiqlandi, branch claude/adb-manager-v1-3-0-hvmalv.
