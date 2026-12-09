@@ -18,7 +18,7 @@ Interfeys ikki tilda: rus (birlamchi) va o'zbek (lotin). Til **Настройк�
 
 **Portativ variant:**
 1. Releases sahifasidan `adb-manager-windows.zip` faylini yuklab oling.
-2. Arxivni istalgan papkaga oching (ichida `adb-manager.exe`, `adb.exe`, `AdbWinApi.dll`, `AdbWinUsbApi.dll` bor).
+2. Arxivni istalgan papkaga oching (ichida `adb-manager.exe`, `adb.exe`, `AdbWinApi.dll`, `AdbWinUsbApi.dll`, `helper\adb-helper.apk` va `scrcpy\` papkasi bor).
 3. `adb-manager.exe` ni ishga tushiring.
 
 Agar faqat `adb-manager.exe` ni yuklasangiz, `adb.exe` va ikki DLL faylni (Google Platform-Tools) shu papkaga qo'ying yoki PATH ga qo'shing.
@@ -31,20 +31,30 @@ Agar faqat `adb-manager.exe` ni yuklasangiz, `adb.exe` va ikki DLL faylni (Googl
 4. **USB orqali tuzatish** (USB debugging) ni yoqing.
 5. Telefonni kabel bilan kompyuterga ulang va telefonda chiqqan oynada **ruxsat bering** ("Doim ruxsat berish" belgisini qo'yish mumkin).
 
-Agar qurilma yonida "нет разрешения" va "Нет разрешения: подтвердите запрос на экране телефона…" yozuvi chiqsa — telefon ekranidagi so'rovni tasdiqlang va **Обновить** tugmasini bosing. "не в сети" bo'lsa — kabelni qayta ulang.
+Agar qurilma yonida "нет разрешения" va "Нет разрешения: подтвердите запрос на экране телефона…" yozuvi chiqsa — telefon ekranidagi so'rovni tasdiqlang va yuqoridagi **↻ Найти телефон** tugmasini bosing. "не в сети" bo'lsa — kabelni qayta ulang.
 
 ## Foydalanish
 
-Chap panelda bo'limlar: **Обзор**, **Устройства**, **Приложения**, **Файлы**, **Трансляция экрана**, **Инструменты**, **Журнал**, **Настройки**; pastda "Статус ADB" (adb topildimi). Yuqori panelda qurilma tanlash ("nom • seriya/IP"), holat belgisi, yangilash tugmasi (↻), qidiruv va mavzu tugmasi bor. **Ctrl+K** qidiruv maydoniga o'tadi; qidiruv ilovalar ro'yxatini (Файлы bo'limida esa fayllarni) filtrlaydi.
+Chap panelda bo'limlar: **Обзор**, **Устройства**, **Приложения**, **Файлы**, **Трансляция экрана**, **Инструменты**, **Журнал**, **Настройки**; pastda "Статус ADB" (adb topildimi). Yuqori panelda qurilma tanlash ("nom • seriya/IP"), holat belgisi va ulanish turi (masalan "Подключено · USB" yoki "· Wi‑Fi"), **↻ Найти телефон** tugmasi (yangi ulangan telefonni dasturni qayta ochmasdan topadi; kichik oynada faqat ↻, nomi sichqoncha ustida chiqadi), qidiruv va mavzu tugmasi bor. **Ctrl+K** qidiruv maydoniga o'tadi; qidiruv ilovalar ro'yxatini (Файлы bo'limida esa fayllarni) filtrlaydi.
 
 **Файлы**: telefon xotirasi (`/sdcard`). Chapda papkalar daraxti, o'ngda joriy papkadagi fayllar (nomi, hajmi, sanasi). Papkaga ikki marta bosib kiriladi, ↑ — yuqoriga, manzilni qo'lda yozib Enter bosish ham mumkin. **Загрузить на телефон** kompyuterdagi fayllarni joriy papkaga yuboradi, **Скачать на компьютер** tanlangan fayl va papkalarni kompyuterga oladi. Shu nomli fayl bor bo'lsa, almashtirishdan oldin so'raladi.
 
-**Обзор** (boshlang'ich bo'lim): qurilma holati, Android versiyasi, batareya va xotira kartochkalari, qurilma ma'lumoti (model, seriya, Android, ROM, USB yoki Wi‑Fi), tezkor amallar va so'nggi amallar ro'yxati (**Все** — to'liq jurnal).
+**Обзор** (boshlang'ich bo'lim): qurilma holati, Android versiyasi, batareya va xotira kartochkalari, qurilma ma'lumoti (model, seriya, Android, ROM, USB yoki Wi‑Fi) va telefon rasmi, tezkor amallar va so'nggi amallar ro'yxati (**Все** — to'liq jurnal).
+
+Telefon rasmi ingliz Wikipedia'sidan olinadi (brend + model nomi, masalan "Samsung Galaxy A52"). Faqat sahifa nomi modelga aynan mos va rasm fayli nomida model raqami bo'lsa ko'rsatiladi, aks holda "Изображение не найдено". Har bir model faqat bir marta so'raladi: rasm (yoki "topilmadi" belgisi) dastur keshiga saqlanadi. Internet bo'lmasa, keyingi safar yana so'raladi. Wikipedia rasmlari ko'pincha JPEG: ular Windows'ning o'zida (PowerShell, System.Drawing) PNG'ga o'giriladi.
 
 1. Yuqoridagi ro'yxatdan qurilmani tanlang (bitta bo'lsa o'zi tanlanadi) yoki **Устройства** bo'limida qatorni bosing.
 2. **Приложения** bo'limida yuqoridagi vkladkadan turini tanlang (**Пользовательские**, **Системные**, **Отключённые**, **Удалённые**, **Все**), qidiruvga nom yoki paketning bir qismini yozing.
 3. Ro'yxatdan bir yoki bir nechta ilovani belgilang: qatordagi ☐ ni bosing, Ctrl/Shift bilan yoki **Выбрать все**.
 4. Kerakli tugmani bosing: **Удалить**, **Восстановить**, **Отключить**, **Включить**, **Установить APK**, **Сохранить APK**. Xuddi shu amallar qatordagi **⋮** yoki sichqonchaning o'ng tugmasi menyusida ham bor.
+
+Qo'shimcha tugmalar:
+- **Очистить кэш** (ilova tanlanganda yoqiladi): tanlangan ilovaning tashqi keshini (`/sdcard/Android/data/<paket>/cache`) tozalaydi va qancha joy bo'shaganini aytadi. Ilova ma'lumotlari, akkaunt va sozlamalar o'chmaydi (`pm clear` ishlatilmaydi). Ichki keshni root'siz tozalab bo'lmaydi; kesh bo'sh yoki unga kirib bo'lmasa, shuni aytadi.
+- **Обновить данные**: ro'yxatni darhol qayta o'qiydi, versiya va hajmlarni ham yangidan so'raydi.
+- **Мастер отключения** ("Поиск и отключение нежелательных приложений"): 4 daraja — **Базовый** (reklama, analitika), **Безопасный** (ishlab chiqaruvchining majburiy bo'lmagan ilovalari), **Средний** (o'rnatilgan brauzer, musiqa, video, o'yin markazlari), **Максимальный** (Google va ishlab chiqaruvchining ko'pchilikka kerak bo'lmaydigan ilovalari; hech narsa oldindan belgilanmaydi, qizil ogohlantirish). Faqat telefonda bor va yoqilgan ilovalar ko'rsatiladi; belgilarni o'zgartirib **Отключить отмеченные** bosiladi (muzlatish, `pm disable-user`, **Включить** bilan qaytadi). Muhim ilovalar (telefon, SystemUI, launcher, sozlamalar, klaviatura, SIM menyusi, Google Play xizmatlari, WebView va h.k.) hech qachon ro'yxatga tushmaydi: dastur buni telefonning joriy launcher va klaviaturasini ham aniqlab tekshiradi.
+- **Сохранить пресет** / **Загрузить пресет**: muzlatilgan va o'chirilgan ilovalar ro'yxatini JSON faylga saqlaydi va boshqa (yoki shu) telefonda qo'llaydi. Yuklashda fayl tekshiriladi, qisqa xulosa va **Применить** tugmasi chiqadi; telefonda yo'q va muhim ilovalar o'tkazib yuboriladi, oxirida hisobot chiqadi.
+
+**Ilova nomi va belgisi**: telefon ulanganda dastur unga kichik yordamchi ilovani (ADB Helper, `helper\adb-helper.apk`, [android-helper](android-helper/README.md)) o'zi o'rnatadi (imzo mos kelmasa, eskisini o'chirib qayta o'rnatadi), ishga tushiradi va ilovalarning haqiqiy nomi va belgisini oladi. Belgilar dastur keshida saqlanadi. APK topilmasa yoki o'rnatilmasa, bir marta qanday qilib qo'lda o'rnatish yozilgan oyna chiqadi; ro'yxat belgilarsiz ham ishlaydi.
 
 Amal bajarilayotganda pastda "Выполняется: …" yozuvi turadi. Biror ilova bo'yicha xato bo'lsa, qisqa sababi bilan oyna chiqadi.
 
@@ -58,15 +68,16 @@ Muvaffaqiyatli manzillar ro'yxatda saqlanadi. **Настройки** da tarixni 
 
 ### Инструменты
 
-To'rt vkladka: **Основные**, **Дополнительно**, **Информация**, **Терминал**.
+Besh vkladka: **Основные**, **Дополнительно**, **Инфо**, **Терминал**, **Процессы**.
 
 - **Скриншот**: telefon ekranini rasmga olib, kompyuterga PNG qilib saqlaydi. **Разбудить экран** — ekranni yoqadi (o'chirmaydi).
 - **Начать запись / Остановить запись**: ekranni videoga yozadi (Android cheklovi: eng ko'pi 3 daqiqa), to'xtatilganda MP4 kompyuterga saqlanadi.
 - **Перезагрузка**: oddiy, Recovery yoki Bootloader rejimiga (tasdiq so'raladi).
 - **Кнопки**: ovoz (**Звук +/−**), quvvat, kamera.
-- **Дополнительно**: **Размер экрана** (masalan `1080x1920`, **Сбросить** bilan asliga qaytadi; tasdiq so'raladi), **Очистить кэш** (barcha ilovalar keshi, `pm trim-caches`; ilova ma'lumotlari o'chmaydi, tasdiq so'raladi), **Сохранить журнал телефона** (`logcat -d`) — telefon jurnalini matn faylga saqlaydi.
-- **Информация**: model, ishlab chiqaruvchi, seriya raqami, CPU, ABI, Android versiyasi, SDK va ROM (`getprop`).
-- Ekranni kompyuterda boshqarish **Трансляция экрана** bo'limida ([scrcpy](https://github.com/Genymobile/scrcpy) kerak).
+- **Дополнительно**: **Очистить кэш** (barcha ilovalar keshi, `pm trim-caches`; ilova ma'lumotlari o'chmaydi, tasdiq so'raladi), **Сохранить журнал телефона** (`logcat -d`) — telefon jurnalini matn faylga saqlaydi, **Сброс до заводских…** — jiddiy ogohlantirish oynasi; davom etish uchun `СБРОС` so'zini yozish kerak. Root'siz adb telefonni o'zi tiklay olmaydi, shuning uchun dastur telefondagi tiklash ekranini (topilmasa asosiy sozlamalarni) ochadi va qayerni bosishni aytadi; tasdiqlash telefonning o'zida.
+- **Процессы**: ishlayotgan jarayonlar ikki ro'yxatda — **Пользовательские** va **Системные** (xotira, PID, egasi). **Остановить** tanlangan ilovani yopadi (`am force-stop`, ma'lumot o'chmaydi). Paketsiz tizim jarayonlarini root'siz to'xtatib bo'lmaydi, muhim jarayonlar (SystemUI, telefon, launcher, klaviatura va h.k.) to'xtatilmaydi, boshqa tizim ilovalari uchun ogohlantirish chiqadi. **Обновить данные** ro'yxatni yangilaydi, Ctrl+K qidiruv ro'yxatni filtrlaydi.
+- **Инфо**: model, ishlab chiqaruvchi, seriya raqami, CPU, ABI, Android versiyasi, SDK va ROM (`getprop`).
+- Ekranni kompyuterda boshqarish **Трансляция экрана** bo'limida. [scrcpy](https://github.com/Genymobile/scrcpy) (v5.0.1, Apache-2.0) dastur bilan birga `scrcpy\` papkasida keladi va dasturning o'z `adb.exe`sini ishlatadi; manba koddan ishga tushirilganda scrcpy'ni PATH'ga yoki dastur papkasiga qo'ying.
 
 **Журнал**: dastur bajargan amallar ro'yxati. **LogCat** tugmasi terminalni LogCat rejimida ochadi, **Сохранить журнал телефона** (`logcat -d`) telefon jurnalini faylga saqlaydi.
 
@@ -93,20 +104,21 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 ## Настройки
 
 - **Проверять обновления при запуске**, **Проверить сейчас**.
-Sozlamalar to'rt qismga bo'lingan: **Общие**, **Внешний вид**, **ADB**, **О программе**.
+Sozlamalar besh qismga bo'lingan: **Общие**, **Внешний вид**, **ADB**, **Кэш**, **О программе**.
 
 - **Язык**: Русский yoki O'zbekcha.
 - **Тема**: **Светлая**, **Тёмная** yoki **Системная** (Windows sozlamasiga qarab; aniqlab bo'lmasa yorug'). Yuqori paneldagi ☀ tugmasi ham mavzuni almashtiradi.
 - **Запускать вместе с Windows**: Windows ishga tushganda dastur ham ochiladi (`HKCU\...\CurrentVersion\Run` yozuvi). Faqat o'rnatilgan `adb-manager.exe`da ishlaydi; dastur papkasi ko'chirilsa, belgini qayta qo'ying.
 - **Цвет акцента**: 7 ta rangdan biri (tugmalar, tanlangan bo'lim).
 - **Размер шрифта** (8–10) va **Прозрачность окна** (50–100%, Windows'da ishlaydi).
-- **Тихий режим**: oddiy ilovalarni o'chirish va muzlatishda tasdiq so'ralmaydi. Muhim tizim ilovalari, qayta yuklash va ekran o'lchami baribir tasdiq so'raydi.
+- **Тихий режим**: oddiy ilovalarni o'chirish, muzlatish, keshini tozalash va to'xtatishda tasdiq so'ralmaydi. Muhim tizim ilovalari va qayta yuklash baribir tasdiq so'raydi.
+- **Кэш** (dastur keshi): ADB Manager'ning kompyuterdagi vaqtinchalik fayllari — rasmlar va ilova belgilari keshi, amallar jurnali, yangilanish yuklamalari — va ularning hajmi. **Очистить кэш программы** (tasdiq bilan) hammasini o'chiradi, jurnal faylini bo'shatadi va qancha joy bo'shaganini aytadi.
 - **adb**: dastur papkasidagi yoki tizimdagi (PATH) adb.
 - **Останавливать adb при выходе**: dastur yopilganda `adb kill-server`.
 - **Сохранять историю Wi‑Fi**, **Очистить историю**.
 - O'zgarishlar **Сохранить** bosilganda qo'llanadi (saqlamasdan boshqa bo'limga o'tilsa, bekor bo'ladi); **Сброс** hammasini boshlang'ich holatga qaytaradi (Wi‑Fi tarixi va tezkor buyruqlar qoladi).
 
-**О программе** (Настройки ichida): versiya, litsenziya (MIT, `LICENSE` fayli) va GitHub havolasi bor. Barcha funksiyalar bepul va ochiq.
+**О программе** (Настройки ichida): versiya, litsenziya (MIT, `LICENSE` fayli) va GitHub havolasi bor. Barcha funksiyalar bepul va ochiq. Birga keladigan scrcpy Apache-2.0 litsenziyasida: `scrcpy\LICENSE.txt` va `scrcpy\NOTICE.txt`.
 
 ## Log va sozlamalar
 

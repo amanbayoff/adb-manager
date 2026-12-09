@@ -8,12 +8,14 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 
 from i18n import T, t
+import updater
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -79,9 +81,11 @@ def find_adb(base=None):
 
 
 def find_tool(name, base=None):
-    """Program folder first, then PATH (adb, fastboot, scrcpy)."""
-    p = os.path.join(base or base_dir(), name + ".exe" if WIN else name)
-    return p if os.path.isfile(p) else shutil.which(name)
+    """Program folder, then its <name> subfolder (bundled scrcpy), then PATH (adb, fastboot, scrcpy)."""
+    exe = name + ".exe" if WIN else name
+    p = next((p for p in (os.path.join(base or base_dir(), exe), os.path.join(base or base_dir(), name, exe))
+              if os.path.isfile(p)), None)
+    return p or shutil.which(name)
 
 
 def run(args, adb=None, timeout=120):
@@ -205,12 +209,17 @@ PROPS = [("model", "ro.product.model"), ("maker", "ro.product.manufacturer"),
 REC = "/sdcard/adbm_record.mp4"
 
 
-def device_info(serial):
-    """[(label, value)] from one `getprop` call."""
+def getprop(serial):
+    """{property: value} from one `getprop` call."""
     ok, out = run(["-s", serial, "shell", "getprop"], timeout=30)
     if not ok:
         raise RuntimeError(t("core.adb", e=short(out)))
-    props = dict(re.findall(r"^\[([^\]]+)\]: \[(.*)\]\s*$", out, re.M))
+    return dict(re.findall(r"^\[([^\]]+)\]: \[(.*)\]\s*$", out, re.M))
+
+
+def device_info(serial):
+    """[(label, value)] from one `getprop` call."""
+    props = getprop(serial)
     return [(t("prop." + label), props.get(key) or (serial if key == "ro.serialno" else "—")) for label, key in PROPS]
 
 
@@ -275,21 +284,6 @@ def log_dump(serial, path):
     return ok, out[-300:] if not ok else path
 
 
-SIZE_RE = re.compile(r"^\d{2,5}x\d{2,5}$")
-
-
-def wm_size(serial, size=None):
-    """size None: read ('1080x2400', override or ''); 'reset' or 'WxH': set."""
-    if size is None:
-        ok, out = run(["-s", serial, "shell", "wm", "size"], timeout=15)
-        phys = re.search(r"Physical size: (\S+)", out)
-        over = re.search(r"Override size: (\S+)", out)
-        return (phys.group(1) if phys else ""), (over.group(1) if over else "")
-    if size != "reset" and not SIZE_RE.match(size):
-        return False, t("core.bad_size")
-    return _act(serial, "shell", "wm", "size", size, timeout=15)
-
-
 def scrcpy(serial):
     """Start scrcpy if it is present; returns error text or None."""
     exe = find_tool("scrcpy")
@@ -319,6 +313,372 @@ def storage(serial):
         if len(p) >= 4 and p[1].isdigit() and p[2].isdigit():
             return int(p[2]) * 1024, int(p[1]) * 1024
     return None
+
+
+def conn_type(serial):
+    """"Wi‑Fi" for ip:port and mDNS (adb-XXXX._adb-tls-connect._tcp) serials, else "USB"."""
+    return "Wi‑Fi" if ":" in serial or "._tcp" in serial else "USB"
+
+
+# --- factory reset (no root: only the phone's own reset screen) ---
+# shortcut: AOSP-style screens only, vendors rename them (then the main Settings opens); add ones users report
+RESET_SCREENS = ["com.android.settings/.Settings$FactoryResetActivity",  # Android 12+
+                 "com.android.settings/.Settings$ResetDashboardActivity",  # Android 8-11: "Reset options"
+                 "com.android.settings/.Settings$PrivacySettingsActivity"]  # Android 7 and older: "Backup & reset"
+
+
+def open_reset(serial):
+    """Open the reset screen, else the main Settings. Returns (ok, "reset" | "settings" | adb output)."""
+    for comp in RESET_SCREENS:  # "$" must be quoted: the phone's shell would expand it
+        ok, out = _act(serial, "shell", "am start -n " + shlex.quote(comp), timeout=15)
+        if ok and "does not exist" not in out:
+            return True, "reset"
+        if "not found" in out or "offline" in out:
+            return False, out
+    ok, out = _act(serial, "shell", "am", "start", "-a", "android.settings.SETTINGS", timeout=15)
+    return ok, "settings" if ok else out
+
+
+# --- protected packages (never offered by the wizard, presets or the process manager) ---
+HELPER = "io.github.amanbayoff.adbhelper"
+PROTECT_WORDS = ("launcher", "inputmethod", "keyboard", "systemui", "telephony", "telecom", "dialer", "incallui",
+                 "provider", "packageinstaller", "permissioncontroller", "webview", "bluetooth", "nfc")
+PROTECT_PART = re.compile(r"^(phone|settings|stk\d*|gms|gsf)$")
+
+
+def protected(pkg, extra=()):
+    """Critical for the phone: CRITICAL, this phone's launcher/keyboard (extra), or a telling name part."""
+    low = pkg.lower()
+    return (is_critical(pkg) or pkg in extra or pkg == HELPER or any(w in low for w in PROTECT_WORDS)
+            or any(PROTECT_PART.match(p) for p in low.split(".")))
+
+
+def home_and_ime(serial):
+    """Packages of the current launcher and keyboard of this phone ({} parts that fail to read)."""
+    res = set()
+    for cmd in (["cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
+                 "-c", "android.intent.category.HOME"], ["settings", "get", "secure", "default_input_method"]):
+        ok, out = run(["-s", serial, "shell", *cmd], timeout=15)
+        line = next((l.strip() for l in reversed(out.splitlines()) if "/" in l), "") if ok else ""
+        if line:
+            res.add(line.split("/")[0])
+    return res
+
+
+# --- unwanted apps wizard: cumulative levels; lists are a guess per brand, protected() still filters them ---
+DEBLOAT = [
+    # 1 basic: ads, analytics, telemetry
+    ["com.miui.analytics", "com.miui.msa.global", "com.miui.daemon", "com.miui.hybrid", "com.facebook.appmanager",
+     "com.facebook.services", "com.facebook.system", "com.samsung.android.dqagent", "com.opos.ads",
+     "com.google.android.feedback"],
+    # 2 safe: optional vendor extras
+    ["com.miui.weather2", "com.miui.compass", "com.miui.yellowpage", "com.miui.bugreport", "com.miui.cleanmaster",
+     "com.xiaomi.mipicks", "com.xiaomi.glgm", "com.samsung.android.app.spage", "com.samsung.android.app.tips",
+     "com.samsung.android.bixby.agent", "com.heytap.market"],
+    # 3 medium: vendor browsers, music, video, game stores
+    ["com.mi.globalbrowser", "com.miui.player", "com.miui.videoplayer", "com.sec.android.app.sbrowser",
+     "com.sec.android.app.music", "com.samsung.android.game.gamehome", "com.heytap.browser", "com.heytap.music",
+     "com.netflix.mediaclient", "com.microsoft.skydrive"],
+    # 4 maximum: Google and vendor apps most people can live without
+    ["com.google.android.youtube", "com.google.android.apps.youtube.music", "com.google.android.videos",
+     "com.google.android.apps.tachyon", "com.google.android.apps.maps", "com.google.android.apps.photos",
+     "com.google.android.apps.docs", "com.google.android.apps.magazines", "com.google.android.apps.subscriptions.red",
+     "com.samsung.android.app.notes", "com.miui.notes"],
+]
+
+
+def debloat(serial, level):
+    """[(pkg, level)] for levels 1..level: installed, enabled and not protected on this phone."""
+    on, extra = _pm(serial, "-e"), home_and_ime(serial)
+    return [(p, i + 1) for i, lst in enumerate(DEBLOAT[:level]) for p in lst if p in on and not protected(p, extra)]
+
+
+# --- app cache (external only: the internal one needs root) ---
+PKG_RE = re.compile(r"^[A-Za-z][\w]*(\.[A-Za-z_][\w]*)*$")
+
+
+def _du(serial, path):
+    """KB used by a phone folder, or None if it is missing or not readable."""
+    ok, out = run(["-s", serial, "shell", "du -sk " + shlex.quote(path)], timeout=60)
+    m = re.search(r"^(\d+)\s", out, re.M)
+    return int(m.group(1)) if ok and m else None
+
+
+def clear_app_cache(serial, pkg):
+    """Empty /sdcard/Android/data/<pkg>/cache. Returns ("ok", freed bytes) | ("empty", 0) | ("none", 0)."""
+    if not PKG_RE.match(pkg):
+        return "none", 0
+    d = f"/sdcard/Android/data/{pkg}/cache"
+    before = _du(serial, d)
+    if before is None:
+        return "none", 0
+    if before <= 4:  # an empty folder itself takes a block
+        return "empty", 0
+    run(["-s", serial, "shell", f"rm -rf {shlex.quote(d)}/* {shlex.quote(d)}/.[!.]*"], timeout=120)
+    after = _du(serial, d)
+    return ("ok", (before - after) * 1024) if after is not None and after < before else ("none", 0)
+
+
+def force_stop(serial, pkg):
+    return _act(serial, "shell", "am", "force-stop", pkg, timeout=15)
+
+
+# --- processes ---
+def processes(serial):
+    """[{"name", "pid", "rss" (KB), "user", "pkg" (None: native), "own" (user app)}] from ps."""
+    # shortcut: toybox ps (Android 8+); older ps rejects -A/-o and the list is empty, add plain `ps` if users ask
+    ok, out = run(["-s", serial, "shell", "ps", "-A", "-o", "USER,PID,RSS,NAME"], timeout=30)
+    if not ok:
+        raise RuntimeError(t("core.adb", e=short(out)))
+    pkgs, own = _pm(serial), _pm(serial, "-3")
+    res = []
+    for line in out.splitlines()[1:]:
+        p = line.split(None, 3)
+        if len(p) == 4 and p[1].isdigit() and p[2].isdigit():
+            pkg = p[3].split(":")[0]
+            res.append(dict(name=p[3], pid=int(p[1]), rss=int(p[2]), user=p[0],
+                            pkg=pkg if pkg in pkgs else None, own=pkg in own))
+    return res
+
+
+# --- presets ---
+def make_preset(serial):
+    """{"version": 1, "disabled": [...], "uninstalled": [...]} of this phone."""
+    inst = _pm(serial)
+    return {"version": 1, "disabled": sorted(_pm(serial, "-d")), "uninstalled": sorted(_pm(serial, "-u") - inst)}
+
+
+def read_preset(path):
+    """The preset in a file, checked (it may come from anyone). Raises ValueError with a plain message."""
+    try:
+        if os.path.getsize(path) > 1_000_000:
+            raise ValueError
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError, UnicodeDecodeError) as e:
+        raise ValueError(t("preset.bad")) from e
+    ok = isinstance(data, dict) and data.get("version") == 1 and all(
+        isinstance(data.get(k), list) and len(data[k]) <= 5000 and
+        all(isinstance(p, str) and len(p) <= 255 and PKG_RE.match(p) for p in data[k])
+        for k in ("disabled", "uninstalled"))
+    if not ok:
+        raise ValueError(t("preset.bad"))
+    return {"disabled": list(dict.fromkeys(data["disabled"])), "uninstalled": list(dict.fromkeys(data["uninstalled"]))}
+
+
+def apply_preset(serial, preset, step=None):
+    """Freeze/remove each package. Returns {"ok", "missing", "critical", "failed": [(pkg, out)]}. step(i, n)."""
+    known, extra = _pm(serial, "-u"), home_and_ime(serial)
+    done = (_pm(serial, "-d"), known - _pm(serial))  # already frozen / already removed: nothing to do
+    jobs = [(p, disable) for p in preset["disabled"]] + [(p, uninstall) for p in preset["uninstalled"]]
+    res = {"ok": [], "missing": [], "critical": [], "failed": []}
+    for i, (p, fn) in enumerate(jobs, 1):
+        if step:
+            step(i, len(jobs))
+        if p not in known:
+            res["missing"].append(p)
+        elif protected(p, extra):
+            res["critical"].append(p)
+        elif p in done[fn is uninstall]:  # same phone the preset was saved on: no "not installed" failure
+            res["ok"].append(p)
+        else:
+            ok, out = fn(serial, p)
+            log(f"{t('preset.title')} {p}: " + ("OK" if ok else t("fail", e=short(out))))
+            if ok:
+                res["ok"].append(p)
+            else:
+                res["failed"].append((p, out))
+    return res
+
+
+# --- this program's own cache ---
+def cache_dir(name):
+    """Folder of a cache this program fills itself ("images", "icons")."""
+    return os.path.join(data_dir(), "cache", name)
+
+
+def own_cache():
+    """[(key, path, bytes)]: image and icon caches, the log file, the update cache."""
+    d = data_dir()
+    items = [("images", cache_dir("images")), ("icons", cache_dir("icons")),
+             ("log", os.path.join(d, "adb-manager.log")), ("update", os.path.join(d, "update-cache"))]
+    return [(k, p, _size(p)) for k, p in items]
+
+
+def _size(path):
+    if os.path.isfile(path):
+        return os.path.getsize(path)
+    return sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(path) for f in fs
+               if os.path.isfile(os.path.join(r, f)))
+
+
+def clear_own_cache():
+    """Delete the caches, empty the log (truncate: it stays open for appends). Returns freed bytes."""
+    before = sum(n for _, _, n in own_cache())
+    for key, path, _ in own_cache():
+        if key == "log":
+            open(path, "w").close()
+        elif os.path.isdir(path):
+            shutil.rmtree(path, ignore_errors=True)
+    return before - sum(n for _, _, n in own_cache())
+
+
+# --- device picture (English Wikipedia) ---
+UA = f"adb-manager/{VERSION} (https://github.com/{REPO})"  # Wikimedia answers 429 to clients without a contact
+WIKI = "https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch={}&gsrlimit=1" \
+       "&prop=pageimages&piprop=thumbnail&pithumbsize=300"
+
+
+def device_name(props):
+    """"Samsung Galaxy A52": brand + market name (else model); the brand once."""
+    brand = props.get("ro.product.brand") or props.get("ro.product.manufacturer") or ""
+    model = (props.get("ro.product.marketname") or props.get("ro.product.model") or "").strip()
+    if not model:
+        return ""
+    makers = {brand.lower(), (props.get("ro.product.manufacturer") or "").lower()} - {""}
+    if any(model.lower().startswith(m + " ") for m in makers) or not brand:
+        return model
+    return brand[:1].upper() + brand[1:] + " " + model
+
+
+def wiki_match(name, title, file):
+    """Owner's strict rule: page title is the name (brand may be missing) and the file names the model."""
+    low, title = name.lower(), title.lower().replace("_", " ")
+    rest = low.split(" ", 1)[1] if " " in low else low
+    tokens = [w for w in low.split() if any(ch.isdigit() for ch in w)]
+    return title in (low, rest) and any(w in file.lower().replace("_", " ") for w in tokens)
+
+
+def _get(url, limit):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return r.read(limit)
+
+
+def to_png(src, dst):
+    """JPEG -> PNG (Tk reads no JPEG). Windows only, via .NET System.Drawing; False elsewhere or on failure."""
+    # shortcut: needs Windows PowerShell + System.Drawing (every Windows 10/11 has them), add a decoder if that fails
+    if not WIN:
+        return False
+    # paths go in env vars: PowerShell also takes the typographic quotes (’ in a user name) as string ends
+    ps = ("Add-Type -AssemblyName System.Drawing; $i = [System.Drawing.Image]::FromFile($env:ADBM_SRC); "
+          "$i.Save($env:ADBM_DST, [System.Drawing.Imaging.ImageFormat]::Png); $i.Dispose()")
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
+                       timeout=30, creationflags=NO_WINDOW, env=dict(os.environ, ADBM_SRC=src, ADBM_DST=dst))
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return os.path.isfile(dst)
+
+
+def device_image(serial):
+    """("ok", png path) | ("none", None) | ("offline", None) | ("error", None). Asks Wikipedia once per model:
+    a picture or a "none" marker stays in the images cache; no answer (offline, error) leaves no marker."""
+    name = device_name(getprop(serial))
+    if not name:
+        return "none", None
+    d = cache_dir("images")
+    base = os.path.join(d, re.sub(r"[^\w.-]+", "_", name.lower()))
+    if os.path.isfile(base + ".png"):
+        return "ok", base + ".png"
+    if os.path.isfile(base + ".none"):
+        return "none", None
+    try:
+        data = json.loads(_get(WIKI.format(urllib.parse.quote(name)), 1_000_000))
+        page = next(iter(((data.get("query") or {}).get("pages") or {}).values()), {})
+        src = str((page.get("thumbnail") or {}).get("source") or "")
+        url = urllib.parse.urlsplit(src)
+        file = urllib.parse.unquote(url.path.rsplit("/", 1)[-1])
+        ext = os.path.splitext(file)[1].lower()
+        img = None
+        if url.scheme == "https" and url.hostname == "upload.wikimedia.org" and \
+                wiki_match(name, str(page.get("title", "")), file) and ext in (".png", ".gif", ".jpg", ".jpeg"):
+            img = _get(src, 5_000_000)
+    except urllib.error.HTTPError:  # 429 and friends: not an answer about this model
+        return "error", None
+    except OSError:  # no internet, DNS, timeout
+        return "offline", None
+    except (ValueError, AttributeError, TypeError):  # not the JSON we expect
+        return "error", None
+    os.makedirs(d, exist_ok=True)
+    if img:
+        tmp = base + ".tmp" + ext
+        with open(tmp, "wb") as f:
+            f.write(img)
+        if ext in (".png", ".gif"):  # Tk reads GIF from any file name
+            os.replace(tmp, base + ".png")
+            return "ok", base + ".png"
+        done = to_png(tmp, base + ".png")
+        os.remove(tmp)
+        if done:
+            return "ok", base + ".png"
+        if WIN:  # conversion broke here: try again next time
+            return "error", None
+    open(base + ".none", "w").close()
+    return "none", None
+
+
+# --- helper app: app labels and icons (android-helper/CONTRACT.md) ---
+HELPER_FILES = f"/sdcard/Android/data/{HELPER}/files"
+
+
+def helper_apk():
+    return os.path.join(base_dir(), "helper", "adb-helper.apk")
+
+
+def helper_install(serial):
+    """Put the helper on the phone if it is not there. Returns (ok, adb output or "missing": no APK on this PC)."""
+    # shortcut: an installed helper is never updated; compare versionCode once the contract changes
+    if HELPER in _pm(serial, HELPER):
+        return True, ""
+    apk = helper_apk()
+    if not os.path.isfile(apk):
+        return False, "missing"
+    ok, out = install_apk(serial, apk)
+    if not ok and ("INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out or "signatures do not match" in out.lower()):
+        run(["-s", serial, "uninstall", HELPER], timeout=60)  # each build signs with a new key: old one must go
+        ok, out = install_apk(serial, apk)
+    log(t("helper.install") + ": " + ("OK" if ok else t("fail", e=short(out))))
+    return ok, out
+
+
+def helper_dump(serial, dest, wait=60):
+    """Run the helper, pull its files into dest. Returns read_index(dest), or None if it gave nothing."""
+    run(["-s", serial, "shell", "rm", "-f", HELPER_FILES + "/index.json"], timeout=15)
+    ok, out = _act(serial, "shell", "am", "start", "-W", "-n", HELPER + "/.Dump", timeout=60)
+    if not ok:
+        return None
+    for i in range(wait):
+        ok, out = run(["-s", serial, "shell", "ls", HELPER_FILES + "/index.json"], timeout=15)
+        if ok and "No such" not in out:
+            break
+        time.sleep(1)
+    else:
+        return None
+    shutil.rmtree(dest, ignore_errors=True)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    ok, out = run(["-s", serial, "pull", HELPER_FILES, dest], timeout=300)  # dest missing: the folder becomes dest
+    return read_index(dest) if ok else None
+
+
+def read_index(folder):
+    """({pkg: label}, {pkg: icon path}) from the helper's index.json; anything odd is dropped (the phone wrote it)."""
+    try:
+        path = os.path.join(folder, "index.json")
+        if os.path.getsize(path) > 5_000_000:
+            return None
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    apps = data.get("apps") if isinstance(data, dict) and data.get("version") == 1 else None
+    if not isinstance(apps, dict):
+        return None
+    # a package name is a plain file name here, never a path
+    good = [p for p in apps if isinstance(p, str) and len(p) <= 255 and p.isascii() and PKG_RE.match(p)]
+    labels = {p: " ".join(apps[p].split())[:100] for p in good if isinstance(apps[p], str) and apps[p].strip()}
+    icons = {p: os.path.join(folder, p + ".png") for p in good if os.path.isfile(os.path.join(folder, p + ".png"))}
+    return labels, icons
 
 
 # --- files ---
@@ -452,6 +812,23 @@ def check_update(current=VERSION):
         return "offline"
     except Exception:  # bad JSON
         return "error"
+
+
+def missing_parts(base=None):
+    """Folders the installer ships but an exe-only update (1.2.0 updater) leaves out."""
+    b = base or base_dir()
+    return [p for p in ("scrcpy", "helper") if not os.path.isdir(os.path.join(b, p))]
+
+
+def run_setup(version=VERSION):
+    """Download this version's installer and start it into the current folder; the app must then exit."""
+    url = f"https://github.com/{REPO}/releases/download/v{version}/adb-manager-setup.exe"
+    path = os.path.join(data_dir(), "update-cache", "adb-manager-setup.exe")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with updater._open(url, timeout=300) as r, open(path, "wb") as f:  # _open: only GitHub hosts, https
+        shutil.copyfileobj(r, f)
+    subprocess.Popen([path, "/DIR=" + base_dir()], close_fds=True)
+    log(t("parts.log", v=version))
 
 
 def download_update(url):

@@ -3,6 +3,29 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### Qo'shildi
+- Yuqori panelda ulanish turi: "Подключено · USB" yoki "· Wi‑Fi" (IP:port va mDNS `._adb-tls-connect._tcp` seriyalari Wi‑Fi hisoblanadi).
+- "Приложения": **Очистить кэш** — tanlangan ilovaning tashqi keshi (`/sdcard/Android/data/<paket>/cache`) tozalanadi va bo'shagan hajm ko'rsatiladi; ilova tanlanmaganda tugma o'chiq. `pm clear` ishlatilmaydi (test tekshiradi).
+- "Приложения": **Обновить данные** — ro'yxat, versiya va hajmlar darhol qayta o'qiladi.
+- "Приложения": **Мастер отключения** ("Поиск и отключение нежелательных приложений") — 4 daraja (Базовый, Безопасный, Средний, Максимальный), telefonda bor va yoqilgan ilovalar belgilanadi va muzlatiladi (`pm disable-user`), natija hisoboti. Muhim ilovalar (telefon, SystemUI, joriy launcher va klaviatura, sozlamalar, SIM menyusi, provayderlar, Google Play xizmatlari, WebView va h.k.) dastur ichida tekshirib chiqarib tashlanadi.
+- "Приложения": **Сохранить пресет** / **Загрузить пресет** — muzlatilgan va o'chirilgan ilovalar JSON faylga saqlanadi; yuklashda fayl tekshiriladi, xulosa va **Применить**, telefonda yo'q va muhim ilovalar o'tkazib yuboriladi, oxirida hisobot.
+- "Инструменты → Процессы": ishlayotgan jarayonlar (Пользовательские / Системные), **Остановить** (`am force-stop`), **Обновить данные**, Ctrl+K qidiruv. Paketsiz jarayonlar va muhim ilovalar to'xtatilmaydi, boshqa tizim ilovalari uchun ogohlantirish.
+- "Инструменты → Дополнительно": **Сброс до заводских…** — jiddiy ogohlantirish, `СБРОС` so'zini yozish shart; root'siz adb tiklay olmagani uchun telefondagi tiklash ekrani (topilmasa sozlamalar) ochiladi va qayerni bosish aytiladi.
+- "Обзор": telefon rasmi ingliz Wikipedia'sidan (brend + model nomi). Qat'iy moslik: sahifa nomi model nomiga teng va rasm fayli nomida model raqami bo'lishi shart, aks holda "Изображение не найдено". Har bir model bir marta so'raladi (rasm yoki "topilmadi" belgisi keshda qoladi); internet bo'lmasa belgi yozilmaydi va "Нет изображения: нет подключения к интернету" chiqadi. JPEG Windows'da PowerShell (System.Drawing) bilan PNG'ga o'giriladi.
+- "Приложения": ilovalarning haqiqiy nomi va belgisi yordamchi ilova (ADB Helper) orqali. Telefon ulanganda yordamchi o'zi o'rnatiladi (imzo mos kelmasa o'chirib qayta o'rnatiladi), natija `index.json` tekshirilib o'qiladi, belgilar dastur keshida saqlanadi. APK topilmasa yoki o'rnatilmasa, bir marta qo'lda o'rnatish yo'riqnomasi (APK papkasi bilan) chiqadi; ro'yxat belgilarsiz ham ishlaydi.
+- scrcpy v5.0.1 (Apache-2.0) dastur bilan birga keladi (`scrcpy\` papkasi, `LICENSE.txt` va `NOTICE.txt` bilan): CI uni SHA-256 bilan tekshirib yuklaydi, scrcpy'ning o'z adb'si olib tashlanadi va scrcpy dasturning adb'sini ishlatadi.
+- "Настройки → Кэш": dastur keshi (rasmlar, ilova belgilari, jurnal, yangilanish yuklamalari) hajmi va bitta tugma bilan tozalash (jurnal fayli bo'shatiladi); dastur o'chirilganda (uninstall) `cache` papkasi ham o'chadi.
+- 1.2.0 dan dastur ichida yangilanganda faqat exe almashadi va `scrcpy\`, `helper\` papkalari bo'lmaydi: shunda dastur bir marta (har versiyada) shu versiyaning o'rnatuvchisini yuklab, joriy papkaga ishga tushirishni taklif qiladi (sozlamalar saqlanadi).
+### O'zgardi
+- Yangilash tugmasi endi **↻ Найти телефон** (kichik oynada faqat ↻ va sichqoncha ustida nomi): yangi ulangan telefonni dasturni qayta ochmasdan topadi.
+- Bir nechta APK tanlanganda: "split APK"mi, alohida ilovalarmi yoki bekor qilish so'raladi; alohida ilovalar navbat bilan o'rnatiladi, holat qatorida "i/N" va oxirida har bir fayl bo'yicha OK/xato hisoboti.
+- "Инструменты" vkladkasi "Информация" endi "Инфо" (beshta vkladka 700 px oynaga sig'ishi uchun).
+### Olib tashlandi
+- Ekran o'lchamini o'zgartirish (`wm size`) to'liq olib tashlandi.
+### Sinalmagan
+- Zavod sozlamalari ekranini ochish, ilova keshini tozalash va jarayonni to'xtatish haqiqiy telefonda sinalmagan (faqat fakeadb bilan).
+- Windows'da sinalmagan: o'rnatuvchini yuklab joriy papkaga (`/DIR=`) ishga tushirish.
+- Telefonda sinalmagan: yordamchi ilova (o'rnatish, ishga tushirish, `Android/data`dan `adb pull`), scrcpy (birga keladigan papkadan ishga tushishi), telefon rasmi (Windows'da JPEG'ni PNG'ga o'girish ham sinalmagan; faqat soxta tarmoq bilan testlar).
 
 ## [1.2.0] - 2026-12-08
 ### Qo'shildi

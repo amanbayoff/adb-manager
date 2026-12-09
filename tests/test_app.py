@@ -1,4 +1,5 @@
 """GUI smoke tests with a fake adb. Skipped when there is no display (Linux: run under xvfb-run)."""
+import http.client
 import json
 import os
 import sys
@@ -47,6 +48,7 @@ def gui(monkeypatch, tmp_path):
     monkeypatch.setattr(app.threading, "Thread", SyncThread)
     answers = []
     monkeypatch.setattr(app.messagebox, "askyesno", lambda t, m, **k: asks.append(t) or answers.pop(0))
+    monkeypatch.setattr(app.messagebox, "askyesnocancel", lambda t, m, **k: asks.append(t) or answers.pop(0))
     monkeypatch.setattr(app.messagebox, "showinfo", lambda *a, **k: infos.append(a))
     monkeypatch.setattr(app.messagebox, "showerror", lambda *a, **k: infos.append(("error",) + a))
     monkeypatch.setattr(app.messagebox, "showwarning", lambda *a, **k: infos.append(("warning",) + a))
@@ -57,6 +59,7 @@ def gui(monkeypatch, tmp_path):
     pump(a)
     yield a
     root.destroy()
+    app.i18n.LANG = "ru"  # a test that switched the language must not change the next ones
 
 
 def pump(a):
@@ -68,7 +71,7 @@ def pump(a):
 def test_smoke_list_search_uninstall_theme(gui):
     t = gui.t
     assert gui.serial() == "S" and gui.status.cget("text") == "Подключено."
-    assert gui.dev.get() == "Pixel 7 • S" and gui.state_lbl.cget("text") == "● Подключено"
+    assert gui.dev.get() == "Pixel 7 • S" and gui.state_lbl.cget("text") == "● Подключено · USB"
     assert gui.tree.set("com.user.app", "name") == "User" and gui.tree.set("com.user.app", "pkg") == "com.user.app"
     assert gui.tree.get_children() == ("com.user.app",)
     gui.kindv.set("all")
@@ -245,7 +248,12 @@ def test_device_labels_russian(gui):
     assert list(gui.dev["values"]) == ["Pixel 7 • S", "X9", "Y"]
     gui.dev.current(1)
     gui.on_device()
-    assert gui.state_lbl.cget("text") == "● Нет разрешения"
+    assert gui.state_lbl.cget("text") == "● Нет разрешения · USB"
+    gui.show_devices([("192.168.1.5:5555", "device", "Pixel 7"), ("adb-X._adb-tls-connect._tcp", "device", "")])
+    assert gui.state_lbl.cget("text") == "● Подключено · Wi‑Fi"
+    gui.dev.current(1)
+    gui.on_device()
+    assert gui.state_lbl.cget("text") == "● Подключено · Wi‑Fi"
 
 
 def test_selection_and_scroll_kept_after_reload(gui):
@@ -260,15 +268,36 @@ def test_selection_and_scroll_kept_after_reload(gui):
 
 
 def test_install_multiple_split(gui, monkeypatch):
+    t = gui.t
     monkeypatch.setattr(app.filedialog, "askopenfilenames", lambda **k: ("/x/Мои файлы/base.apk", "/x/split_a.apk"))
-    ask_log(monkeypatch, True)
+    t["answers"][:] = [True]
     gui.install()
     pump(gui)
-    assert ["-s", "S", "install-multiple", "-r", "/x/Мои файлы/base.apk", "/x/split_a.apk"] in gui.t["calls"]
-    ask_log(monkeypatch, False)
+    assert ["-s", "S", "install-multiple", "-r", "/x/Мои файлы/base.apk", "/x/split_a.apk"] in t["calls"]
+    assert not t["infos"]  # one app: no per-file report
+    n = len(t["calls"])
+    t["answers"][:] = [None]  # cancel: nothing is installed
     gui.install()
     pump(gui)
-    assert ["-s", "S", "install", "-r", "/x/split_a.apk"] in gui.t["calls"]
+    assert not [c for c in t["calls"][n:] if "install" in c or "install-multiple" in c]
+
+
+def test_install_separate_apps_progress_and_report(gui, monkeypatch):
+    t = gui.t
+    monkeypatch.setattr(app.filedialog, "askopenfilenames", lambda **k: ("/x/a.apk", "/x/b.apk", "/x/c.apk"))
+    t["table"]["-s S install -r /x/b.apk"] = (False, "adb: failed to install /x/b.apk: Failure [INSTALL_FAILED_OLDER_SDK]")
+    shown = []
+    monkeypatch.setattr(gui.status, "config", lambda *a, **k: shown.append(a[0]["text"] if a else k.get("text")))
+    t["answers"][:] = [False]
+    gui.install()
+    pump(gui)
+    order = [c[-1] for c in t["calls"] if c[2:3] == ["install"]]
+    assert order == ["/x/a.apk", "/x/b.apk", "/x/c.apk"]  # one after another
+    assert "Установка APK 2/3: b.apk" in shown
+    kind, title, msg = t["infos"][-1]
+    assert kind == "error" and "Установлено 2 из 3." in msg
+    assert "✓ a.apk" in msg and "✓ c.apk" in msg and "✗ b.apk: " in msg and "INSTALL_FAILED_OLDER_SDK" in msg
+    assert len(t["infos"]) == 1  # not a second error box from report()
 
 
 def test_backup_reports_split_files(gui, monkeypatch, tmp_path):
@@ -422,22 +451,14 @@ def test_state_colors_and_light_contrast(gui):
     assert gui.style.lookup("Link.TLabel", "foreground") == app.ACCENTS[3]
 
 
-def test_tools_info_and_size(gui):
+def test_tools_info(gui):
     t = gui.t
     t["table"]["-s S shell getprop"] = (True, "[ro.product.model]: [Pixel 7]\n")
-    t["table"]["-s S shell wm size"] = (True, "Physical size: 1080x2400")
     gui.show("tools")
     gui.load_info()  # the overview (start page) already loaded it with the default table
     pump(gui)
-    assert "Модель: Pixel 7" in gui.info.cget("text") and gui.size.get() == "1080x2400"
-    gui.set_size("abc")
-    assert t["infos"][-1][0] == "Размер экрана" and ["-s", "S", "shell", "wm", "size", "abc"] not in t["calls"]
-    t["answers"][:] = [False, True]
-    gui.set_size("720x1280")  # "no": nothing runs
-    gui.set_size("720x1280")
-    pump(gui)
-    assert t["calls"].count(["-s", "S", "shell", "wm", "size", "720x1280"]) == 1
-    assert "Размер экрана 720x1280: OK" in gui.logbox.get("1.0", "end")
+    assert "Модель: Pixel 7" in gui.info.cget("text")
+    assert not [c for c in t["calls"] if "wm" in c]  # screen size is gone
 
 
 def test_tools_reboot_confirm_and_keys(gui):
@@ -490,14 +511,6 @@ def test_record_cancel_save_runs_as_task(gui, monkeypatch):
     gui.record()
     pump(gui)
     assert stopped == [None] and "Запись экрана: OK" in gui.logbox.get("1.0", "end")
-
-
-def test_size_accepts_cyrillic_x(gui):
-    t = gui.t
-    t["answers"][:] = [True]
-    gui.set_size("720Х1280")  # Russian layout
-    pump(gui)
-    assert ["-s", "S", "shell", "wm", "size", "720x1280"] in t["calls"]
 
 
 def test_tools_info_follows_device_change(gui):
@@ -860,7 +873,7 @@ def test_language_switch_rebuilds_and_keeps_state(gui):
     try:
         assert json.load(open(app.SETTINGS))["lang"] == "uz" and app.i18n.LANG == "uz"
         assert gui.nav["apps"][2].cget("text") == "Ilovalar" and gui.page == "settings"
-        assert gui.serial() == "S" and gui.state_lbl.cget("text") == "● Ulangan" and gui.addr.get() == "1.2.3.4"
+        assert gui.serial() == "S" and gui.state_lbl.cget("text") == "● Ulangan · USB" and gui.addr.get() == "1.2.3.4"
         assert gui.kindv.get() == "all" and gui.tabs["all"].cget("text") == "Hammasi" and len(gui.tree.get_children()) == 4
         assert gui.tree.set("com.gone", "state") == "O'chirilgan"
         assert "Sozlamalar saqlandi." in gui.logbox.get("1.0", "end")  # log kept, new lines in Uzbek
@@ -932,7 +945,7 @@ def test_devices_page_lists_and_switches(gui):
     assert gui.dtree.get_children() == ("S", "T") and gui.dtree.set("T", "state") == "нет разрешения"
     gui.dtree.selection_set("T")
     pump(gui)
-    assert gui.dev.current() == 1 and gui.state_lbl.cget("text") == "● Нет разрешения"
+    assert gui.dev.current() == 1 and gui.state_lbl.cget("text") == "● Нет разрешения · USB"
     assert gui.adb_lbl.cget("text") == "● Готов к подключению"  # T is not authorized
     gui.dtree.selection_set("S")
     pump(gui)
@@ -1254,7 +1267,7 @@ def test_tools_tabs_wake_cache_dump_and_journal_logcat(gui, monkeypatch, tmp_pat
     t = gui.t
     gui.show("tools")
     tabs = [gui.tools_nb.tab(i, "text") for i in gui.tools_nb.tabs()]
-    assert tabs == ["Основные", "Дополнительно", "Информация", "Терминал"]
+    assert tabs == ["Основные", "Дополнительно", "Инфо", "Терминал", "Процессы"]
     gui.cmd.insert(0, "getprop x")
     gui.wake()
     pump(gui)
@@ -1406,3 +1419,304 @@ def test_reset_keeps_language_and_quiet_autostart_log(gui, monkeypatch):
     gui.save_settings()
     pump(gui)
     assert "o'chirildi" not in gui.logbox.get("1.0", "end") and "выключен" not in gui.logbox.get("1.0", "end")
+
+
+def test_find_phone_button_picks_up_new_phone(gui):
+    t = gui.t
+    t["table"]["devices -l"] = (True, "List of devices attached\n\n")
+    gui.refresh()
+    pump(gui)
+    assert gui.serial() is None and gui.state_lbl.cget("text") == "● Нет устройства"
+    t["table"]["devices -l"] = TABLE["devices -l"]  # the phone is plugged in: no restart needed
+    find = next(b for b in gui.btns if b.cget("text").startswith("↻") and b.cget("command") and
+                str(b.cget("command")).endswith("refresh"))
+    find.invoke()
+    pump(gui)
+    assert gui.serial() == "S" and gui.tree.get_children() == ("com.user.app",)
+    gui.root.geometry("920x640")
+    pump(gui)
+    assert find.cget("text") == "↻ Найти телефон"
+
+
+def test_app_cache_button_needs_selection_and_reports(gui):
+    t = gui.t
+    gui.show("apps")
+    pump(gui)
+    assert gui.acache_btn.instate(["disabled"])
+    gui.tree.selection_set("com.user.app")
+    pump(gui)
+    assert gui.acache_btn.instate(["!disabled"])
+    gui.task(lambda: None)  # a finished task must not turn it on without a selection
+    gui.tree.selection_set(())
+    pump(gui)
+    gui.task(lambda: None)
+    pump(gui)
+    assert gui.acache_btn.instate(["disabled"])
+    d = "/sdcard/Android/data/com.user.app/cache"
+    du = iter(["10244\t" + d, "4\t" + d])
+    real = core.run
+    core.run = lambda args, adb=None, timeout=120: t["calls"].append(args) or (
+        (True, next(du)) if args[-1].startswith("du ") else real(args))
+    try:
+        gui.tree.selection_set("com.user.app")
+        t["answers"][:] = [True]
+        gui.clear_app_cache()
+        pump(gui)
+    finally:
+        core.run = real
+    assert ["-s", "S", "shell", f"rm -rf {d}/* {d}/.[!.]*"] in t["calls"]
+    assert "освобождено 10.5 МБ" in t["infos"][-1][1] and "root" in t["infos"][-1][1]
+    assert "Очистка кэша приложения com.user.app: OK, 10.5 МБ" in gui.logbox.get("1.0", "end")
+    t["table"]["-s S shell du -sk " + d] = (False, f"du: {d}: No such file or directory")
+    t["answers"][:] = [True]
+    gui.clear_app_cache()
+    pump(gui)
+    assert "внешний кэш не найден или недоступен" in t["infos"][-1][1]
+    assert not [c for c in t["calls"] if "clear" in c]  # never pm clear
+
+
+def test_factory_reset_needs_typed_word(gui):
+    t = gui.t
+    gui.factory_reset()
+    pump(gui)
+    w = [x for x in gui.root.winfo_children() if isinstance(x, app.tk.Toplevel)][-1]
+    go = next(b for b in walk(w) if b.winfo_class() == "TButton" and b.cget("text") == "Открыть экран сброса")
+    entry = next(e for e in walk(w) if e.winfo_class() == "TEntry")
+    assert go.instate(["disabled"]) and "СБРОС" in " ".join(x.cget("text") for x in walk(w) if x.winfo_class() == "TLabel")
+    entry.insert(0, "сбро")
+    assert go.instate(["disabled"])
+    gui.task(lambda: None)  # a task elsewhere must not turn it on
+    pump(gui)
+    assert go.instate(["disabled"])
+    entry.insert("end", "с")  # lower case is fine
+    assert go.instate(["!disabled"])
+    for c in core.RESET_SCREENS[:2]:
+        t["table"]["-s S shell am start -n '" + c + "'"] = (True, "Error: Activity class {x} does not exist.")
+    go.invoke()
+    pump(gui)
+    assert not w.winfo_exists()
+    assert ["-s", "S", "shell", "am start -n '" + core.RESET_SCREENS[2] + "'"] in t["calls"]
+    assert "Удалить все данные" in t["infos"][-1][1]
+    log = gui.logbox.get("1.0", "end")
+    assert "Открыто окно сброса" in log and "Сброс до заводских: экран на телефоне (reset): OK" in log
+
+
+def test_wizard_levels_marks_and_disable(gui):
+    t = gui.t
+    t["table"]["-s S shell pm list packages -e"] = (True, "package:com.miui.analytics\npackage:com.miui.weather2\n"
+                                                          "package:com.google.android.youtube\npackage:com.android.systemui")
+    gui.wizard()
+    pump(gui)
+    w, lvl, marks, found, apply, load = gui.wiz
+    assert found == [("com.miui.analytics", 1)] and marks == {"com.miui.analytics"}
+    lvl.set(4)
+    load()
+    pump(gui)
+    assert [p for p, _ in found] == ["com.miui.analytics", "com.miui.weather2", "com.google.android.youtube"]
+    assert not marks  # maximum: the user picks
+    apply()
+    assert "Отметьте" in t["infos"][-1][1] and not [c for c in t["calls"] if "disable-user" in c]
+    marks.update({"com.miui.weather2", "com.google.android.youtube"})
+    t["answers"][:] = [False]
+    apply()
+    assert not [c for c in t["calls"] if "disable-user" in c]
+    t["answers"][:] = [True]
+    apply()
+    pump(gui)
+    assert ["-s", "S", "shell", "pm", "disable-user", "--user", "0", "com.miui.weather2"] in t["calls"]
+    assert ["-s", "S", "shell", "pm", "disable-user", "--user", "0", "com.google.android.youtube"] in t["calls"]
+    assert "успешно 2 из 2" in t["infos"][-1][1]
+    assert "Мастер отключения com.miui.weather2: OK" in gui.logbox.get("1.0", "end")
+    w.destroy()
+    gui.task(lambda: None)  # its buttons left self.btns with it
+    pump(gui)
+
+
+PS = ("USER PID RSS NAME\nroot 1 4000 init\nsystem 900 200000 system_server\nu0_a1 2000 80000 com.user.app:push\n"
+      "u0_a2 2001 60000 com.android.systemui\nu0_a3 2002 50000 com.vendor.bloat\n")
+
+
+def test_process_manager(gui, monkeypatch):
+    t = gui.t
+    t["table"]["-s S shell ps -A -o USER,PID,RSS,NAME"] = (True, PS)
+    t["table"]["-s S shell pm list packages -3"] = (True, "package:com.user.app")
+    gui.show("tools")
+    gui.tools_nb.select(4)
+    pump(gui)
+    assert gui.procs_for == "S"
+    assert gui.ptree.item("#user", "text") == "Пользовательские (1)" and gui.ptree.item("#sys", "text") == "Системные (4)"
+    assert gui.ptree.parent("2000") == "#user" and gui.ptree.set("2000", "mem") == "81.9 МБ"
+    assert "native" in gui.ptree.item("1", "tags") and "crit" in gui.ptree.item("2001", "tags")
+    gui.ptree.selection_set("1")  # native: cannot be stopped
+    pump(gui)
+    assert gui.stop_btn.instate(["disabled"]) and "root" in gui.proc_note.cget("text")
+    gui.ptree.selection_set(("2001", "2000"))  # critical one skipped with a message, the user app asked normally
+    pump(gui)
+    assert gui.stop_btn.instate(["!disabled"])
+    t["answers"][:] = [True]
+    gui.stop_procs()
+    pump(gui)
+    assert "com.android.systemui" in t["infos"][0][1] and t["asks"][-1] == "Остановка"
+    assert ["-s", "S", "shell", "am", "force-stop", "com.user.app"] in t["calls"]
+    assert not [c for c in t["calls"] if c[-1] == "com.android.systemui" and "force-stop" in c]
+    assert "Остановка com.user.app: OK" in gui.logbox.get("1.0", "end")
+    gui.ptree.selection_set("2002")  # other system app: strong warning, "no" stops nothing
+    t["answers"][:] = [False]
+    n = len(t["calls"])
+    gui.stop_procs()
+    assert "ВНИМАНИЕ" in t["asks"][-1] and len(t["calls"]) == n
+    gui.q.set("SERVER")  # Ctrl+K search filters the process list here
+    assert gui.page == "tools" and gui.ptree.get_children("#sys") == ("900",) and not gui.ptree.get_children("#user")
+    gui.q.set("")
+    t["table"]["-s S shell ps -A -o USER,PID,RSS,NAME"] = (True, PS.replace("u0_a3 2002 50000 com.vendor.bloat\n", ""))
+    next(b for b in gui.btns if b.cget("text") == "Обновить данные" and str(b.cget("command")).endswith("load_procs")).invoke()
+    pump(gui)
+    assert not gui.ptree.exists("2002")
+
+
+def test_reload_apps_drops_cached_versions_and_sizes(gui):
+    gui.vers["S"] = {"com.user.app": "old"}
+    gui.sizes[("S", "com.user.app")] = 5
+    gui.t["table"]["-s S shell dumpsys package packages | grep -E 'Package \\[|versionName='"] = (
+        True, "Package [com.user.app] (x):\n    versionName=2.0")
+    gui.reload_apps()
+    pump(gui)
+    assert gui.tree.set("com.user.app", "ver") == "2.0" and ("S", "com.user.app") not in gui.sizes
+
+
+def test_presets_save_load_apply(gui, monkeypatch, tmp_path):
+    t = gui.t
+    t["table"][PM + " -d"] = (True, "package:com.vendor.bloat")
+    out = tmp_path / "p.json"
+    monkeypatch.setattr(app.filedialog, "asksaveasfilename", lambda **k: str(out))
+    gui.save_preset()
+    pump(gui)
+    assert json.loads(out.read_text(encoding="utf-8")) == {"version": 1, "disabled": ["com.vendor.bloat"],
+                                                           "uninstalled": ["com.gone"]}
+    bad = tmp_path / "bad.json"
+    bad.write_text('{"version": 1, "disabled": ["x; reboot"], "uninstalled": []}', encoding="utf-8")
+    monkeypatch.setattr(app.filedialog, "askopenfilename", lambda **k: str(bad))
+    gui.load_preset()
+    assert t["infos"][-1][0] == "error" and "не похож на пресет" in t["infos"][-1][2]
+    out.write_text(json.dumps({"version": 1, "disabled": ["com.user.app", "com.android.systemui", "com.nothere"],
+                               "uninstalled": ["com.vendor.bloat"]}), encoding="utf-8")
+    monkeypatch.setattr(app.filedialog, "askopenfilename", lambda **k: str(out))
+    gui.load_preset()
+    pump(gui)
+    w = [x for x in gui.root.winfo_children() if isinstance(x, app.tk.Toplevel)][-1]
+    assert "Отключить: 3" in " ".join(x.cget("text") for x in walk(w) if x.winfo_class() == "TLabel")
+    assert not [c for c in t["calls"] if "disable-user" in c]  # nothing before "Apply"
+    next(b for b in walk(w) if b.winfo_class() == "TButton" and b.cget("text") == "Применить").invoke()
+    pump(gui)
+    assert ["-s", "S", "shell", "pm", "disable-user", "--user", "0", "com.user.app"] in t["calls"]
+    assert ["-s", "S", "shell", "pm", "uninstall", "-k", "--user", "0", "com.vendor.bloat"] in t["calls"]
+    assert not [c for c in t["calls"] if "com.android.systemui" in c]
+    msg = t["infos"][-1][1]
+    assert "успешно 2, нет на телефоне 1, пропущено важных 1, ошибок 0" in msg and "com.android.systemui" in msg
+
+
+def test_program_cache_in_settings(gui, monkeypatch, tmp_path):
+    t = gui.t
+    img = tmp_path / "cache" / "images"
+    img.mkdir(parents=True)
+    (img / "a.jpg").write_bytes(b"x" * 2_000_000)
+    gui.show("settings")
+    gui.show_sub("cache")
+    pump(gui)
+    assert "Изображения: 2.0 МБ" in gui.own_lbl.cget("text") and str(tmp_path) in gui.own_lbl.cget("text")
+    t["answers"][:] = [False]
+    gui.clear_own()
+    assert img.exists()
+    t["answers"][:] = [True]
+    gui.clear_own()
+    assert not img.exists() and "Освобождено: 2.0 МБ" in t["infos"][-1][1]
+    assert "Изображения: 0 Б" in gui.own_lbl.cget("text")
+    assert "Кэш программы очищен" in (tmp_path / "adb-manager.log").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("lang", ["ru", "uz"])
+def test_tools_tabs_fit_at_min_size(gui, lang):
+    gui.cfg.update(lang=lang, font_size=app.LIMITS["font_size"][1])
+    gui.apply_settings()
+    gui.rebuild()
+    gui.root.geometry("700x480")
+    gui.show("tools")
+    pump(gui)
+    nb = gui.tools_nb
+    assert nb.tk.call(nb, "identify", "tab", nb.winfo_width() - 3, 10) == ""  # the last tab ends inside
+
+
+def png(tmp, name, size):
+    path = str(tmp / name)
+    tk.PhotoImage(width=size, height=size).write(path, format="png")
+    return path
+
+
+def test_overview_picture_once_and_messages(gui, monkeypatch):
+    asked = []
+    big = png(gui.t["tmp"], "phone.png", 300)
+    monkeypatch.setattr(core, "device_image", lambda s: asked.append(s) or ("ok", big))
+    gui.pics.clear()
+    gui.show("overview")
+    gui.load_info()
+    pump(gui)
+    img = gui.ov["pic"].cget("image")
+    assert img and gui.ov["pic"].cget("text") == "" and asked == ["S"]
+    assert max(gui.root.tk.call("image", "width", img), gui.root.tk.call("image", "height", img)) <= app.PIC
+    gui.rebuild()  # new widgets, same session: not asked again
+    gui.load_info()
+    pump(gui)
+    assert gui.ov["pic"].cget("image") and asked == ["S"]
+    for what, text in (("offline", "Нет изображения: нет подключения к интернету"), ("none", "Изображение не найдено")):
+        gui.pics["S"] = (what, None)
+        gui.show_picture("S")
+        assert gui.ov["pic"].cget("text") == text and not gui.ov["pic"].cget("image")
+    gui.show_devices([])
+    assert gui.ov["pic"].cget("text") == "" and not gui.ov["pic"].cget("image")
+
+
+def test_helper_missing_apk_message_once_list_still_works(gui):
+    tops = [w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Значки приложений недоступны"]
+    assert len(tops) == 1  # the fixture's phone: no APK next to the program
+    text = " ".join(w.cget("text") for w in walk(tops[0]) if w.winfo_class() == "TLabel")
+    assert os.path.dirname(core.helper_apk()) in text and "без значков" in text and "adb-helper.apk" in text
+    assert gui.tree.get_children() == ("com.user.app",) and gui.tree.set("com.user.app", "name") == "User"
+    gui.helper.clear()
+    gui.refresh()
+    pump(gui)
+    assert len([w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel)]) == 1  # once per session
+
+
+def test_helper_labels_and_icons_in_list(gui, monkeypatch, tmp_path):
+    icon = png(tmp_path, "com.user.app.png", 96)
+    monkeypatch.setattr(core, "helper_install", lambda s: (True, ""))
+    monkeypatch.setattr(core, "helper_dump", lambda s, dest: ({"com.user.app": "Моё приложение"}, {"com.user.app": icon}))
+    gui.helper.clear()
+    gui.load_icons("S")
+    pump(gui)
+    assert gui.tree.set("com.user.app", "name") == "Моё приложение"
+    img = gui.tree.item("com.user.app", "image")[0]
+    assert gui.root.tk.call("image", "width", img) <= app.ICON + 1
+    gui.q.set("моё")  # search finds the helper's label
+    assert gui.tree.get_children() == ("com.user.app",)
+    gui.q.set("")
+    os.remove(icon)  # icons cache cleared: the image stays in memory, the list keeps working
+    gui.fill()
+    assert gui.tree.item("com.user.app", "image")
+
+
+def test_overview_picture_unexpected_error_shows_message(gui, monkeypatch):
+    def boom(s):
+        raise http.client.IncompleteRead(b"")  # cut-off download: not an OSError
+    monkeypatch.setattr(core, "device_image", boom)
+    gui.pics.clear()
+    gui.show("overview")
+    gui.load_picture("S")
+    pump(gui)
+    assert gui.pics["S"] == ("error", None)
+    assert gui.ov["pic"].cget("text") == "Нет изображения: сервер не ответил, попробуйте позже"
+
+
+def test_overview_picture_of_other_phone_not_shown(gui, monkeypatch):
+    gui.got_picture("OTHER", ("offline", None))
+    assert gui.ov["pic"].cget("text") != "Нет изображения: нет подключения к интернету"

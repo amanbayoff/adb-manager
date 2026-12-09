@@ -15,7 +15,19 @@ permissions:
   contents: write
 
 jobs:
+  helper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" > /dev/null
+      - run: android-helper/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adb-helper
+          path: android-helper/out/adb-helper.apk
+
   build:
+    needs: helper
     runs-on: windows-latest
     env:
       TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
@@ -38,6 +50,10 @@ jobs:
       - run: pyinstaller --onefile --windowed --name adb-manager --icon icon.ico --add-data "icon.png;." app.py
       - name: Delta update manifest (chunks + SHA-256 of the exe)
         run: python updater.py manifest dist/adb-manager.exe dist/adb-manager.exe.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: adb-helper
+          path: helper-apk
       - name: Package with platform-tools
         shell: pwsh
         run: |
@@ -45,6 +61,17 @@ jobs:
           Expand-Archive pt.zip -DestinationPath pt
           New-Item -ItemType Directory pkg | Out-Null
           Copy-Item dist/adb-manager.exe, LICENSE, pt/platform-tools/adb.exe, pt/platform-tools/AdbWinApi.dll, pt/platform-tools/AdbWinUsbApi.dll pkg/
+          New-Item -ItemType Directory pkg/helper | Out-Null
+          Copy-Item helper-apk/adb-helper.apk pkg/helper/
+          # scrcpy (Apache-2.0), pinned and hash-checked; its own adb is dropped: one adb (ours) via the ADB env var
+          $scr = "v5.0.1"
+          Invoke-WebRequest "https://github.com/Genymobile/scrcpy/releases/download/$scr/scrcpy-win64-$scr.zip" -OutFile scrcpy.zip
+          if ((Get-FileHash scrcpy.zip -Algorithm SHA256).Hash -ne "b12a2c4ee8be317422451fc7dcf8ee20a71b5ea7ef9ad73ddd825a25316227a5") { throw "scrcpy.zip SHA-256 mismatch" }
+          Expand-Archive scrcpy.zip -DestinationPath scrcpy-src
+          Move-Item scrcpy-src/scrcpy-win64-$scr pkg/scrcpy
+          Remove-Item pkg/scrcpy/adb.exe, pkg/scrcpy/AdbWinApi.dll, pkg/scrcpy/AdbWinUsbApi.dll
+          Copy-Item third_party/scrcpy-NOTICE.txt pkg/scrcpy/NOTICE.txt
+          if ((Test-Path pkg/scrcpy/scrcpy.exe, pkg/scrcpy/scrcpy-server, pkg/scrcpy/LICENSE.txt) -contains $false) { throw "scrcpy layout changed" }
           Compress-Archive pkg/* adb-manager-windows.zip
       - name: Installer (Inno Setup)
         shell: pwsh

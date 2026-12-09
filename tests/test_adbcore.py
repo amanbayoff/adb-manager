@@ -312,18 +312,13 @@ def test_screenshot_pulls_and_cleans(fake_run, tmp_path):
                      ["-s", "S", "shell", "rm", "-f", "/sdcard/adbm_screen.png"]]
 
 
-def test_reboot_key_wm_size(fake_run):
+def test_reboot_key(fake_run):
     table, calls = fake_run
     core.reboot("S")
     core.reboot("S", "recovery")
     core.key("S", 26)
     assert calls == [["-s", "S", "reboot"], ["-s", "S", "reboot", "recovery"],
                      ["-s", "S", "shell", "input", "keyevent", "26"]]
-    table["-s S shell wm size"] = (True, "Physical size: 1080x2400\nOverride size: 720x1600")
-    assert core.wm_size("S") == ("1080x2400", "720x1600")
-    assert core.wm_size("S", "1080x1920")[0] and core.wm_size("S", "reset")[0]
-    n = len(calls)
-    assert not core.wm_size("S", "1080x1920; reboot")[0] and len(calls) == n  # never reaches adb
 
 
 def test_record_stop(fake_run, tmp_path, monkeypatch):
@@ -438,3 +433,390 @@ def test_versions_and_apk_size(monkeypatch):
     assert core.apk_size("S", "com.a") == 1234 and core.apk_size("S", "com.none") is None
     out["dumpsys package packages | grep -E 'Package \\[|versionName='"] = (False, "error: closed")
     assert core.versions("S") == {}
+
+
+def test_conn_type():
+    assert core.conn_type("R58M123") == "USB" and core.conn_type("emulator-5554") == "USB"
+    assert core.conn_type("192.168.1.5:5555") == "Wi‑Fi"
+    assert core.conn_type("adb-R58M123-AbCd._adb-tls-connect._tcp") == "Wi‑Fi"
+
+
+def test_no_screen_size_and_no_pm_clear_in_code():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("adbcore.py", "app.py"):
+        src = open(os.path.join(root, name), encoding="utf-8").read()
+        assert "pm clear" not in src and '"pm", "clear"' not in src, name  # wipes app data, never use
+        assert "wm size" not in src and '"wm", "size"' not in src, name
+
+
+def test_open_reset_tries_screens_then_settings(fake_run):
+    table, calls = fake_run
+    bad = "Error type 3\nError: Activity class {x} does not exist."
+    for c in core.RESET_SCREENS:
+        table["-s S shell am start -n '" + c + "'"] = (True, bad)
+    assert core.open_reset("S") == (True, "settings")
+    assert calls[-1] == ["-s", "S", "shell", "am", "start", "-a", "android.settings.SETTINGS"]
+    assert all("$" in c[-1] and c[-1].count("'") == 2 for c in calls[:-1])  # $ quoted for the phone's shell
+    table["-s S shell am start -n '" + core.RESET_SCREENS[1] + "'"] = (True, "Starting: Intent { cmp=x }")
+    calls.clear()
+    assert core.open_reset("S") == (True, "reset") and len(calls) == 2
+    table["-s S shell am start -n '" + core.RESET_SCREENS[0] + "'"] = (False, "adb: device 'S' not found")
+    assert core.open_reset("S")[0] is False
+
+
+HOME = "-s S shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+IME = "-s S shell settings get secure default_input_method"
+
+
+@pytest.mark.parametrize("pkg", ["com.android.systemui", "com.android.phone", "com.google.android.dialer",
+                                 "com.android.stk", "com.android.stk2", "com.android.providers.contacts",
+                                 "com.google.android.packageinstaller", "com.android.permissioncontroller", "android",
+                                 "com.android.bluetooth", "com.android.nfc", "com.google.android.gms",
+                                 "com.google.android.webview", "io.github.amanbayoff.adbhelper", "com.miui.home.launcher",
+                                 "com.sec.android.app.launcher", "com.samsung.android.honeyboard.keyboard",
+                                 "com.android.settings", "com.samsung.android.app.settings",
+                                 "com.android.server.telecom", "com.vendor.inputmethod.x"])
+def test_protected(pkg):
+    assert core.protected(pkg)
+
+
+def test_protected_uses_this_phones_launcher_and_keyboard(fake_run):
+    table, _ = fake_run
+    table[HOME] = (True, "priority=0 preferredOrder=0 match=0x108000\ncom.miui.home/.launcher.Launcher")
+    table[IME] = (True, "com.touchtype.swiftkey/com.touchtype.KeyboardService")
+    extra = core.home_and_ime("S")
+    assert extra == {"com.miui.home", "com.touchtype.swiftkey"}
+    assert core.protected("com.miui.home", extra) and not core.protected("com.miui.home")
+    assert not core.protected("com.miui.analytics", extra) and not core.protected("com.google.android.youtube", extra)
+
+
+def test_debloat_lists_never_hold_protected_and_levels_add_up(fake_run):
+    table, _ = fake_run
+    for lst in core.DEBLOAT:
+        assert not [p for p in lst if core.protected(p)]
+    flat = [p for lst in core.DEBLOAT for p in lst]
+    assert len(flat) == len(set(flat))
+    table["-s S shell pm list packages -e"] = (True, "package:com.miui.analytics\npackage:com.miui.weather2\n"
+                                                    "package:com.google.android.youtube\npackage:com.whatsapp")
+    table[HOME] = (True, "com.miui.analytics/.Fake")  # even a listed app is dropped when it is the launcher
+    assert core.debloat("S", 1) == []
+    assert core.debloat("S", 4) == [("com.miui.weather2", 2), ("com.google.android.youtube", 4)]
+    monkey = core.DEBLOAT[0]
+    try:
+        core.DEBLOAT[0] = monkey + ["com.android.systemui"]  # a bad list entry is still filtered at runtime
+        table["-s S shell pm list packages -e"] = (True, "package:com.android.systemui")
+        assert core.debloat("S", 1) == []
+    finally:
+        core.DEBLOAT[0] = monkey
+
+
+def test_clear_app_cache(fake_run, monkeypatch):
+    table, calls = fake_run
+    d = "/sdcard/Android/data/com.app/cache"
+    du = iter(["2052\t" + d, "4\t" + d])  # before, after
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or (
+        (True, next(du)) if args[-1].startswith("du") else (True, "")))
+    assert core.clear_app_cache("S", "com.app") == ("ok", 2048 * 1024)
+    assert calls[1] == ["-s", "S", "shell", f"rm -rf {d}/* {d}/.[!.]*"]
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or table.get(
+        " ".join(args), (True, "")))
+    table["-s S shell du -sk " + d] = (True, "4\t" + d)
+    assert core.clear_app_cache("S", "com.app") == ("empty", 0)
+    table["-s S shell du -sk " + d] = (False, f"du: {d}: Permission denied")
+    assert core.clear_app_cache("S", "com.app") == ("none", 0)
+    n = len(calls)
+    assert core.clear_app_cache("S", "x; reboot") == ("none", 0) and len(calls) == n  # never reaches the shell
+
+
+def test_processes(fake_run):
+    table, _ = fake_run
+    table["-s S shell ps -A -o USER,PID,RSS,NAME"] = (True, "USER  PID  RSS NAME\nroot 1 5000 init\n"
+                                                             "system 900 200000 system_server\n"
+                                                             "u0_a1 2000 80000 com.user.app:push\n"
+                                                             "u0_a2 2001 60000 com.android.systemui\nbad line\n")
+    table["-s S shell pm list packages"] = (True, "package:com.user.app\npackage:com.android.systemui")
+    table["-s S shell pm list packages -3"] = (True, "package:com.user.app")
+    p = {x["name"]: x for x in core.processes("S")}
+    assert set(p) == {"init", "system_server", "com.user.app:push", "com.android.systemui"}
+    assert p["init"]["pkg"] is None and p["com.user.app:push"]["pkg"] == "com.user.app" and p["com.user.app:push"]["own"]
+    assert p["com.android.systemui"]["rss"] == 60000 and not p["com.android.systemui"]["own"]
+    table["-s S shell ps -A -o USER,PID,RSS,NAME"] = (False, "adb: device 'S' not found")
+    with pytest.raises(RuntimeError):
+        core.processes("S")
+
+
+def test_preset_roundtrip_and_validation(fake_run, tmp_path):
+    table, calls = fake_run
+    base = "-s S shell pm list packages"
+    table[base] = (True, "package:com.a\npackage:com.b\npackage:com.android.systemui")
+    table[base + " -u"] = (True, "package:com.a\npackage:com.b\npackage:com.gone\npackage:com.android.systemui")
+    table[base + " -d"] = (True, "package:com.b")
+    assert core.make_preset("S") == {"version": 1, "disabled": ["com.b"], "uninstalled": ["com.gone"]}
+    f = tmp_path / "p.json"
+    for bad in ('{"version": 2, "disabled": [], "uninstalled": []}', '{"version": 1, "disabled": "com.a"}',
+                '{"version": 1, "disabled": ["com.a; reboot"], "uninstalled": []}', "[1]", "{broken",
+                '{"version": 1, "disabled": [5], "uninstalled": []}'):
+        f.write_text(bad, encoding="utf-8")
+        with pytest.raises(ValueError):
+            core.read_preset(str(f))
+    with pytest.raises(ValueError):
+        core.read_preset(str(tmp_path / "missing.json"))
+    f.write_text(json.dumps({"version": 1, "disabled": ["com.a", "com.a", "com.android.systemui", "com.nothere"],
+                             "uninstalled": ["com.b"]}), encoding="utf-8")
+    data = core.read_preset(str(f))
+    assert data == {"disabled": ["com.a", "com.android.systemui", "com.nothere"], "uninstalled": ["com.b"]}
+    table["-s S shell pm uninstall -k --user 0 com.b"] = (True, "Failure [DELETE_FAILED_USER_RESTRICTED]")
+    steps = []
+    r = core.apply_preset("S", data, lambda i, n: steps.append((i, n)))
+    assert r["ok"] == ["com.a"] and r["missing"] == ["com.nothere"] and r["critical"] == ["com.android.systemui"]
+    assert [p for p, _ in r["failed"]] == ["com.b"] and steps[-1] == (4, 4)
+    assert ["-s", "S", "shell", "pm", "disable-user", "--user", "0", "com.a"] in calls
+    assert not [c for c in calls if "com.android.systemui" in c]  # critical: never touched
+    del calls[:]
+    r = core.apply_preset("S", {"disabled": ["com.b"], "uninstalled": ["com.gone"]})  # already applied here
+    assert r["ok"] == ["com.b", "com.gone"] and not r["failed"]
+    assert not [c for c in calls if "disable-user" in c or "uninstall" in c]
+
+
+def test_own_cache_clear_keeps_log_usable(monkeypatch, tmp_path):
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    img = tmp_path / "cache" / "images"
+    img.mkdir(parents=True)
+    (img / "a.jpg").write_bytes(b"x" * 3000)
+    (tmp_path / "update-cache").mkdir()
+    (tmp_path / "update-cache" / "c1").write_bytes(b"x" * 1000)
+    core.log("hello")
+    sizes = {k: n for k, _, n in core.own_cache()}
+    assert sizes["images"] == 3000 and sizes["update"] == 1000 and sizes["log"] > 0 and sizes["icons"] == 0
+    assert core.clear_own_cache() == 4000 + sizes["log"]
+    assert not img.exists() and not (tmp_path / "update-cache").exists()
+    core.log("after")  # the log file still works
+    assert (tmp_path / "adb-manager.log").read_text(encoding="utf-8").strip().endswith("after")
+    assert core.cache_dir("icons") == str(tmp_path / "cache" / "icons")
+
+
+# --- device picture (Wikipedia) ---
+PROPS = {"ro.product.brand": "samsung", "ro.product.manufacturer": "samsung", "ro.product.model": "SM-A525F",
+         "ro.product.marketname": "Galaxy A52"}
+
+
+def wiki(title, src):
+    return json.dumps({"query": {"pages": {"1": {"title": title, "thumbnail": {"source": src}}}}}).encode()
+
+
+@pytest.fixture
+def web(monkeypatch, tmp_path):
+    """Mocked urlopen: answers[url-prefix] -> bytes or an exception; records (url, user agent)."""
+    seen, answers = [], {}
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+    def urlopen(req, timeout=None):
+        seen.append((req.full_url, req.get_header("User-agent")))
+        ans = next(v for k, v in answers.items() if req.full_url.startswith(k))
+        if isinstance(ans, Exception):
+            raise ans
+        return Resp(ans)
+    monkeypatch.setattr(core.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(core, "getprop", lambda s: dict(PROPS))
+    return seen, answers
+
+
+def test_device_name():
+    assert core.device_name(PROPS) == "Samsung Galaxy A52"
+    assert core.device_name({"ro.product.brand": "Redmi", "ro.product.manufacturer": "Xiaomi",
+                             "ro.product.marketname": "Redmi 9A"}) == "Redmi 9A"
+    assert core.device_name({"ro.product.manufacturer": "Google", "ro.product.model": "Pixel 7"}) == "Google Pixel 7"
+    assert core.device_name({}) == ""
+
+
+@pytest.mark.parametrize("name, title, file, ok", [
+    ("Samsung Galaxy A52", "Samsung Galaxy A52", "Samsung_Galaxy_A52.png", True),
+    ("Samsung Galaxy A52", "Galaxy A52", "A52_front.jpg", True),  # title without the brand
+    ("Huawei P30", "Huawei P30", "Huawei_P30_Pro.jpg", True),  # owner's rule: the model token is in the file
+    ("Redmi 9A", "Redmi 9A", "Street_in_Bangkok.jpg", False),  # real case: a street photo
+    ("Samsung Galaxy A52", "Samsung Galaxy A52 5G", "Samsung_Galaxy_A52.png", False),  # another page
+    ("Google Pixel Fold", "Google Pixel Fold", "Pixel_Fold.png", False),  # no model token with a digit
+])
+def test_wiki_strict_match(name, title, file, ok):
+    assert core.wiki_match(name, title, file) is ok
+
+
+def test_device_image_found_and_cached_once(web):
+    seen, answers = web
+    src = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Samsung_Galaxy_A52.png/300px-Samsung_Galaxy_A52.png"
+    answers["https://en.wikipedia.org/"] = wiki("Samsung Galaxy A52", src)
+    answers["https://upload.wikimedia.org/"] = b"\x89PNG fake"
+    what, path = core.device_image("S")
+    assert what == "ok" and open(path, "rb").read() == b"\x89PNG fake"
+    assert "gsrsearch=Samsung%20Galaxy%20A52" in seen[0][0] and len(seen) == 2
+    assert all(ua == f"adb-manager/{core.VERSION} (https://github.com/amanbayoff/adb-manager)" for _, ua in seen)
+    assert core.device_image("S") == ("ok", path) and len(seen) == 2  # never asked again
+
+
+def test_device_image_not_found_marker(web, monkeypatch):
+    seen, answers = web
+    answers["https://en.wikipedia.org/"] = wiki("Bangkok", "https://upload.wikimedia.org/x/Street.jpg")
+    assert core.device_image("S") == ("none", None) and len(seen) == 1  # rejected: no image download
+    assert core.device_image("S") == ("none", None) and len(seen) == 1
+    answers["https://en.wikipedia.org/"] = b'{"batchcomplete": ""}'  # no search result at all
+    web[0].clear()
+    monkeypatch.setattr(core, "getprop", lambda s: {"ro.product.model": "Nokia 3310"})
+    assert core.device_image("S") == ("none", None) and core.device_image("S") == ("none", None) and len(seen) == 1
+
+
+def test_device_image_offline_leaves_no_marker(web):
+    seen, answers = web
+    answers["https://en.wikipedia.org/"] = core.urllib.error.URLError("no network")
+    assert core.device_image("S") == ("offline", None)
+    answers["https://en.wikipedia.org/"] = core.urllib.error.HTTPError("u", 429, "Too Many", {}, None)
+    assert core.device_image("S") == ("error", None)
+    assert len(seen) == 2 and not os.path.isdir(core.cache_dir("images"))  # no marker: asked again next time
+
+
+def test_device_image_rejects_other_hosts(web):
+    seen, answers = web
+    answers["https://en.wikipedia.org/"] = wiki("Samsung Galaxy A52", "https://evil.example/Samsung_Galaxy_A52.png")
+    assert core.device_image("S") == ("none", None) and len(seen) == 1
+
+
+def test_device_image_jpeg(web, monkeypatch):
+    seen, answers, real = *web, core.to_png
+    answers["https://en.wikipedia.org/"] = wiki("Samsung Galaxy A52", "https://upload.wikimedia.org/a/Galaxy_A52.jpg")
+    answers["https://upload.wikimedia.org/"] = b"\xff\xd8jpeg"
+    monkeypatch.setattr(core, "WIN", True)
+    monkeypatch.setattr(core, "to_png", lambda src, dst: False)  # PowerShell failed: try again next time
+    assert core.device_image("S") == ("error", None)
+    monkeypatch.setattr(core, "to_png", lambda src, dst: open(dst, "wb").write(b"png") > 0)
+    what, path = core.device_image("S")
+    assert what == "ok" and path.endswith(".png") and os.listdir(os.path.dirname(path)) == [os.path.basename(path)]
+    os.remove(path)
+    monkeypatch.setattr(core, "WIN", False)  # elsewhere a JPEG cannot be shown: counts as not found
+    monkeypatch.setattr(core, "to_png", real)
+    assert core.device_image("S") == ("none", None) and core.device_image("S") == ("none", None) and len(seen) == 6
+
+
+def test_to_png_paths_not_in_powershell_code(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(core, "WIN", True)
+    monkeypatch.setattr(core.subprocess, "run", lambda args, **k: seen.update(args=args, env=k["env"]))
+    src, dst = "C:\\Users\\O\u2019Brien; calc\\a.jpg", "C:\\Пользователь\\a.png"  # ’ ends a PowerShell string
+    core.to_png(src, dst)
+    assert src not in seen["args"][-1] and "Brien" not in seen["args"][-1]
+    assert seen["env"]["ADBM_SRC"] == src and seen["env"]["ADBM_DST"] == dst
+
+
+def test_uninstall_deletes_own_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    iss = open(os.path.join(os.path.dirname(__file__), "..", "installer.iss"), encoding="utf-8").read()
+    section = iss.split("[UninstallDelete]")[1]
+    for _, path, _ in core.own_cache():
+        top = os.path.relpath(path, core.data_dir()).split(os.sep)[0]
+        assert '"{app}\\%s"' % top in section, top
+
+
+# --- helper app ---
+def test_helper_install_when_missing(fake_run, monkeypatch, tmp_path):
+    table, calls = fake_run
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    assert core.helper_install("S") == (False, "missing") and len(calls) == 1  # no APK on this PC: nothing installed
+    (tmp_path / "helper").mkdir()
+    (tmp_path / "helper" / "adb-helper.apk").write_bytes(b"PK")
+    table["-s S install -r " + core.helper_apk()] = (True, "Success")
+    assert core.helper_install("S")[0] and calls[-1] == ["-s", "S", "install", "-r", core.helper_apk()]
+    table["-s S shell pm list packages " + core.HELPER] = (True, "package:" + core.HELPER)
+    calls.clear()
+    assert core.helper_install("S") == (True, "") and len(calls) == 1  # there already
+
+
+def test_helper_reinstall_on_signature_mismatch(monkeypatch, tmp_path):
+    calls, outs = [], [(False, "adb: failed to install x: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package "
+                               "io.github.amanbayoff.adbhelper signatures do not match newer version; ignoring!]"),
+                        (True, "Success")]
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or (
+        outs.pop(0) if args[2] == "install" else (True, "")))
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    (tmp_path / "helper").mkdir()
+    (tmp_path / "helper" / "adb-helper.apk").write_bytes(b"PK")
+    assert core.helper_install("S") == (True, "Success")
+    assert [c[2] for c in calls[1:]] == ["install", "uninstall", "install"] and calls[2][-1] == core.HELPER
+
+
+def test_read_index_validates(tmp_path):
+    (tmp_path / "com.ok.app.png").write_bytes(b"png")
+    (tmp_path / "index.json").write_text(json.dumps({"version": 1, "apps": {
+        "com.ok.app": "  Ok\n App ", "com.no.icon": "No icon", "../evil": "x", "com.bad.label": 5, "a b": "x",
+        "com.long": "L" * 500}}))
+    labels, icons = core.read_index(str(tmp_path))
+    assert labels == {"com.ok.app": "Ok App", "com.no.icon": "No icon", "com.long": "L" * 100}
+    assert icons == {"com.ok.app": str(tmp_path / "com.ok.app.png")}
+    for bad in ('{"version": 2, "apps": {}}', '{"version": 1, "apps": []}', "[]", "not json"):
+        (tmp_path / "index.json").write_text(bad)
+        assert core.read_index(str(tmp_path)) is None
+    assert core.read_index(str(tmp_path / "nothing")) is None
+
+
+def test_helper_dump(fake_run, monkeypatch, tmp_path):
+    table, calls = fake_run
+    monkeypatch.setattr(core.time, "sleep", lambda s: None)
+    idx = core.HELPER_FILES + "/index.json"
+    table["-s S shell ls " + idx] = (False, "ls: No such file or directory")
+    assert core.helper_dump("S", str(tmp_path / "d"), wait=3) is None and len(calls) == 5  # rm, am start, 3 polls
+    table["-s S shell am start -W -n " + core.HELPER + "/.Dump"] = (True, "Error: Activity class does not exist.")
+    calls.clear()
+    assert core.helper_dump("S", str(tmp_path / "d")) is None and len(calls) == 2  # not installed: no waiting
+    del table["-s S shell am start -W -n " + core.HELPER + "/.Dump"]
+    table["-s S shell ls " + idx] = (True, idx)
+    dest = tmp_path / "icons" / "S"
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: calls.append(args) or (
+        (dest.mkdir(), (dest / "index.json").write_text('{"version": 1, "apps": {"a.b": "AB"}}'), (True, ""))[-1]
+        if args[2] == "pull" else table.get(" ".join(args), (True, ""))))
+    assert core.helper_dump("S", str(dest)) == ({"a.b": "AB"}, {})
+    assert calls[-1] == ["-s", "S", "pull", core.HELPER_FILES, str(dest)]
+
+
+def test_find_tool_bundled_scrcpy(tmp_path, monkeypatch):
+    monkeypatch.setattr(core.shutil, "which", lambda n: None)
+    (tmp_path / "scrcpy").mkdir()
+    exe = tmp_path / "scrcpy" / ("scrcpy.exe" if core.WIN else "scrcpy")
+    exe.write_text("")
+    assert core.find_tool("scrcpy", str(tmp_path)) == str(exe)
+    started = []
+    monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(core, "ADB", "/our/adb")
+    monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: started.append((args, k["env"]["ADB"])))
+    assert core.scrcpy("S") is None and started == [([str(exe), "-s", "S"], "/our/adb")]
+
+
+def test_missing_parts(tmp_path):
+    assert core.missing_parts(str(tmp_path)) == ["scrcpy", "helper"]
+    (tmp_path / "scrcpy").mkdir()
+    (tmp_path / "helper").mkdir()
+    assert core.missing_parts(str(tmp_path)) == []
+
+
+def test_run_setup_downloads_this_version_into_app_dir(monkeypatch, tmp_path):
+    urls, started = [], []
+
+    class R(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+    monkeypatch.setattr(core, "data_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(core, "base_dir", lambda: "C:\\Users\\Ivan Петров\\app")
+    monkeypatch.setattr(core.updater, "_open", lambda url, timeout=60: urls.append(url) or R(b"MZ"))
+    monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: started.append(args))
+    core.run_setup("1.3.0")
+    assert urls == [f"https://github.com/{core.REPO}/releases/download/v1.3.0/adb-manager-setup.exe"]
+    exe = tmp_path / "update-cache" / "adb-manager-setup.exe"
+    assert exe.read_bytes() == b"MZ"
+    assert started == [[str(exe), "/DIR=C:\\Users\\Ivan Петров\\app"]]

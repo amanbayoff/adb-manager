@@ -26,7 +26,7 @@ Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "pkg\*"; DestDir: "{app}"; Flags: ignoreversion
+Source: "pkg\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\ADB Manager"; Filename: "{app}\adb-manager.exe"
@@ -44,4 +44,5 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Type: files; Name: "{app}\settings.json"
 Type: files; Name: "{app}\adb-manager.log"
 Type: filesandordirs; Name: "{app}\update-cache"
+Type: filesandordirs; Name: "{app}\cache"
 Type: files; Name: "{app}\adb-manager.exe.old"
