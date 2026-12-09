@@ -4,6 +4,15 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 
 ## [Chiqmagan]
 
+## [1.6.0] - 2026-12-09
+### Qo'shildi
+- Yumaloq dizayn (yangi `ui.py`): kartalar va sidebar'dagi faol band yumaloq burchakli, tugmalar (oddiy, asosiy, xavfli, ikonka) yumaloq va ikkala mavzuda ishlaydi.
+- "Обзор": "Быстрые действия" tugmalarida belgilar; "Последние действия" bo'sh bo'lsa "Действий пока нет" matni.
+- "Трансляция экрана": scrcpy holati (topildi/topilmadi), boshqarish yo'riqnomasi va kompyuter rasmi (keng oynada).
+- "Настройки": keng oynada robot rasmi.
+### O'zgardi
+- "Файлы": papkalar ustuni kengroq (nomlar kesilmaydi).
+
 ## [1.5.0] - 2026-12-09
 ### Qo'shildi
 - "Обзор": qurilma nomi tijoriy ko'rinishda ("Samsung Galaxy S25 FE", "SM-S731B" o'rniga): telefonning market nomi (`ro.product.marketname` va boshqalar), bo'lmasa kichik Samsung jadvali, bo'lmasa model kodi.

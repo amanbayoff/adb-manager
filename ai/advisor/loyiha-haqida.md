@@ -1,7 +1,8 @@
-# adb-manager: loyiha haqida (holat: 2026-12-09, v1.5.0)
+# adb-manager: loyiha haqida (holat: 2026-12-09, v1.6.0)
 
 Repo: https://github.com/amanbayoff/adb-manager (ochiq)
 Ishda: yangi ТЗ yo'q.
+v1.6.0: yumaloq dizayn (`ui.py`: Card, yumaloq tugmalar, faol band tabletkasi, robot/monitor rasmi), Трансляция экрана sahifasi (scrcpy holati, yo'riqnoma), Обзор'da tezkor tugma belgilari va bo'sh holat matni.
 v1.5.0: tijoriy nom (market nomi, Samsung jadvali), Обзор'da qayta yuklash menyusi va batareya "Подробнее", Приложения'da yirik ro'yxat (48 px), Процессы tugmasi, Колонки, legenda; Файлы'da Удалить (tasdiq, ildizlar bloklanadi), Терминал'da `adb ...` buyruqlari, Windows 11 sarlavha (DWM).
 v1.4.1: ikonkalar ba'zan chiqmasdi (yordamchi qayta uriniladi, muvaffaqiyatsiz natija qayta so'raladi, sabab jurnalda).
 Oxirgi release: v1.3.0 (2026-12-09): 14 yangi imkoniyat, yordamchi ilova, scrcpy birga. Oldingisi v1.2.0 (2026-12-08): yangi dizayn (8 bo'lim), rus+o'zbek tili, Fayllar, yangi ikonka; `adb-manager-setup.exe`, `adb-manager.exe`, `adb-manager.exe.json` va `adb-manager-windows.zip`.

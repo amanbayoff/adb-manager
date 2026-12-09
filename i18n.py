@@ -73,6 +73,7 @@ T = {
     "ov.info": ("Информация об устройстве", "Qurilma ma'lumotlari"),
     "ov.quick": ("Быстрые действия", "Tezkor amallar"),
     "ov.recent": ("Последние действия", "So'nggi amallar"),
+    "ov.recent.empty": ("Действий пока нет", "Hozircha amallar yo'q"),
     "ov.all": ("Все →", "Hammasi →"),
     "prop.conn": ("Подключение", "Ulanish"),
     "col.time": ("Время", "Vaqt"),
@@ -405,6 +406,13 @@ T = {
                     "Ilovalar ro'yxati belgilarsiz ham ishlaydi."),
 
     # screen mirroring
+    "mirror.found": ("scrcpy найден", "scrcpy topildi"),
+    "mirror.missing": ("scrcpy не найден", "scrcpy topilmadi"),
+    "mirror.keys": ("Управление в окне телефона", "Telefon oynasida boshqarish"),
+    "mirror.k1": ("Левая кнопка мыши — касание экрана, колесо — прокрутка.",
+                  "Sichqonchaning chap tugmasi — ekranga tegish, g'ildirak — aylantirish."),
+    "mirror.k2": ("Правая кнопка — «Назад», средняя — «Домой», Alt+F — полный экран.",
+                  "O'ng tugma — «Orqaga», o'rta — «Bosh ekran», Alt+F — to'liq ekran."),
     "mirror.btn": ("Управление с ПК", "Kompyuterdan boshqarish"),
     "mirror.about": ("Экран телефона в окне на компьютере, управление мышью и клавиатурой (программа scrcpy).",
                      "Telefon ekrani kompyuterdagi oynada, sichqoncha va klaviatura bilan boshqarish (scrcpy dasturi)."),
