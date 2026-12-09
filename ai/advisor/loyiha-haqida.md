@@ -1,4 +1,4 @@
-# adb-manager: loyiha haqida (holat: 2026-12-08, v1.2.0)
+# adb-manager: loyiha haqida (holat: 2026-12-09, v1.3.0 merge qilindi, release kutilmoqda)
 
 Repo: https://github.com/amanbayoff/adb-manager (ochiq)
 Ishda: yo'q (keyingi ish `ai/PROGRESS.md`da).
@@ -6,6 +6,7 @@ Oxirgi release: v1.2.0 (2026-12-08): yangi dizayn (8 bo'lim), rus+o'zbek tili, F
 Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichida `ai/skills/ponytail/`.
 
 ## Dastur nima qiladi
+- v1.3.0 (PR #25 merge, release hali yo'q): "Найти телефон" (↻), USB/Wi‑Fi belgisi; Обзор'da telefon rasmi (en.wikipedia, qat'iy moslik, bir marta, kesh `cache/images`; Samsung'da odatda topilmaydi); Приложения: yordamchi ilova (`android-helper/`, Java, Gradle'siz, `QUERY_ALL_PACKAGES`, imzo har build'da yangi) bergan belgi va nomlar, avtomatik o'rnatish; bir nechta APK ketma-ket; Обновить данные; tashqi keshni tozalash (`pm clear` yo'q); Мастер отключения (4 daraja, `pm disable-user`, muhim paketlar kodda chiqariladi); presetlar (JSON). Инструменты: Процессы (force-stop), Сброс до заводских (root'siz buyruq yo'q: sozlamalar ekrani ochiladi, "СБРОС" yoziladi); `wm size` olib tashlandi. Настройки → Кэш. scrcpy v5.0.1 birga (`scrcpy\`). 1.2.0 dan exe-yangilanishda `scrcpy\`/`helper\` yo'q bo'lsa, o'rnatuvchini yuklab ishga tushirish taklif qilinadi.
 - v1.2.0: dizayn `docs/design/design.png` bo'yicha. Chap panelda 8 bo'lim (Обзор, Устройства, Приложения, Файлы, Трансляция экрана, Инструменты, Журнал, Настройки) va "Статус ADB"; yuqorida qurilma, holat, yangilash, qidiruv (Ctrl+K), mavzu tugmasi. Til: rus (birlamchi) yoki o'zbek lotin, hamma matn `i18n.py`da. Mavzu: yorug'/qorong'i/tizim, 7 ta aksent rangi. Обзор: batareya, xotira, Android, ma'lumot, tezkor va so'nggi amallar. Приложения: vkladkalar, versiya, hajm, ☐ belgilash, ⋮ menyu. Файлы: `/sdcard` daraxti, jadval, push/pull. Инструменты: Основные/Дополнительно/Информация/Терминал; ekranni yoqish, kesh tozalash, `logcat -d` saqlash. Журнал: amallar + LogCat tugmasi. Настройки: Общие (til, mavzu, Windows bilan ishga tushish), Внешний вид, ADB, О программе. Yangi ikonka (`icon.ico`, `icon.png`, `docs/design/make_icon.py`).
 - v1.1.0 (chiqdi): chap yon panel + 5 bo'lim (Приложения, Инструменты, Консоль, Настройки, О программе), tungi mavzu birlamchi, aksent #f59e0b; Wi‑Fi ulanish (`adb connect`, tarix); ro'yxatda "Nom (paket)"; "Инструменты" (ma'lumot, skrinshot, ekran yozish, qayta yuklash, tugmalar, wm size, scrcpy); "Консоль" (Shell, LogCat, Fastboot, tezkor buyruqlar); "Настройки" (shrift 8–10, shaffoflik, tihiy rejim, adb manbai va b.), MIT LICENSE; delta yangilanish (`updater.py`, release'da `adb-manager.exe.json`) va "Что нового" (`updater.WHATS_NEW`, release'da shart). Jarayon: `ai/PROGRESS.md` (5 bosqich + "Что нового" + release).
 - Ulangan telefonni topadi va holatini ko'rsatadi (подключено / нет разрешения / не в сети).
@@ -23,7 +24,7 @@ Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichi
 - `adbcore.py` (~480 qator): adb bilan ishlash mantiqi, yangilanish.
 - `app.py` (~1760 qator): tkinter GUI.
 - `i18n.py`: rus va o'zbek matnlari (bir xil kalitlar, test tekshiradi).
-- `tests/`: 186 pytest testi; `updater.py`: delta yangilanish (adb soxta qilinadi).
+- `tests/`: 252 pytest testi; `updater.py`: delta yangilanish (adb soxta qilinadi).
 - `.github/workflows/build.yml`: windows-latest'da testlar, PyInstaller exe, Inno Setup o'rnatuvchisi va zip; teg bo'lsa Release (matn CHANGELOG.md'dan olinadi).
 - `installer.iss`: o'rnatuvchi, administrator huquqisiz (`%LOCALAPPDATA%\Programs\adb-manager`).
 - `ai/`: AI uchun qoidalar, 3 agent vazifasi, Ponytail va prompt engineering skill'lari (MIT), soxta adb, maslahatchi materiallari (`ai/advisor/`, `ai/PROMPT.md`). O'chirilsa ham dastur ishlaydi.
@@ -38,7 +39,7 @@ Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichi
 6. Inno Setup o'rnatuvchisi, CHANGELOG va AI qoidalari qo'shildi.
 
 ## Ma'lum cheklovlar va sinalmaganlar
-- Haqiqiy telefonda sinalmagan; hamma narsa soxta adb bilan sinalgan.
+- Haqiqiy telefonda sinalmagan; hamma narsa soxta adb bilan sinalgan. v1.3.0: yordamchi ilova, Factory Reset, kesh tozalash, jarayonlar, scrcpy, Windows'da JPEG→PNG va o'rnatuvchini yuklash sinalmagan.
 - Delta yangilanish, exe almashtirish, selftest va rollback Windows'da sinalmagan (Linux PyInstaller'da ishladi); haqiqiy delta 1.1.0 → keyingi versiyada ko'rinadi.
 - Ushbu sessiyada teg push va release API bloklangan; release `workflow_dispatch` (tag) bilan chiqariladi.
 - Windows'dagi ko'rinish (shriftlar), o'rnatuvchining o'rnatishi va o'chirishi sinalmagan.
