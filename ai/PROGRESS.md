@@ -18,9 +18,9 @@ Qarorlar:
 ## Bosqichlar (v1.3.0)
 - [x] 0. Rasm qamrovi sinovi: 8 javobdan 3 aniq, 3 yaqin model, 1 noto'g'ri, 1 rasmsiz (4 tasi 429). Egasi 1-yo'lni tanladi: qat'iy moslik (sahifa nomi = model, fayl nomida model qismi), aks holda "Rasm topilmadi".
 - [x] 1. B shartnomasi + android-helper (Java) + CI job
-- [x] 2–4. A1–A3: 1, 2, 5–13 (quruvchi, 226 test; tekshiruv va foydalanuvchi sinovi hali)
+- [x] 2–4. A1–A3: 1, 2, 5–13
 - [x] 5. A4: 3, 14, 4 (quruvchi, 247 test; scrcpy v5.0.1; tekshiruv va foydalanuvchi sinovi hali)
-- [ ] 6. VERSION, WHATS_NEW, CHANGELOG, loyiha-haqida, PR, CI, merge
+- [ ] 6. VERSION (1.3.0 va WHATS_NEW qilindi), WHATS_NEW, CHANGELOG, loyiha-haqida, PR, CI, merge
 - [ ] Release v1.3.0 (egasi ruxsati bilan)
 
 ## Jurnal

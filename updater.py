@@ -25,6 +25,22 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.3.0": {"ru": "• Кнопка «Найти телефон» и значок USB / Wi‑Fi в верхней панели.\n"
+                    "• Обзор: фото телефона из Википедии (загружается один раз).\n"
+                    "• Приложения: значки и названия, установка нескольких APK подряд, «Обновить данные», "
+                    "очистка кэша выбранного приложения, Мастер отключения, пресеты.\n"
+                    "• Инструменты: менеджер процессов, сброс до заводских (через настройки телефона).\n"
+                    "• Трансляция экрана: scrcpy теперь входит в программу.\n"
+                    "• Настройки: кэш программы и его очистка.\n"
+                    "• Убрано изменение размера экрана.",
+              "uz": "• «Telefonni topish» tugmasi va yuqori panelda USB / Wi‑Fi belgisi.\n"
+                    "• Umumiy ko'rinish: Wikipedia'dan telefon rasmi (bir marta yuklanadi).\n"
+                    "• Ilovalar: belgilar va nomlar, bir nechta APK'ni ketma-ket o'rnatish, «Ma'lumotlarni yangilash», "
+                    "tanlangan ilova keshini tozalash, Muzlatish ustasi, presetlar.\n"
+                    "• Asboblar: jarayonlar menejeri, zavod sozlamalariga qaytarish (telefon sozlamalari orqali).\n"
+                    "• Ekran translyatsiyasi: scrcpy endi dastur bilan birga keladi.\n"
+                    "• Sozlamalar: dastur keshi va uni tozalash.\n"
+                    "• Ekran o'lchamini o'zgartirish olib tashlandi."},
     "1.2.0": {"ru": "• Новый дизайн: разделы Обзор, Устройства, Приложения, Файлы, Трансляция экрана, Инструменты, "
                     "Журнал, Настройки; поиск сверху (Ctrl+K).\n"
                     "• Язык интерфейса: русский или узбекский (Настройки → Общие).\n"
