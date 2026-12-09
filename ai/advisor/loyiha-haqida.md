@@ -1,7 +1,8 @@
-# adb-manager: loyiha haqida (holat: 2026-12-09, v1.6.1)
+# adb-manager: loyiha haqida (holat: 2026-12-09, v1.7.0)
 
 Repo: https://github.com/amanbayoff/adb-manager (ochiq)
 Ishda: yangi ТЗ yo'q.
+v1.7.0: Wi‑Fi `adb pair` (Сопряжение) va "Перезапустить adb" tugmasi (ADB-docs bo'yicha; haqiqiy telefonda sinalmagan).
 v1.6.1: batareya "Подробнее" sikl/ASOH endi dumpsys battery va uevent'dan ham o'qiladi (haqiqiy telefonda sinalmagan).
 v1.6.0: yumaloq dizayn (`ui.py`: Card, yumaloq tugmalar, faol band tabletkasi, robot/monitor rasmi), Трансляция экрана sahifasi (scrcpy holati, yo'riqnoma), Обзор'da tezkor tugma belgilari va bo'sh holat matni.
 v1.5.0: tijoriy nom (market nomi, Samsung jadvali), Обзор'da qayta yuklash menyusi va batareya "Подробнее", Приложения'da yirik ro'yxat (48 px), Процессы tugmasi, Колонки, legenda; Файлы'da Удалить (tasdiq, ildizlar bloklanadi), Терминал'da `adb ...` buyruqlari, Windows 11 sarlavha (DWM).

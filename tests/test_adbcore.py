@@ -13,9 +13,11 @@ import adbcore as core  # noqa: E402
 def fake_run(monkeypatch):
     """Map joined args -> (ok, out); records calls."""
     calls, table = [], {}
+    stdins = core._stdins = []
 
-    def run(args, adb=None, timeout=120):
+    def run(args, adb=None, timeout=120, stdin=None):
         calls.append(args)
+        stdins.append(stdin)
         return table.get(" ".join(args), (True, ""))
     monkeypatch.setattr(core, "run", run)
     return table, calls
@@ -289,6 +291,23 @@ def test_disconnect(fake_run):
     table["disconnect 1.2.3.4:5555"] = (True, "disconnected 1.2.3.4:5555")
     assert core.disconnect("1.2.3.4")[0] and not core.disconnect("")[0]
     assert calls == [["disconnect", "1.2.3.4:5555"], ["disconnect"]]
+
+
+def test_pair(fake_run):
+    table, calls = fake_run
+    table["pair 1.2.3.4:37099"] = (True, "Successfully paired to 1.2.3.4:37099 [guid=x]")
+    assert core.pair("1.2.3.4:37099", " 123456 ")[0] and core._stdins == ["123456\n"]
+    table["pair 1.2.3.4:37099"] = (True, "Failed: Wrong password or password format")  # adb exits 0 on failure
+    assert not core.pair("1.2.3.4:37099", "000000")[0]
+
+
+@pytest.mark.parametrize("addr,code", [("1.2.3.4", "123456"), ("1.2.3.4:1;x", "123456"), ("1.2.3.4:5", "12ab"), ("1.2.3.4:5", "")])
+def test_pair_rejects_bad_input(fake_run, addr, code):
+    assert core.pair(addr, code)[0] is False and not fake_run[1]
+
+
+def test_restart_server(fake_run):
+    assert core.restart_server()[0] and fake_run[1] == [["kill-server"], ["start-server"]]
 
 
 def test_device_info(fake_run):

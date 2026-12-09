@@ -3,7 +3,10 @@
 Uzoq ish shu yerda bosqichma-bosqich yoziladi. Yangi sessiya avval shu faylni o'qiydi va birinchi bajarilmagan qadamdan davom etadi.
 Har bir qadamdan keyin yangilanadi va commit qilinadi. To'xtab qolsa, sababi "To'xtash" bo'limiga yoziladi.
 
-## Oxirgi ish: v1.5.0 — CHIQDI (2026-12-09)
+## Oxirgi ish: v1.7.0 (2026-12-09)
+ADB-docs bo'yicha tekshiruv: mavjud buyruqlar hujjatga mos; yetishmagani qo'shildi: `adb pair`, adb qayta ishga tushirish. 298 test. Sinalmagan: haqiqiy telefonda pair.
+
+## Oldingi ish: v1.5.0 — CHIQDI (2026-12-09)
 Release: https://github.com/amanbayoff/adb-manager/releases/tag/v1.5.0 (v1.4.1 alohida chiqmadi, v1.5.0 ichida). Yangi ТЗ yo'q.
 - [x] v1.4.1: ikonka xatosi (yordamchi qayta uriniladi, muvaffaqiyatsiz natija qayta so'raladi, sabab jurnalda). PR #31, #32.
 - [x] v1.5.0 (PR #33): tijoriy nom, qayta yuklash menyusi, batareya "Подробнее", Приложения (yirik ro'yxat, "Процессы" tugmasi, "Колонки", legenda), fayl o'chirish, terminal `adb ...`, sarlavha DWM orqali. Tekshiruvchi agent 6 band topdi, hammasi tuzatildi. 289 test.

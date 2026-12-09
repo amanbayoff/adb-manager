@@ -3,7 +3,11 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+
+## [1.7.0] - 2026-12-09
 ### Qo'shildi
+- "Устройства": **Сопряжение** — `adb pair IP:port` (Android 11+ «Отладка по Wi‑Fi», kod stdin orqali). Manba: `ai/adb-docs/android-dev/adb.md` (Wireless debugging).
+- "Устройства": **Перезапустить adb** (`kill-server` + `start-server`) — qotib qolgan "offline" holati uchun.
 - Ichki hujjat: `ai/adb-docs/` (ADB, logcat, dumpsys, bmgr, dev-options, platform-tools va fastboot rasmiy hujjatlarining to'liq nusxasi). Dasturga ta'sir qilmaydi; agent yangi vazifadan oldin shu yerni o'qiydi.
 
 ## [1.6.1] - 2026-12-09
