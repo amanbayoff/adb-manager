@@ -3,9 +3,15 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+
+## [1.6.0] - 2026-12-09
 ### Qo'shildi
 - Yumaloq dizayn (yangi `ui.py`): kartalar va sidebar'dagi faol band yumaloq burchakli, tugmalar (oddiy, asosiy, xavfli, ikonka) yumaloq va ikkala mavzuda ishlaydi.
 - "Обзор": "Быстрые действия" tugmalarida belgilar; "Последние действия" bo'sh bo'lsa "Действий пока нет" matni.
+- "Трансляция экрана": scrcpy holati (topildi/topilmadi), boshqarish yo'riqnomasi va kompyuter rasmi (keng oynada).
+- "Настройки": keng oynada robot rasmi.
+### O'zgardi
+- "Файлы": papkalar ustuni kengroq (nomlar kesilmaydi).
 
 ## [1.5.0] - 2026-12-09
 ### Qo'shildi

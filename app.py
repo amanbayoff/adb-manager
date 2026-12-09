@@ -610,7 +610,7 @@ class App:
         pane = ttk.PanedWindow(pg, orient="horizontal")
         pane.pack(fill="both", expand=True, pady=(8, 0))
         self.ftree = ttk.Treeview(pane, show="tree", selectmode="browse")
-        self.ftree.column("#0", width=120, minwidth=60)
+        self.ftree.column("#0", width=190, minwidth=100)
         self.ftree.insert("", "end", iid=ROOT, text=t("files.root"), open=False)
         self.ftree.insert(ROOT, "end")  # dummy child: the folder can be opened, read on open
         self.ftree.bind("<<TreeviewOpen>>", lambda e: self.open_dir(self.ftree.focus()))
@@ -989,12 +989,31 @@ class App:
     def build_mirror(self, pg):
         ttk.Label(pg, text=t("nav.mirror"), font=self.fonts["h2"]).pack(anchor="w")
         self.para(pg, t("mirror.about"), "Dim.TLabel", pady=(4, 10))
-        self.scr_btn = self.btn(pg, t("mirror.btn"), self.scrcpy, "Accent.TButton")
-        self.scr_btn.pack(anchor="w")
-        if not core.find_tool("scrcpy"):  # task() re-enables btns, so keep it out of that list
+        found = bool(core.find_tool("scrcpy"))
+        box = ui.Card(pg, padding=(14, 12))
+        box.pack(fill="x")
+        mon = ui.monitor(box, 190, 150, self.c["card"], self.c["acc"], self.c["card"])
+
+        def show_mon(e=None):  # only where the window is wide: it must not squeeze the text
+            if box.winfo_width() > 600:
+                mon.place(relx=1, x=-14, y=8, anchor="ne")
+                tk.Misc.tkraise(mon)
+            else:
+                mon.place_forget()
+        box.bind("<Configure>", show_mon, add="+")
+        row = ttk.Frame(box)
+        row.pack(fill="x")
+        self.scr_btn = self.btn(row, t("mirror.btn"), self.scrcpy, "Accent.TButton")
+        self.scr_btn.pack(side="left")
+        ttk.Label(box, text=t("mirror.found" if found else "mirror.missing"), style="Ok.TLabel" if found else "Err.TLabel").pack(
+            anchor="w", pady=(8, 0))
+        if not found:  # task() re-enables btns, so keep it out of that list
             self.btns.remove(self.scr_btn)
             self.scr_btn.state(["disabled"])
-            self.scr_note = self.para(pg, t("mirror.none"), "Err.TLabel", pady=(10, 0))
+            self.scr_note = self.para(box, t("mirror.none"), "Err.TLabel", pady=(10, 0))
+        ttk.Label(box, text=t("mirror.keys"), font=self.fonts["bold"]).pack(anchor="w", pady=(14, 4))
+        for k in ("mirror.k1", "mirror.k2"):
+            self.para(box, "•  " + t(k), "Dim.TLabel")
 
     def build_tools(self, pg):
         nb = self.tools_nb = ttk.Notebook(pg)
@@ -1118,6 +1137,16 @@ class App:
         self.btn(f, t("reset.btn"), self.reset_settings).pack(side="left", padx=8)
         nav = ttk.Frame(pg)
         nav.pack(side="left", fill="y", padx=(0, 12))
+        bot = tk.Canvas(pg, width=150, height=150, bg=self.c["card"], highlightthickness=0, bd=0)
+        ui.draw_robot(bot, 5, 5, 140, self.c["acc"], self.c["card"])
+
+        def robot(e=None):  # only where the window is wide: it must not cover the settings
+            if pg.winfo_width() > 820:
+                bot.place(relx=1, rely=0.5, x=-20, anchor="e")
+                tk.Misc.tkraise(bot)
+            else:
+                bot.place_forget()
+        pg.bind("<Configure>", robot, add="+")
         self.subs, self.subnav = {}, {}
         for key in SUBS:
             self.subnav[key] = ttk.Button(nav, text=t("set." + key), style="Sub.TButton", command=lambda k=key: self.show_sub(k))
