@@ -1,7 +1,8 @@
-# adb-manager: loyiha haqida (holat: 2026-12-09, v1.4.0 merge qilindi, chiqmagan)
+# adb-manager: loyiha haqida (holat: 2026-12-09, v1.4.1)
 
 Repo: https://github.com/amanbayoff/adb-manager (ochiq)
-Ishda: v1.4.0 main'da (PR #28 merge), release ruxsat kutmoqda.
+Ishda: v1.5.0 (3-bosqich ТЗ: tijoriy nom, qayta yuklash menyusi, batareya, Приложения ko'rinishi, fayl o'chirish, terminal adb, WinUI sarlavha).
+v1.4.1: ikonkalar ba'zan chiqmasdi (yordamchi qayta uriniladi, muvaffaqiyatsiz natija qayta so'raladi, sabab jurnalda).
 Oxirgi release: v1.3.0 (2026-12-09): 14 yangi imkoniyat, yordamchi ilova, scrcpy birga. Oldingisi v1.2.0 (2026-12-08): yangi dizayn (8 bo'lim), rus+o'zbek tili, Fayllar, yangi ikonka; `adb-manager-setup.exe`, `adb-manager.exe`, `adb-manager.exe.json` va `adb-manager-windows.zip`.
 Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichida `ai/skills/ponytail/`.
 

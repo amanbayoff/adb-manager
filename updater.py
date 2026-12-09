@@ -25,6 +25,10 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.4.1": {"ru": "• Приложения: значки больше не пропадают после одной неудачной попытки: помощник повторяется сам, а «Обновить данные» запрашивает значки заново.\n"
+                    "• Причина неудачи значков записывается в журнал.",
+              "uz": "• Ilovalar: bitta muvaffaqiyatsiz urinishdan keyin ikonkalar endi yo'qolmaydi: yordamchi o'zi qayta uriniladi, \"Обновить данные\" ikonkalarni qayta so'raydi.\n"
+                    "• Ikonkalar kelmaganining sababi jurnalga yoziladi."},
     "1.4.0": {"ru": "• Телефон находится автоматически: подключили или отключили кабель, список обновился сам.\n"
                     "• Окно ожидания, пока собираются названия и значки приложений (до 60 с, можно продолжить без них).\n"
                     "• Приложения: значки и шрифт крупнее.\n"
