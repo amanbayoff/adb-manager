@@ -15,6 +15,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - "Приложения": ilovalarning haqiqiy nomi va belgisi yordamchi ilova (ADB Helper) orqali. Telefon ulanganda yordamchi o'zi o'rnatiladi (imzo mos kelmasa o'chirib qayta o'rnatiladi), natija `index.json` tekshirilib o'qiladi, belgilar dastur keshida saqlanadi. APK topilmasa yoki o'rnatilmasa, bir marta qo'lda o'rnatish yo'riqnomasi (APK papkasi bilan) chiqadi; ro'yxat belgilarsiz ham ishlaydi.
 - scrcpy v5.0.1 (Apache-2.0) dastur bilan birga keladi (`scrcpy\` papkasi, `LICENSE.txt` va `NOTICE.txt` bilan): CI uni SHA-256 bilan tekshirib yuklaydi, scrcpy'ning o'z adb'si olib tashlanadi va scrcpy dasturning adb'sini ishlatadi.
 - "Настройки → Кэш": dastur keshi (rasmlar, ilova belgilari, jurnal, yangilanish yuklamalari) hajmi va bitta tugma bilan tozalash (jurnal fayli bo'shatiladi); dastur o'chirilganda (uninstall) `cache` papkasi ham o'chadi.
+- 1.2.0 dan dastur ichida yangilanganda faqat exe almashadi va `scrcpy\`, `helper\` papkalari bo'lmaydi: shunda dastur bir marta (har versiyada) shu versiyaning o'rnatuvchisini yuklab, joriy papkaga ishga tushirishni taklif qiladi (sozlamalar saqlanadi).
 ### O'zgardi
 - Yangilash tugmasi endi **↻ Найти телефон** (kichik oynada faqat ↻ va sichqoncha ustida nomi): yangi ulangan telefonni dasturni qayta ochmasdan topadi.
 - Bir nechta APK tanlanganda: "split APK"mi, alohida ilovalarmi yoki bekor qilish so'raladi; alohida ilovalar navbat bilan o'rnatiladi, holat qatorida "i/N" va oxirida har bir fayl bo'yicha OK/xato hisoboti.
@@ -23,6 +24,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - Ekran o'lchamini o'zgartirish (`wm size`) to'liq olib tashlandi.
 ### Sinalmagan
 - Zavod sozlamalari ekranini ochish, ilova keshini tozalash va jarayonni to'xtatish haqiqiy telefonda sinalmagan (faqat fakeadb bilan).
+- Windows'da sinalmagan: o'rnatuvchini yuklab joriy papkaga (`/DIR=`) ishga tushirish.
 - Telefonda sinalmagan: yordamchi ilova (o'rnatish, ishga tushirish, `Android/data`dan `adb pull`), scrcpy (birga keladigan papkadan ishga tushishi), telefon rasmi (Windows'da JPEG'ni PNG'ga o'girish ham sinalmagan; faqat soxta tarmoq bilan testlar).
 
 ## [1.2.0] - 2026-12-08

@@ -13,6 +13,7 @@ import urllib.request
 import webbrowser
 
 from i18n import T, t
+import updater
 
 VERSION = "1.2.0"
 REPO = "amanbayoff/adb-manager"
@@ -808,6 +809,23 @@ def check_update(current=VERSION):
         return "offline"
     except Exception:  # bad JSON
         return "error"
+
+
+def missing_parts(base=None):
+    """Folders the installer ships but an exe-only update (1.2.0 updater) leaves out."""
+    b = base or base_dir()
+    return [p for p in ("scrcpy", "helper") if not os.path.isdir(os.path.join(b, p))]
+
+
+def run_setup(version=VERSION):
+    """Download this version's installer and start it into the current folder; the app must then exit."""
+    url = f"https://github.com/{REPO}/releases/download/v{version}/adb-manager-setup.exe"
+    path = os.path.join(data_dir(), "update-cache", "adb-manager-setup.exe")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with updater._open(url, timeout=300) as r, open(path, "wb") as f:  # _open: only GitHub hosts, https
+        shutil.copyfileobj(r, f)
+    subprocess.Popen([path, "/DIR=" + base_dir()], close_fds=True)
+    log(t("parts.log", v=version))
 
 
 def download_update(url):

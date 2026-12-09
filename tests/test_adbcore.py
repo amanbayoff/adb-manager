@@ -788,3 +788,31 @@ def test_find_tool_bundled_scrcpy(tmp_path, monkeypatch):
     monkeypatch.setattr(core, "ADB", "/our/adb")
     monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: started.append((args, k["env"]["ADB"])))
     assert core.scrcpy("S") is None and started == [([str(exe), "-s", "S"], "/our/adb")]
+
+
+def test_missing_parts(tmp_path):
+    assert core.missing_parts(str(tmp_path)) == ["scrcpy", "helper"]
+    (tmp_path / "scrcpy").mkdir()
+    (tmp_path / "helper").mkdir()
+    assert core.missing_parts(str(tmp_path)) == []
+
+
+def test_run_setup_downloads_this_version_into_app_dir(monkeypatch, tmp_path):
+    urls, started = [], []
+
+    class R(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+    monkeypatch.setattr(core, "data_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(core, "base_dir", lambda: "C:\\Users\\Ivan Петров\\app")
+    monkeypatch.setattr(core.updater, "_open", lambda url, timeout=60: urls.append(url) or R(b"MZ"))
+    monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: started.append(args))
+    core.run_setup("1.3.0")
+    assert urls == [f"https://github.com/{core.REPO}/releases/download/v1.3.0/adb-manager-setup.exe"]
+    exe = tmp_path / "update-cache" / "adb-manager-setup.exe"
+    assert exe.read_bytes() == b"MZ"
+    assert started == [[str(exe), "/DIR=C:\\Users\\Ivan Петров\\app"]]

@@ -451,6 +451,13 @@ T = {
     "about.license": ("Лицензия: MIT. Все функции бесплатны и открыты.", "Litsenziya: MIT. Barcha funksiyalar bepul va ochiq."),
 
     # updates
+    "parts.title": ("Нужна переустановка", "Qayta o'rnatish kerak"),
+    "parts.text": ("Не хватает файлов: {parts}. Без них не работают трансляция экрана и значки приложений.\n\n"
+                   "Скачать и запустить установщик этой версии? Настройки сохранятся, программа закроется.",
+                   "Fayllar yetishmaydi: {parts}. Ularsiz ekran translyatsiyasi va ilova belgilari ishlamaydi.\n\n"
+                   "Shu versiya o'rnatuvchisini yuklab, ishga tushiraymi? Sozlamalar saqlanadi, dastur yopiladi."),
+    "parts.busy": ("Загрузка установщика", "O'rnatuvchi yuklanmoqda"),
+    "parts.log": ("Запущен установщик версии {v}", "{v} versiya o'rnatuvchisi ishga tushirildi"),
     "upd.title": ("Обновления", "Yangilanishlar"),
     "upd.latest": ("У вас последняя версия ({v}).", "Sizda eng so'nggi versiya ({v})."),
     "upd.offline": ("Нет соединения с интернетом. Проверьте подключение и попробуйте снова.",

@@ -165,6 +165,8 @@ class App:
             root.bind(seq, lambda e: self.search.focus_set())
         if self.cfg.get("auto_update", True):
             threading.Thread(target=self.auto_update, daemon=True).start()
+        if getattr(sys, "frozen", False) and core.WIN and core.missing_parts() and self.cfg.get("parts_asked") != core.VERSION:
+            root.after(1500, self.offer_setup)  # updated from 1.2.0: only the exe was replaced
         if self.cfg.get("seen_version") != core.VERSION:
             self.cfg["seen_version"] = core.VERSION
             self.save_cfg()
@@ -2183,6 +2185,12 @@ class App:
         self.task(core.check_update, lambda r: self.offer_update(r) if isinstance(r, tuple) else (
             messagebox.showinfo if r == "latest" else messagebox.showwarning)(t("upd.title"), t("upd." + r, v=core.VERSION)),
             busy=t("upd.busy"))
+
+    def offer_setup(self):
+        self.cfg["parts_asked"] = core.VERSION  # ask once per version
+        self.save_cfg()
+        if messagebox.askyesno(t("parts.title"), t("parts.text", parts=", ".join(core.missing_parts()))):
+            self.task(core.run_setup, lambda _: self.root.destroy(), busy=t("parts.busy"))
 
     def offer_update(self, r):
         ver, url = r
