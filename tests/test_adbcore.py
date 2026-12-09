@@ -448,6 +448,17 @@ def test_battery_details(fake_run):
         core.battery_details("S")
 
 
+def test_battery_details_from_dumpsys_and_uevent(fake_run):
+    table, _ = fake_run
+    key = "-s S shell " + core.BAT_CMD
+    table[key] = (True, "Current Battery Service state:\n  level: 90\n  battery_cycle: 312\n  mSavedBatteryAsoc: 98\n===\n")
+    d = dict(core.battery_details("S"))
+    assert d["bat.cycles"] == "312" and d["bat.asoh"] == "98 %"
+    table[key] = (True, "level: 90\n===\nPOWER_SUPPLY_CYCLE_COUNT=77\nPOWER_SUPPLY_BATT_ASOC=95\n")
+    d = dict(core.battery_details("S"))
+    assert d["bat.cycles"] == "77" and d["bat.asoh"] == "95 %"
+
+
 def test_battery_storage(monkeypatch):
     out = {"dumpsys battery": (True, "Current Battery Service state:\n  AC powered: false\n  level: 82\n  scale: 100"),
            "df -k /data": (True, "Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/block/dm-9 1000 250 750 25% /data")}

@@ -6,6 +6,10 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 ### Qo'shildi
 - Ichki hujjat: `ai/adb-docs/` (ADB, logcat, dumpsys, bmgr, dev-options, platform-tools va fastboot rasmiy hujjatlarining to'liq nusxasi). Dasturga ta'sir qilmaydi; agent yangi vazifadan oldin shu yerni o'qiydi.
 
+## [1.6.1] - 2026-12-09
+### Tuzatildi
+- "Обзор" → batareya "Подробнее": zaryad sikllari, salomatlik (ASOH) va boshqalar ko'p telefonda "Неизвестно" chiqardi. Endi `dumpsys battery` (`battery_cycle`, `mSavedBatteryAsoc`) va `power_supply/battery/uevent` ham o'qiladi. Telefon bermagan qiymat baribir "Неизвестно".
+
 ## [1.6.0] - 2026-12-09
 ### Qo'shildi
 - Yumaloq dizayn (yangi `ui.py`): kartalar va sidebar'dagi faol band yumaloq burchakli, tugmalar (oddiy, asosiy, xavfli, ikonka) yumaloq va ikkala mavzuda ishlaydi.
