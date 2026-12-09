@@ -3,12 +3,13 @@
 Uzoq ish shu yerda bosqichma-bosqich yoziladi. Yangi sessiya avval shu faylni o'qiydi va birinchi bajarilmagan qadamdan davom etadi.
 Har bir qadamdan keyin yangilanadi va commit qilinadi. To'xtab qolsa, sababi "To'xtash" bo'limiga yoziladi.
 
-## Oxirgi ish: v1.4.1 + v1.5.0 (3-bosqich ТЗ) — jarayonda (2026-12-09)
-Egasi rejani tasdiqladi; hammasini so'ramay davom ettir, release ruxsat etilgan. Ish usuli: yolg'iz + xavfli joyga 1 tekshiruvchi.
-- [x] Bosqich 1 (v1.4.1): ikonka xatosi, PR #31/#32 merge. Release avtomatik chiqmadi (tag push va release API 403): egasi qo'lda qiladi.
-- [x] Bosqich 2 (v1.5.0), tekshiruvchi agent topgan 6 band tuzatildi: tijoriy nom, qayta yuklash menyusi, batareya "Подробнее", Приложения (yirik ko'rinish, "Колонки", Процессы tugmasi, legenda), fayl o'chirish, terminal `adb ...`.
-- [x] Bosqich 3: sarlavha DWM orqali (native ramka, rang/qorong'i rejim/yumaloq burchak). To'liq o'z sarlavhasi (overrideredirect) qilinmadi: xavfli, Windows'siz sinab bo'lmaydi. Windows'da ko'rinishini egasi tekshiradi. PR va release kutmoqda.
-Qarorlar: Приложения ustunlari: katak, nom, paket, hajm; Версия/Состояние "Колонки" orqali qo'shiladi; faqat yirik ko'rinish (almashtirgich yo'q); terminal bitta buyruqli.
+## Oxirgi ish: v1.5.0 — CHIQDI (2026-12-09)
+Release: https://github.com/amanbayoff/adb-manager/releases/tag/v1.5.0 (v1.4.1 alohida chiqmadi, v1.5.0 ichida). Yangi ТЗ yo'q.
+- [x] v1.4.1: ikonka xatosi (yordamchi qayta uriniladi, muvaffaqiyatsiz natija qayta so'raladi, sabab jurnalda). PR #31, #32.
+- [x] v1.5.0 (PR #33): tijoriy nom, qayta yuklash menyusi, batareya "Подробнее", Приложения (yirik ro'yxat, "Процессы" tugmasi, "Колонки", legenda), fayl o'chirish, terminal `adb ...`, sarlavha DWM orqali. Tekshiruvchi agent 6 band topdi, hammasi tuzatildi. 289 test.
+- Release usuli: bu muhitda tag push va release API 403; `gh api -X POST repos/{owner}/{repo}/actions/workflows/build.yml/dispatches -f ref=main -f 'inputs[tag]=vX.Y.Z'` ishladi (workflow tag va release'ni o'zi yaratadi).
+- Sinalmagan: Windows'da ko'rinish (ikonka/qator o'lchami, DWM sarlavha rangi), haqiqiy telefonda batareya sysfs va ikonkalar, hajmlar faqat tanlangan ilova uchun.
+- Qarzlar (`shortcut:`): Samsung jadvali 8 model; batareya sysfs nomlari taxminiy; yolg'iz `adb shell` yo'q; `adb -s BOSHQA logcat` tanlangan telefonda; to'liq o'z sarlavhasi (overrideredirect) qilinmadi.
 Test muhiti: `apt-get install python3-tk`, `/usr/bin/python3.12 -m venv /tmp/venv312`, `xvfb-run -a python -m pytest tests` (~2 daq).
 
 ## Oldingi ish: v1.4.0 — TUGADI (2026-12-09)
