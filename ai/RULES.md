@@ -7,14 +7,12 @@ Uzoq ish (bir necha qadam yoki bosqich) `ai/PROGRESS.md`ga yoziladi: reja, bajar
 ## Ish tartibi (har bir o'zgarish shunday qilinadi)
 1. Foydalanuvchi o'zgarishni tushuntiradi.
 2. Sen tushunganingni bitta qisqa reja qilib berasan (nima qo'shiladi yoki o'zgaradi, qaysi fayllar, qanday sinaladi) va tasdiqni kutasan. Tasdiqsiz kod yozma.
-3. Tasdiqdan keyin yangi branch ochib, 3 agentni ishga tushir:
-   - 1-agent, quruvchi (`ai/agents/builder.md`): rejani kodga aylantiradi.
-   - 2-agent, tekshiruvchi (`ai/agents/reviewer.md`): xatolarni topadi, test yozadi va tuzatadi.
-   - 3-agent, foydalanuvchi (`ai/agents/user-tester.md`): dasturni oddiy odam kabi sinaydi va muammolarni 2-agentga qaytaradi.
-   - 2- va 3-agent aylanishi muhim muammo qolmaguncha davom etadi.
+3. Tasdiqdan keyin yangi branch ochib, hammasini o'zing yoz va o'zing tekshir (testlar, `ai/tools/fakeadb.py`). Faqat xavfli joyga bitta tekshiruvchi agent (`ai/agents/reviewer.md`) ishlat: fayl o'chirish, terminal va shell buyruqlari, oyna va tizim darajasidagi kod, xavfsizlik. Quruvchi (`builder.md`) va foydalanuvchi sinovchi (`user-tester.md`) agentlar faqat egasi so'raganda ishlatiladi.
 4. `CHANGELOG.md`dagi `## [Chiqmagan]` bo'limiga yoz. Push qil, PR och, CI (windows-latest) o'tsa merge qil.
 5. Foydalanuvchiga qisqa hisobot ber: nima qilindi, nima sinalmadi. Release'dan oldin `ai/skills/ponytail/ponytail-debt/SKILL.md` bo'yicha `shortcut:` qarzlari ro'yxatini ham ko'rsat. Keyin release qilishga ruxsat so'ra.
 6. Ruxsat bo'lsa, release qil (pastdagi "Release" bo'limiga qara).
+Katta ish bosqichlarga bo'linadi, har bosqich alohida PR. Xavfli yoki sinab bo'lmaydigan qism (masalan Windows oyna sarlavhasi) oxirida va alohida PR'da.
+Token tejash: egasi so'ramasa agent ishga tushirma (yuqoridagi xavfli joydan tashqari).
 Kichik ishlarda (matn, hujjat, bitta qator) agentlarsiz o'zing qilishing mumkin, lekin reja va tasdiq baribir kerak.
 
 ## Maslahatchi yozgan prompt kelganda
