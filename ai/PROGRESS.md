@@ -5,9 +5,9 @@ Har bir qadamdan keyin yangilanadi va commit qilinadi. To'xtab qolsa, sababi "To
 
 ## Oxirgi ish: v1.4.1 + v1.5.0 (3-bosqich ТЗ) — jarayonda (2026-12-09)
 Egasi rejani tasdiqladi; hammasini so'ramay davom ettir, release ruxsat etilgan. Ish usuli: yolg'iz + xavfli joyga 1 tekshiruvchi.
-- [ ] Bosqich 1 (v1.4.1): ikonka xatosi (retry, jurnal sababi, qayta so'rash). Kod va testlar tayyor (279 o'tdi), PR/CI/merge/release kutmoqda.
-- [ ] Bosqich 2 (v1.5.0): tijoriy nom, qayta yuklash menyusi, batareya "Подробнее", Приложения (yirik ko'rinish, "Колонки", Процессы tugmasi, legenda), fayl o'chirish, terminal `adb ...`.
-- [ ] Bosqich 3: WinUI sarlavha (alohida PR, oxirida).
+- [x] Bosqich 1 (v1.4.1): ikonka xatosi, PR #31/#32 merge. Release avtomatik chiqmadi (tag push va release API 403): egasi qo'lda qiladi.
+- [x] Bosqich 2 (v1.5.0), tekshiruvchi agent topgan 6 band tuzatildi: tijoriy nom, qayta yuklash menyusi, batareya "Подробнее", Приложения (yirik ko'rinish, "Колонки", Процессы tugmasi, legenda), fayl o'chirish, terminal `adb ...`.
+- [x] Bosqich 3: sarlavha DWM orqali (native ramka, rang/qorong'i rejim/yumaloq burchak). To'liq o'z sarlavhasi (overrideredirect) qilinmadi: xavfli, Windows'siz sinab bo'lmaydi. Windows'da ko'rinishini egasi tekshiradi. PR va release kutmoqda.
 Qarorlar: Приложения ustunlari: katak, nom, paket, hajm; Версия/Состояние "Колонки" orqali qo'shiladi; faqat yirik ko'rinish (almashtirgich yo'q); terminal bitta buyruqli.
 Test muhiti: `apt-get install python3-tk`, `/usr/bin/python3.12 -m venv /tmp/venv312`, `xvfb-run -a python -m pytest tests` (~2 daq).
 

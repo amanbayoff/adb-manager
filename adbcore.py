@@ -16,7 +16,7 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -854,13 +854,18 @@ def push(serial, src, folder):
 
 
 # a phone path that is never deleted: roots and the storage / system folders themselves (their content is fine)
-PROTECTED_RE = re.compile(r"^/(storage(/emulated)?(/[^/]+)?|mnt(/[^/]+)?|sdcard|data|system|vendor|product|etc|proc|sys|dev|cache|[^/]*)$")
+PROTECTED_RE = re.compile(r"^/(storage(/emulated)?(/[^/]+)?|mnt(/[^/]+)?|mnt/runtime/[^/]+/[^/]+(/[^/]+)?|mnt/user/\d+(/[^/]+)?"
+                          r"|sdcard|data|system|vendor|product|etc|proc|sys|dev|cache|[^/]*)$")
+
+
+def _clean(path):
+    """Normalized absolute phone path; "//sdcard" is "/sdcard" for the phone, so the leading slashes collapse."""
+    return "/" + posixpath.normpath(path or "/").lstrip("/")
 
 
 def rm_blocked(path):
     """Why a phone path must not be deleted (text), or "" if it may."""
-    p = posixpath.normpath(path or "/")
-    if ".." in path.split("/") or not p.startswith("/") or PROTECTED_RE.match(p):
+    if not path.startswith("/") or ".." in path.split("/") or PROTECTED_RE.match(_clean(path)):
         return t("core.rm_blocked", p=path)
     return ""
 
@@ -870,7 +875,7 @@ def rm(serial, path):
     why = rm_blocked(path)
     if why:
         return False, why
-    return run(["-s", serial, "shell", "rm -rf -- " + shlex.quote(posixpath.normpath(path))], timeout=300)
+    return run(["-s", serial, "shell", "rm -rf -- " + shlex.quote(_clean(path))], timeout=300)
 
 
 def pull(serial, src, dest):
@@ -890,7 +895,8 @@ def split_args(cmd):
 
 # Terminal "adb ..." commands: run as typed, on the selected phone unless the command is about adb itself
 NO_SERIAL = ("devices", "connect", "disconnect", "pair", "start-server", "kill-server", "version", "help", "mdns", "keygen")
-ADB_DANGER = ("uninstall", "sideload", "reboot", "remount", "root", "unroot", "disable-verity", "enable-verity")
+ADB_DANGER = ("uninstall", "sideload", "reboot", "remount", "root", "unroot", "disable-verity", "enable-verity", "tcpip", "usb", "emu")
+SHELL_DANGER = ("rm", "reboot", "wipe", "dd", "mkfs", "format", "uninstall", "factoryreset", "shutdown")  # words inside `adb shell ...`
 # shortcut: only a bare `adb shell` is refused as interactive (no tty here); `adb shell su` or `adb shell sh` would hang until the 120 s limit
 
 
@@ -900,6 +906,12 @@ def adb_sub(args):
     while i < len(args) and args[i].startswith("-"):
         i += 2 if args[i] in ("-s", "-H", "-P", "-L", "-t") else 1
     return args[i] if i < len(args) else ""
+
+
+def adb_dangerous(args):
+    """True if an `adb ...` command can change or erase the phone: a risky sub-command or risky word after shell / exec-out."""
+    sub = adb_sub(args)
+    return sub in ADB_DANGER or sub in ("shell", "exec-out") and any(a in SHELL_DANGER for a in args[args.index(sub) + 1:])
 
 
 def adb_args(serial, cmd):

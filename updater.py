@@ -25,6 +25,18 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.5.0": {"ru": "• Обзор: полное название телефона (например, Samsung Galaxy S25 FE), «Перезагрузка» с выбором режима, «Подробнее» о батарее.\n"
+                    "• Приложения: крупный список со значками, кнопка «Процессы», выбор колонок и цветная подсказка.\n"
+                    "• Файлы: удаление с подтверждением.\n"
+                    "• Терминал: команды adb (adb devices, adb shell …, adb logcat).\n"
+                    "• Windows 11: заголовок окна в цветах программы.\n"
+                    "• Значки приложений больше не пропадают после одной неудачи.",
+              "uz": "• Umumiy ko'rinish: telefonning to'liq nomi (masalan Samsung Galaxy S25 FE), rejim tanlanadigan qayta yuklash, batareya haqida batafsil.\n"
+                    "• Ilovalar: ikonkali yirik ro'yxat, \"Процессы\" tugmasi, ustunlarni tanlash va rangli legenda.\n"
+                    "• Fayllar: tasdiq bilan o'chirish.\n"
+                    "• Terminal: adb buyruqlari (adb devices, adb shell …, adb logcat).\n"
+                    "• Windows 11: oyna sarlavhasi dastur ranglarida.\n"
+                    "• Ilova ikonkalari bitta muvaffaqiyatsizlikdan keyin yo'qolmaydi."},
     "1.4.1": {"ru": "• Приложения: значки больше не пропадают после одной неудачной попытки: помощник повторяется сам, а «Обновить данные» запрашивает значки заново.\n"
                     "• Причина неудачи значков записывается в журнал.",
               "uz": "• Ilovalar: bitta muvaffaqiyatsiz urinishdan keyin ikonkalar endi yo'qolmaydi: yordamchi o'zi qayta uriniladi, \"Обновить данные\" ikonkalarni qayta so'raydi.\n"

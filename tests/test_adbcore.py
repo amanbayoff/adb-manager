@@ -403,6 +403,9 @@ def test_adb_terminal_args():
     assert core.adb_args("S", "-s OTHER shell id") == ["-s", "OTHER", "shell", "id"]  # an explicit choice stays
     assert core.adb_args("S", "-d logcat -d") == ["-d", "logcat", "-d"]
     assert core.adb_sub(["-s", "X", "reboot", "recovery"]) == "reboot" and core.adb_sub([]) == ""
+    assert core.adb_dangerous(["-s", "S", "reboot"]) and core.adb_dangerous(["shell", "rm", "-rf", "/sdcard/x"])
+    assert core.adb_dangerous(["exec-out", "reboot"]) and core.adb_dangerous(["tcpip", "5555"])
+    assert not core.adb_dangerous(["shell", "ls", "/sdcard"]) and not core.adb_dangerous(["devices"])
     with pytest.raises(LookupError):
         core.adb_args(None, "shell id")  # needs a phone
     for bad in ("shell", "-s S shell", "", "  ", "-s"):
@@ -415,12 +418,16 @@ def test_adb_terminal_args():
 def test_rm_blocks_roots_and_quotes_paths(fake_run):
     table, calls = fake_run
     for bad in ("/", "", "/sdcard", "/sdcard/", "/storage", "/storage/emulated", "/storage/emulated/0", "/storage/ABCD-1234",
-                "/data", "/system", "/sdcard/../data", "../x", "relative", "/sdcard/./.."):
+                "/data", "/system", "/sdcard/../data", "../x", "relative", "/sdcard/./..",
+                "//sdcard", "//", "//storage/emulated/0", "///data", "/mnt/runtime/default/emulated/0", "/mnt/runtime/write/emulated",
+                "/mnt/user/0/primary", "/mnt/user/0"):
         ok, out = core.rm("S", bad)
         assert not ok and "нельзя" in out, bad
     assert calls == []  # nothing reached adb
     assert core.rm("S", "/sdcard/DCIM/my pics; x")[0] is not None
     assert calls[-1] == ["-s", "S", "shell", "rm -rf -- '/sdcard/DCIM/my pics; x'"]
+    core.rm("S", "//sdcard//DCIM")
+    assert calls[-1][-1] == "rm -rf -- /sdcard/DCIM"  # leading slashes collapse, same path the phone sees
     core.rm("S", "/storage/emulated/0/Download/a.txt")
     assert calls[-1][-1] == "rm -rf -- /storage/emulated/0/Download/a.txt"
 

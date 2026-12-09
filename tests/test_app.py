@@ -1262,7 +1262,9 @@ def test_terminal_runs_adb_commands(gui, monkeypatch):
     n = len(t["calls"])
     run("adb shell")  # interactive: refused with the reason, nothing runs
     assert len(t["calls"]) == n and "Интерактивный" in gui.out.get("1.0", "end")
-    t["answers"][:] = [False, True]
+    t["answers"][:] = [False, False, True]
+    run("adb shell rm -rf /sdcard/x")  # a risky word inside shell asks too
+    assert t["asks"][-1] == "adb" and ["-s", "S", "shell", "rm", "-rf", "/sdcard/x"] not in t["calls"]
     run("adb reboot recovery")  # dangerous ones ask first
     assert t["asks"][-1] == "adb" and ["-s", "S", "reboot", "recovery"] not in t["calls"]
     run("adb reboot recovery")

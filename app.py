@@ -78,13 +78,15 @@ def dwm_titlebar(win, c, dark):
     try:
         import ctypes
         win.update_idletasks()
-        hwnd = ctypes.windll.user32.GetParent(win.winfo_id())
+        user32 = ctypes.windll.user32
+        user32.GetParent.restype, user32.GetParent.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
+        hwnd = user32.GetParent(win.winfo_id())
         dwm = ctypes.windll.dwmapi
         dwm.DwmSetWindowAttribute.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint]
         for attr, val in ((20, int(dark)), (33, 2), (34, colorref(c["border"])), (35, colorref(c["side"])), (36, colorref(c["fg"]))):
             v = ctypes.c_int(val)  # 20 dark mode, 33 round corners, 34 border, 35 caption, 36 caption text
             dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v))
-    except (OSError, AttributeError, ValueError, tk.TclError):
+    except Exception:  # purely cosmetic: a failure here must never stop the program
         pass
 
 
@@ -373,6 +375,8 @@ class App:
             return self.fill_procs()
         if self.page != "apps" and self.q.get():
             self.show("apps")
+        if self.apps_mode == "procs":
+            return self.fill_procs()
         self.fill()
 
     # --- sections ---
@@ -2254,8 +2258,8 @@ class App:
         sub = core.adb_sub(args)
         # shortcut: the stream always runs on the selected phone (a typed `-s OTHER` is ignored), fix if users ask
         if sub == "logcat" and "-d" not in args:  # streams until stopped: same path as the LogCat mode
-            return self.start_logcat(rest.partition("logcat")[2].strip())
-        if sub in core.ADB_DANGER and not messagebox.askyesno("adb", t("adb.ask", cmd=rest), icon="warning", default="no"):
+            return self.start_logcat(" ".join(args[args.index("logcat") + 1:]))
+        if core.adb_dangerous(args) and not messagebox.askyesno("adb", t("adb.ask", cmd=rest), icon="warning", default="no"):
             return
         self.write_out(f"$ adb {rest}")
         core.log(t("console.log", mode="adb", cmd=rest))
