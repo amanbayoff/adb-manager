@@ -396,6 +396,35 @@ def test_console_windows_quotes_stripped(monkeypatch):
     assert popen == [["adb", "-s", "S", "logcat", "-s", "My Tag", "*:E"]]
 
 
+def test_adb_terminal_args():
+    assert core.adb_args("S", "devices -l") == ["devices", "-l"]  # about adb itself: no phone needed
+    assert core.adb_args(None, "connect 1.2.3.4:5555") == ["connect", "1.2.3.4:5555"]
+    assert core.adb_args("S", "shell ls /sdcard") == ["-s", "S", "shell", "ls", "/sdcard"]  # the selected phone
+    assert core.adb_args("S", "-s OTHER shell id") == ["-s", "OTHER", "shell", "id"]  # an explicit choice stays
+    assert core.adb_args("S", "-d logcat -d") == ["-d", "logcat", "-d"]
+    assert core.adb_sub(["-s", "X", "reboot", "recovery"]) == "reboot" and core.adb_sub([]) == ""
+    with pytest.raises(LookupError):
+        core.adb_args(None, "shell id")  # needs a phone
+    for bad in ("shell", "-s S shell", "", "  ", "-s"):
+        with pytest.raises(ValueError):
+            core.adb_args("S", bad)  # interactive shell / nothing to run
+    with pytest.raises(ValueError):
+        core.adb_args("S", 'shell "unclosed')
+
+
+def test_rm_blocks_roots_and_quotes_paths(fake_run):
+    table, calls = fake_run
+    for bad in ("/", "", "/sdcard", "/sdcard/", "/storage", "/storage/emulated", "/storage/emulated/0", "/storage/ABCD-1234",
+                "/data", "/system", "/sdcard/../data", "../x", "relative", "/sdcard/./.."):
+        ok, out = core.rm("S", bad)
+        assert not ok and "нельзя" in out, bad
+    assert calls == []  # nothing reached adb
+    assert core.rm("S", "/sdcard/DCIM/my pics; x")[0] is not None
+    assert calls[-1] == ["-s", "S", "shell", "rm -rf -- '/sdcard/DCIM/my pics; x'"]
+    core.rm("S", "/storage/emulated/0/Download/a.txt")
+    assert calls[-1][-1] == "rm -rf -- /storage/emulated/0/Download/a.txt"
+
+
 def test_battery_details(fake_run):
     table, _ = fake_run
     key = "-s S shell " + core.BAT_CMD

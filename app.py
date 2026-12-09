@@ -567,7 +567,8 @@ class App:
         acts = ttk.Frame(pg, padding=(0, 6, 0, 0))
         acts.pack(side="bottom", fill="x")
         self.btn(acts, t("files.upload"), self.upload, "Accent.TButton").pack(side="left", padx=(0, 4))
-        self.btn(acts, t("files.download"), self.download).pack(side="left")
+        self.btn(acts, t("files.download"), self.download).pack(side="left", padx=(0, 4))
+        self.btn(acts, t("files.delete"), self.delete_files, "Danger.TButton").pack(side="left")
 
         pane = ttk.PanedWindow(pg, orient="horizontal")
         pane.pack(fill="both", expand=True, pady=(8, 0))
@@ -696,6 +697,24 @@ class App:
             return
         folder = self.files_at
         self.copy_files(t("title.pull"), [(n, lambda n=n: core.pull(s, self.join(folder, n), dest)) for n in names])
+
+    def delete_files(self):
+        """Delete the selected phone files and folders, only after a confirmation (the delete is not undoable)."""
+        s = self.need_serial()
+        names = s and list(self.ftable.selection())
+        if s and not names:
+            return messagebox.showinfo("ADB Manager", t("files.pick"))
+        if not names:
+            return
+        folder = self.files_at
+        shown = "\n".join(("▸ " if self.file_is_dir(n) else "") + n for n in names[:10]) + (
+            f"\n… +{len(names) - 10}" if len(names) > 10 else "")
+        if not messagebox.askyesno(t("files.del.title"), t("files.del.ask", names=shown), icon="warning", default="no"):
+            return
+        self.copy_files(t("files.del.title"), [(n, lambda n=n: core.rm(s, self.join(folder, n))) for n in names])
+
+    def file_is_dir(self, name):
+        return any(f["name"] == name and f["dir"] for f in self.files)
 
     def copy_files(self, title, jobs):
         def work():
@@ -2167,8 +2186,13 @@ class App:
         mode, cmd = self.mode.get(), self.cmd.get().strip()
         if mode == "logcat":
             return self.stop_logcat() if self.logproc else self.start_logcat(cmd)
+        if self.logproc and mode != "logcat":  # a streaming "adb logcat" typed here: the button stops it
+            return self.stop_logcat()
         if not cmd:
             return
+        word, _, rest = cmd.partition(" ")
+        if mode == "shell" and word.lower() in ("adb", "adb.exe"):
+            return self.run_adb(rest.strip())
         if mode == "fastboot":
             # any word: "-s SERIAL flash ..." or "--slot all erase ..." must also ask
             if any(w.lower() in core.DANGER_FB for w in cmd.split()) and not messagebox.askyesno(
@@ -2191,6 +2215,31 @@ class App:
             if not ok:
                 self.write_out(t("cmd.failed"))
         self.task(work, done, busy=t("busy.cmd", cmd=cmd, s=60 if mode == "shell" else 120))
+
+    def run_adb(self, rest):
+        """Terminal: "adb <rest>" as typed (devices, shell <cmd>, logcat, pull...); output shows here."""
+        serial = self.serial()
+        try:
+            args = core.adb_args(serial, rest)
+        except ValueError as e:
+            return self.write_out(f"$ adb {rest}\n{e}")
+        except LookupError:
+            return self.need_serial()
+        sub = core.adb_sub(args)
+        # shortcut: the stream always runs on the selected phone (a typed `-s OTHER` is ignored), fix if users ask
+        if sub == "logcat" and "-d" not in args:  # streams until stopped: same path as the LogCat mode
+            return self.start_logcat(rest.partition("logcat")[2].strip())
+        if sub in core.ADB_DANGER and not messagebox.askyesno("adb", t("adb.ask", cmd=rest), icon="warning", default="no"):
+            return
+        self.write_out(f"$ adb {rest}")
+        core.log(t("console.log", mode="adb", cmd=rest))
+
+        def done(r):
+            ok, out = r
+            self.write_out(t("timeout") if "timed out" in out else out or (t("empty") if ok else t("error")))
+            if not ok:
+                self.write_out(t("cmd.failed"))
+        self.task(lambda: core.run(args, timeout=120), done, busy=t("busy.cmd", cmd="adb " + rest, s=120))
 
     def start_logcat(self, args):
         s = self.need_serial()

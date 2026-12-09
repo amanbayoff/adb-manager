@@ -1,6 +1,7 @@
 """ADB logic: devices, packages, actions, log, updater. No GUI here."""
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -852,6 +853,26 @@ def push(serial, src, folder):
     return run(["-s", serial, "push", src, folder.rstrip("/") + "/"], timeout=1800)
 
 
+# a phone path that is never deleted: roots and the storage / system folders themselves (their content is fine)
+PROTECTED_RE = re.compile(r"^/(storage(/emulated)?(/[^/]+)?|mnt(/[^/]+)?|sdcard|data|system|vendor|product|etc|proc|sys|dev|cache|[^/]*)$")
+
+
+def rm_blocked(path):
+    """Why a phone path must not be deleted (text), or "" if it may."""
+    p = posixpath.normpath(path or "/")
+    if ".." in path.split("/") or not p.startswith("/") or PROTECTED_RE.match(p):
+        return t("core.rm_blocked", p=path)
+    return ""
+
+
+def rm(serial, path):
+    """Delete a phone file or folder (recursively), never a root or a storage root; log line is the caller's."""
+    why = rm_blocked(path)
+    if why:
+        return False, why
+    return run(["-s", serial, "shell", "rm -rf -- " + shlex.quote(posixpath.normpath(path))], timeout=300)
+
+
 def pull(serial, src, dest):
     return run(["-s", serial, "pull", src, dest], timeout=1800)
 
@@ -865,6 +886,43 @@ def split_args(cmd):
     if not WIN:
         return shlex.split(cmd)
     return [a[1:-1] if len(a) > 1 and a[0] == a[-1] and a[0] in "\"'" else a for a in shlex.split(cmd, posix=False)]
+
+
+# Terminal "adb ..." commands: run as typed, on the selected phone unless the command is about adb itself
+NO_SERIAL = ("devices", "connect", "disconnect", "pair", "start-server", "kill-server", "version", "help", "mdns", "keygen")
+ADB_DANGER = ("uninstall", "sideload", "reboot", "remount", "root", "unroot", "disable-verity", "enable-verity")
+# shortcut: only a bare `adb shell` is refused as interactive (no tty here); `adb shell su` or `adb shell sh` would hang until the 120 s limit
+
+
+def adb_sub(args):
+    """The adb sub-command of an argument list ("devices", "shell", ...), skipping `-s SERIAL` style options."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if args[i] in ("-s", "-H", "-P", "-L", "-t") else 1
+    return args[i] if i < len(args) else ""
+
+
+def adb_args(serial, cmd):
+    """Argument list for `adb <cmd>` typed in the Terminal. ValueError(text): refused; LookupError: phone needed."""
+    try:
+        args = split_args(cmd)
+    except ValueError as e:
+        raise ValueError(t("core.bad_cmd", e=e))
+    sub = adb_sub(args)
+    if not sub:
+        raise ValueError(t("core.adb_empty"))
+    if args == ["shell"] or args[-1:] == ["shell"] and sub == "shell":
+        raise ValueError(t("core.adb_interactive"))
+    if args[0].startswith("-") or sub in NO_SERIAL:
+        return args
+    if not serial:
+        raise LookupError(sub)
+    return ["-s", serial, *args]
+
+
+def adb_command(serial, cmd):
+    """(ok, output) of `adb <cmd>`; same refusals as adb_args."""
+    return run(adb_args(serial, cmd), timeout=120)
 
 
 def shell(serial, cmd):

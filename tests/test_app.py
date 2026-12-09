@@ -1220,6 +1220,85 @@ def test_files_page_browse_search_upload_download(gui, monkeypatch, tmp_path):
     assert "Скачивание song.mp3: OK" in gui.logbox.get("1.0", "end")
 
 
+def test_terminal_runs_adb_commands(gui, monkeypatch):
+    t = gui.t
+    t["table"]["devices"] = (True, "List of devices attached\nS\tdevice")
+    t["table"]["-s S shell ls /sdcard"] = (True, "DCIM\nDownload")
+
+    def run(text):
+        gui.cmd.delete(0, "end")
+        gui.cmd.insert(0, text)
+        gui.run_cmd()
+        pump(gui)
+    run("adb devices")
+    assert ["devices"] in t["calls"] and "List of devices attached" in gui.out.get("1.0", "end")  # no -s for adb itself
+    run("adb shell ls /sdcard")
+    assert ["-s", "S", "shell", "ls", "/sdcard"] in t["calls"] and "DCIM" in gui.out.get("1.0", "end")
+    n = len(t["calls"])
+    run("adb shell")  # interactive: refused with the reason, nothing runs
+    assert len(t["calls"]) == n and "Интерактивный" in gui.out.get("1.0", "end")
+    t["answers"][:] = [False, True]
+    run("adb reboot recovery")  # dangerous ones ask first
+    assert t["asks"][-1] == "adb" and ["-s", "S", "reboot", "recovery"] not in t["calls"]
+    run("adb reboot recovery")
+    assert ["-s", "S", "reboot", "recovery"] in t["calls"]
+    started = []
+
+    stop = threading.Event()
+
+    def lines():  # blocks like a running logcat, ends when killed
+        stop.wait(10)
+        return
+        yield
+
+    class P:
+        stdout = lines()
+
+        def kill(self):
+            started.append("killed")
+            stop.set()
+    monkeypatch.setattr(core, "logcat", lambda s, a: started.append((s, a)) or P())
+    gui.cmd.delete(0, "end")
+    gui.cmd.insert(0, "adb logcat *:E")
+    gui.run_cmd()  # streams like the LogCat mode, the Run button turns into Stop (no pump: it waits for idle)
+    gui.root.update()
+    assert started[0] == ("S", "*:E") and gui.logproc is not None and gui.run_btn.cget("text") == "Стоп"
+    gui.cmd.delete(0, "end")
+    gui.cmd.insert(0, "anything")
+    gui.run_cmd()  # while it streams the button only stops it
+    assert gui.logproc is None and started[-1] == "killed"
+
+
+def test_files_delete_asks_first_and_blocks_roots(gui):
+    tb = gui.t["table"]
+    tb["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    gui.show("files")
+    pump(gui)
+    gui.delete_files()  # nothing selected
+    assert gui.t["infos"][-1][1] == "Выберите файлы или папки в списке."
+    gui.ftable.selection_set(["song.mp3", "DCIM"])
+    gui.t["answers"][:] = [False]
+    gui.delete_files()
+    ask = gui.t["asks"][-1]
+    assert ask == "Удаление" and not any("rm -rf" in " ".join(c) for c in gui.t["calls"])  # "no": nothing deleted
+    gui.t["answers"][:] = [True]
+    gui.delete_files()
+    pump(gui)
+    assert ["-s", "S", "shell", "rm -rf -- /sdcard/song.mp3"] in gui.t["calls"]
+    assert ["-s", "S", "shell", "rm -rf -- /sdcard/DCIM"] in gui.t["calls"]
+    assert "Удаление song.mp3: OK" in gui.logbox.get("1.0", "end")
+    gui.path.set("/")  # a root's children: "/sdcard" itself is never deleted
+    gui.files = [dict(name="sdcard", dir=True, size=0, date="")]
+    gui.fill_files()
+    gui.ftable.selection_set("sdcard")
+    gui.t["answers"][:] = [True]
+    n = len([c for c in gui.t["calls"] if "rm -rf" in " ".join(c)])
+    gui.files_at = "/"
+    gui.delete_files()
+    pump(gui)
+    assert len([c for c in gui.t["calls"] if "rm -rf" in " ".join(c)]) == n and "Удаление sdcard: ОШИБКА" in gui.logbox.get("1.0", "end")
+
+
 def test_files_cleared_when_phone_gone(gui):
     gui.t["table"]["-s S shell ls -la /sdcard/"] = (True, LS_SD)
     gui.show("files")
