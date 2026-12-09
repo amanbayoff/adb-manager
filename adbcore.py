@@ -1,6 +1,7 @@
 """ADB logic: devices, packages, actions, log, updater. No GUI here."""
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -15,7 +16,7 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -220,6 +221,7 @@ def getprop(serial):
 def device_info(serial):
     """[(label, value)] from one `getprop` call."""
     props = getprop(serial)
+    props["ro.product.model"] = device_name(props) or props.get("ro.product.model", "")  # the commercial name, not "SM-S731B"
     return [(t("prop." + label), props.get(key) or (serial if key == "ro.serialno" else "—")) for label, key in PROPS]
 
 
@@ -313,6 +315,45 @@ def battery(serial):
     ok, out = run(["-s", serial, "shell", "dumpsys", "battery"], timeout=15)
     m = ok and re.search(r"^\s*level: (\d+)", out, re.M)
     return int(m.group(1)) if m else None
+
+
+# shortcut: vendor sysfs names differ per phone and are not checked on real ones; the first non-empty name wins, else "?" (Unknown)
+BAT_DIR = "/sys/class/power_supply/battery/"
+BAT_NODES = {"cycles": ("cycle_count", "battery_cycle", "batt_cycle", "fg_cycle"),
+             "asoh": ("batt_asoc", "asoc", "fg_asoc"), "bsoh": ("batt_bsoh", "bsoh"),
+             "first": ("first_use_date", "batt_first_use", "fud"), "genuine": ("batt_authentic", "authentic", "batt_auth"),
+             "wfast": ("wc_fast_charge", "wireless_fast_charge")}
+BAT_CMD = "dumpsys battery; echo ===; for n in " + " ".join(n for v in BAT_NODES.values() for n in v) + \
+          "; do v=$(cat " + BAT_DIR + "$n 2>/dev/null); [ -n \"$v\" ] && echo \"$n=$v\"; done"
+
+
+def battery_details(serial):
+    """[(i18n key, value text)] for the battery details window; what the phone does not tell is "?"."""
+    ok, out = run(["-s", serial, "shell", BAT_CMD], timeout=30)
+    if not ok:
+        raise RuntimeError(t("core.adb", e=short(out)))
+    dump, _, nodes = out.partition("===")
+    d = dict(re.findall(r"^\s*([\w ]+?): (.*?)\s*$", dump, re.M))
+    n = dict(re.findall(r"^(\w+)=(.*?)\s*$", nodes, re.M))
+    node = lambda k: next((n[x] for x in BAT_NODES[k] if n.get(x)), "")
+    num = lambda v: float(v) if re.fullmatch(r"-?\d+(\.\d+)?", v or "") else None
+    dec = lambda x, f: f"{x:{f}}".replace(".", ",")
+    yes = lambda v: {"1": "yes", "true": "yes", "0": "no", "false": "no"}.get((v or "").lower(), "?")
+    volt, temp = num(d.get("voltage")), num(d.get("temperature"))
+    soh = lambda v: f"{int(num(v))} %" if num(v) is not None else "?"
+    first = node("first")
+    if re.fullmatch(r"\d{8}", first):  # 20260212 -> 12.02.2026
+        first = f"{first[6:]}.{first[4:6]}.{first[:4]}"
+    cyc = num(node("cycles"))
+    return [("bat.level", f"{d['level']}%" if d.get("level", "").isdigit() else "?"),
+            ("bat.tech", d.get("technology") or "?"),
+            ("bat.volt", (dec(volt / 1000, ".3f") + " V") if volt is not None else "?"),
+            ("bat.temp", (dec(temp / 10, ".1f") + " °C") if temp is not None else "?"),
+            ("bat.genuine", yes(node("genuine"))),
+            ("bat.wfast", {"yes": "yes", "no": "no"}.get(yes(node("wfast")), "?")),
+            ("bat.cycles", f"{int(cyc)}" if cyc is not None else "?"),
+            ("bat.asoh", soh(node("asoh"))), ("bat.bsoh", soh(node("bsoh"))),
+            ("bat.first", first or "?")]
 
 
 def storage(serial):
@@ -549,10 +590,25 @@ IMG_HOSTS = ("upload.wikimedia.org", "commons.wikimedia.org")
 VARIANTS = r"(5g|pro|plus|ultra|max|lite|mini|fe|s|e|x|\+|\d\w*)"  # "A52" is not "A52 5G" or "A52s"
 
 
+MARKET_PROPS = ("ro.product.marketname", "ro.config.marketing_name", "ro.product.vendor.marketname", "ro.vendor.product.display")
+# shortcut: only models checked by hand (Samsung sets no market name); key = "SM-" code without region letters, add when users report
+SAMSUNG = {"S731": "Galaxy S25 FE", "S931": "Galaxy S25", "S936": "Galaxy S25+", "S938": "Galaxy S25 Ultra",
+           "S921": "Galaxy S24", "S926": "Galaxy S24+", "S928": "Galaxy S24 Ultra", "A525": "Galaxy A52"}
+
+
+def market_name(props):
+    """Commercial model name ("Galaxy S25 FE"): the phone's own market-name property, else the Samsung table, else ""."""
+    for key in MARKET_PROPS:
+        if props.get(key, "").strip():
+            return props[key].strip()
+    m = re.match(r"SM-([A-Z]\d{3})", props.get("ro.product.model", "").strip())
+    return SAMSUNG.get(m.group(1), "") if m else ""
+
+
 def device_name(props):
     """"Samsung Galaxy A52": brand + market name (else model); the brand once."""
     brand = props.get("ro.product.brand") or props.get("ro.product.manufacturer") or ""
-    model = (props.get("ro.product.marketname") or props.get("ro.product.model") or "").strip()
+    model = (market_name(props) or props.get("ro.product.model") or "").strip()
     if not model:
         return ""
     makers = {brand.lower(), (props.get("ro.product.manufacturer") or "").lower()} - {""}
@@ -797,6 +853,31 @@ def push(serial, src, folder):
     return run(["-s", serial, "push", src, folder.rstrip("/") + "/"], timeout=1800)
 
 
+# a phone path that is never deleted: roots and the storage / system folders themselves (their content is fine)
+PROTECTED_RE = re.compile(r"^/(storage(/emulated)?(/[^/]+)?|mnt(/[^/]+)?|mnt/runtime/[^/]+/[^/]+(/[^/]+)?|mnt/user/\d+(/[^/]+)?"
+                          r"|sdcard|data|system|vendor|product|etc|proc|sys|dev|cache|[^/]*)$")
+
+
+def _clean(path):
+    """Normalized absolute phone path; "//sdcard" is "/sdcard" for the phone, so the leading slashes collapse."""
+    return "/" + posixpath.normpath(path or "/").lstrip("/")
+
+
+def rm_blocked(path):
+    """Why a phone path must not be deleted (text), or "" if it may."""
+    if not path.startswith("/") or ".." in path.split("/") or PROTECTED_RE.match(_clean(path)):
+        return t("core.rm_blocked", p=path)
+    return ""
+
+
+def rm(serial, path):
+    """Delete a phone file or folder (recursively), never a root or a storage root; log line is the caller's."""
+    why = rm_blocked(path)
+    if why:
+        return False, why
+    return run(["-s", serial, "shell", "rm -rf -- " + shlex.quote(_clean(path))], timeout=300)
+
+
 def pull(serial, src, dest):
     return run(["-s", serial, "pull", src, dest], timeout=1800)
 
@@ -810,6 +891,50 @@ def split_args(cmd):
     if not WIN:
         return shlex.split(cmd)
     return [a[1:-1] if len(a) > 1 and a[0] == a[-1] and a[0] in "\"'" else a for a in shlex.split(cmd, posix=False)]
+
+
+# Terminal "adb ..." commands: run as typed, on the selected phone unless the command is about adb itself
+NO_SERIAL = ("devices", "connect", "disconnect", "pair", "start-server", "kill-server", "version", "help", "mdns", "keygen")
+ADB_DANGER = ("uninstall", "sideload", "reboot", "remount", "root", "unroot", "disable-verity", "enable-verity", "tcpip", "usb", "emu")
+SHELL_DANGER = ("rm", "reboot", "wipe", "dd", "mkfs", "format", "uninstall", "factoryreset", "shutdown")  # words inside `adb shell ...`
+# shortcut: only a bare `adb shell` is refused as interactive (no tty here); `adb shell su` or `adb shell sh` would hang until the 120 s limit
+
+
+def adb_sub(args):
+    """The adb sub-command of an argument list ("devices", "shell", ...), skipping `-s SERIAL` style options."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if args[i] in ("-s", "-H", "-P", "-L", "-t") else 1
+    return args[i] if i < len(args) else ""
+
+
+def adb_dangerous(args):
+    """True if an `adb ...` command can change or erase the phone: a risky sub-command or risky word after shell / exec-out."""
+    sub = adb_sub(args)
+    return sub in ADB_DANGER or sub in ("shell", "exec-out") and any(a in SHELL_DANGER for a in args[args.index(sub) + 1:])
+
+
+def adb_args(serial, cmd):
+    """Argument list for `adb <cmd>` typed in the Terminal. ValueError(text): refused; LookupError: phone needed."""
+    try:
+        args = split_args(cmd)
+    except ValueError as e:
+        raise ValueError(t("core.bad_cmd", e=e))
+    sub = adb_sub(args)
+    if not sub:
+        raise ValueError(t("core.adb_empty"))
+    if args == ["shell"] or args[-1:] == ["shell"] and sub == "shell":
+        raise ValueError(t("core.adb_interactive"))
+    if args[0].startswith("-") or sub in NO_SERIAL:
+        return args
+    if not serial:
+        raise LookupError(sub)
+    return ["-s", serial, *args]
+
+
+def adb_command(serial, cmd):
+    """(ok, output) of `adb <cmd>`; same refusals as adb_args."""
+    return run(adb_args(serial, cmd), timeout=120)
 
 
 def shell(serial, cmd):

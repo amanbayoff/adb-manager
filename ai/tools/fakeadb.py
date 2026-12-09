@@ -240,6 +240,9 @@ def main(a):
         for f in shlex.split(a[1])[3:]:
             print(len(f) * 1234567)
         return 0
+    if a[:1] == ["shell"] and len(a) == 2 and a[1].startswith("dumpsys battery; echo ==="):  # battery details
+        print("Current Battery Service state:\n  level: 83\n  technology: Li-ion\n  voltage: 4217\n  temperature: 307\n===\n"
+              "cycle_count=247\nbatt_asoc=97\nfirst_use_date=20260212"); return 0
     if a[:3] == ["shell", "dumpsys", "battery"]:
         print("Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  status: 2\n  level: 82\n  scale: 100"); return 0
     if a[:2] == ["shell", "df"]:

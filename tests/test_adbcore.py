@@ -298,6 +298,12 @@ def test_device_info(fake_run):
     info = dict(core.device_info("S"))
     assert info["Модель"] == "Pixel 7" and info["ABI"] == "arm64-v8a" and info["Android"] == "14"
     assert info["Серийный номер"] == "S" and info["ROM"] == "—"
+    table["-s S shell getprop"] = (True, "[ro.product.model]: [SM-S731B]\n[ro.product.brand]: [samsung]\n")
+    assert dict(core.device_info("S"))["Модель"] == "Samsung Galaxy S25 FE"  # commercial name, not the code
+    table["-s S shell getprop"] = (True, "[ro.product.model]: [SM-X999Z]\n[ro.product.brand]: [samsung]\n")
+    assert dict(core.device_info("S"))["Модель"] == "Samsung SM-X999Z"  # not in the table: the code stays
+    table["-s S shell getprop"] = (True, "[ro.product.model]: [X1]\n[ro.config.marketing_name]: [Phone One]\n")
+    assert dict(core.device_info("S"))["Модель"] == "Phone One"
     table["-s S shell getprop"] = (False, "error: device offline")
     with pytest.raises(RuntimeError):
         core.device_info("S")
@@ -388,6 +394,58 @@ def test_console_windows_quotes_stripped(monkeypatch):
     monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: popen.append(args))
     core.logcat("S", '-s "My Tag" *:E')
     assert popen == [["adb", "-s", "S", "logcat", "-s", "My Tag", "*:E"]]
+
+
+def test_adb_terminal_args():
+    assert core.adb_args("S", "devices -l") == ["devices", "-l"]  # about adb itself: no phone needed
+    assert core.adb_args(None, "connect 1.2.3.4:5555") == ["connect", "1.2.3.4:5555"]
+    assert core.adb_args("S", "shell ls /sdcard") == ["-s", "S", "shell", "ls", "/sdcard"]  # the selected phone
+    assert core.adb_args("S", "-s OTHER shell id") == ["-s", "OTHER", "shell", "id"]  # an explicit choice stays
+    assert core.adb_args("S", "-d logcat -d") == ["-d", "logcat", "-d"]
+    assert core.adb_sub(["-s", "X", "reboot", "recovery"]) == "reboot" and core.adb_sub([]) == ""
+    assert core.adb_dangerous(["-s", "S", "reboot"]) and core.adb_dangerous(["shell", "rm", "-rf", "/sdcard/x"])
+    assert core.adb_dangerous(["exec-out", "reboot"]) and core.adb_dangerous(["tcpip", "5555"])
+    assert not core.adb_dangerous(["shell", "ls", "/sdcard"]) and not core.adb_dangerous(["devices"])
+    with pytest.raises(LookupError):
+        core.adb_args(None, "shell id")  # needs a phone
+    for bad in ("shell", "-s S shell", "", "  ", "-s"):
+        with pytest.raises(ValueError):
+            core.adb_args("S", bad)  # interactive shell / nothing to run
+    with pytest.raises(ValueError):
+        core.adb_args("S", 'shell "unclosed')
+
+
+def test_rm_blocks_roots_and_quotes_paths(fake_run):
+    table, calls = fake_run
+    for bad in ("/", "", "/sdcard", "/sdcard/", "/storage", "/storage/emulated", "/storage/emulated/0", "/storage/ABCD-1234",
+                "/data", "/system", "/sdcard/../data", "../x", "relative", "/sdcard/./..",
+                "//sdcard", "//", "//storage/emulated/0", "///data", "/mnt/runtime/default/emulated/0", "/mnt/runtime/write/emulated",
+                "/mnt/user/0/primary", "/mnt/user/0"):
+        ok, out = core.rm("S", bad)
+        assert not ok and "нельзя" in out, bad
+    assert calls == []  # nothing reached adb
+    assert core.rm("S", "/sdcard/DCIM/my pics; x")[0] is not None
+    assert calls[-1] == ["-s", "S", "shell", "rm -rf -- '/sdcard/DCIM/my pics; x'"]
+    core.rm("S", "//sdcard//DCIM")
+    assert calls[-1][-1] == "rm -rf -- /sdcard/DCIM"  # leading slashes collapse, same path the phone sees
+    core.rm("S", "/storage/emulated/0/Download/a.txt")
+    assert calls[-1][-1] == "rm -rf -- /storage/emulated/0/Download/a.txt"
+
+
+def test_battery_details(fake_run):
+    table, _ = fake_run
+    key = "-s S shell " + core.BAT_CMD
+    table[key] = (True, "Current Battery Service state:\n  level: 83\n  technology: Li-ion\n  voltage: 4217\n"
+                        "  temperature: 307\n===\ncycle_count=247\nbatt_asoc=97\nfirst_use_date=20260212\nbatt_authentic=0")
+    d = dict(core.battery_details("S"))
+    assert d["bat.level"] == "83%" and d["bat.tech"] == "Li-ion" and d["bat.volt"] == "4,217 V" and d["bat.temp"] == "30,7 °C"
+    assert d["bat.cycles"] == "247" and d["bat.asoh"] == "97 %" and d["bat.first"] == "12.02.2026"
+    assert d["bat.genuine"] == "no" and d["bat.bsoh"] == "?" and d["bat.wfast"] == "?"  # not given: Unknown, never invented
+    table[key] = (True, "level: x\n===\n")
+    assert set(dict(core.battery_details("S")).values()) == {"?"}
+    table[key] = (False, "error: device offline")
+    with pytest.raises(RuntimeError):
+        core.battery_details("S")
 
 
 def test_battery_storage(monkeypatch):

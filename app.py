@@ -48,7 +48,8 @@ LIMITS = dict(font_size=(8, 10), alpha=(50, 100))  # font above 10 clips buttons
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
 ICON_RETRY = 30  # s: pause before a phone without helper result is asked again
-PIC, ICON = 110, 32  # px: device picture on the overview, app icon in the list (helper icons are 96 px: shrunk by 3)
+PIC, ICON = 110, 48  # px: device picture on the overview, app icon in the list (helper icons are 96 px: shrunk by 2)
+OPT_COLS = ("ver", "state")  # app list columns the user can add (shown: cfg "app_cols")
 POLL = 2000  # ms between background "adb devices" checks (auto-detect); 0 = off
 ICON_WAIT = 60  # s the "collecting icons" overlay stays at most
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
@@ -60,6 +61,33 @@ CONFIRM = ("uninstall", "disable")  # these ask first (i18n confirm.<key>, undo.
 def human(n):
     """Size for people: KB, MB or GB."""
     return t("gb", n=n / 1e9) if n >= 1e9 else t("mb", n=n / 1e6) if n >= 1e6 else t("kb", n=n / 1e3) if n >= 1e3 else t("bytes", n=n)
+
+
+def colorref(hexcolor):
+    """"#rrggbb" -> Windows COLORREF (0x00BBGGRR)."""
+    r, g, b = (int(hexcolor[i:i + 2], 16) for i in (1, 3, 5))
+    return r | g << 8 | b << 16
+
+
+def dwm_titlebar(win, c, dark):
+    """Windows 11 look for the native title bar: bar and text in the app's colors, dark mode, round corners.
+    Windows 10 only takes the dark mode; elsewhere and on any error this does nothing."""
+    # shortcut: native frame kept (snap layouts, shake, Alt+Tab keep working); a fully custom bar needs overrideredirect hacks
+    if not core.WIN:
+        return
+    try:
+        import ctypes
+        win.update_idletasks()
+        user32 = ctypes.windll.user32
+        user32.GetParent.restype, user32.GetParent.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
+        hwnd = user32.GetParent(win.winfo_id())
+        dwm = ctypes.windll.dwmapi
+        dwm.DwmSetWindowAttribute.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint]
+        for attr, val in ((20, int(dark)), (33, 2), (34, colorref(c["border"])), (35, colorref(c["side"])), (36, colorref(c["fg"]))):
+            v = ctypes.c_int(val)  # 20 dark mode, 33 round corners, 34 border, 35 caption, 36 caption text
+            dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v))
+    except Exception:  # purely cosmetic: a failure here must never stop the program
+        pass
 
 
 def blend(a, b, k):
@@ -343,10 +371,12 @@ class App:
         """Top search box filters the files of the Files page, else the apps list."""
         if self.page == "files":
             return self.fill_files()
-        if self.page == "tools" and self.procs_tab():
+        if self.page == "apps" and self.apps_mode == "procs":
             return self.fill_procs()
         if self.page != "apps" and self.q.get():
             self.show("apps")
+        if self.apps_mode == "procs":
+            return self.fill_procs()
         self.fill()
 
     # --- sections ---
@@ -413,6 +443,8 @@ class App:
             if key in ("battery", "storage"):
                 self.ov[key + ".bar"] = ttk.Progressbar(c, maximum=1, length=40)
                 self.ov[key + ".bar"].pack(fill="x", pady=(2, 0))
+            if key == "battery":
+                self.btn(c, t("bat.more"), self.battery_info).pack(fill="x", pady=(6, 0))
             if key == "storage":
                 self.cache_btn = self.btn(c, t("allcache.btn"), self.clear_cache)
                 self.cache_btn.pack(fill="x", pady=(6, 0))
@@ -431,7 +463,7 @@ class App:
         self.ov["pic"].grid(row=0, column=2, rowspan=6, sticky="ne", padx=(8, 0))
         quick = self.ov_quick = ttk.Frame(mid, style="Card.TFrame", padding=(12, 8))
         ttk.Label(quick, text=t("ov.quick"), font=self.fonts["bold"]).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
-        for i, (key, cmd) in enumerate((("reboot.title", lambda: self.reboot("", t("reboot.normal"))),
+        for i, (key, cmd) in enumerate((("reboot.title", self.reboot_menu),
                                         ("apk.install", self.install), ("screenshot", self.screenshot),
                                         ("tab.terminal", self.open_terminal))):
             self.btn(quick, t(key), cmd, "Accent.TButton" if i == 0 else "TButton").grid(
@@ -564,7 +596,8 @@ class App:
         acts = ttk.Frame(pg, padding=(0, 6, 0, 0))
         acts.pack(side="bottom", fill="x")
         self.btn(acts, t("files.upload"), self.upload, "Accent.TButton").pack(side="left", padx=(0, 4))
-        self.btn(acts, t("files.download"), self.download).pack(side="left")
+        self.btn(acts, t("files.download"), self.download).pack(side="left", padx=(0, 4))
+        self.btn(acts, t("files.delete"), self.delete_files, "Danger.TButton").pack(side="left")
 
         pane = ttk.PanedWindow(pg, orient="horizontal")
         pane.pack(fill="both", expand=True, pady=(8, 0))
@@ -694,6 +727,24 @@ class App:
         folder = self.files_at
         self.copy_files(t("title.pull"), [(n, lambda n=n: core.pull(s, self.join(folder, n), dest)) for n in names])
 
+    def delete_files(self):
+        """Delete the selected phone files and folders, only after a confirmation (the delete is not undoable)."""
+        s = self.need_serial()
+        names = s and list(self.ftable.selection())
+        if s and not names:
+            return messagebox.showinfo("ADB Manager", t("files.pick"))
+        if not names:
+            return
+        folder = self.files_at
+        shown = "\n".join(("▸ " if self.file_is_dir(n) else "") + n for n in names[:10]) + (
+            f"\n… +{len(names) - 10}" if len(names) > 10 else "")
+        if not messagebox.askyesno(t("files.del.title"), t("files.del.ask", names=shown), icon="warning", default="no"):
+            return
+        self.copy_files(t("files.del.title"), [(n, lambda n=n: core.rm(s, self.join(folder, n))) for n in names])
+
+    def file_is_dir(self, name):
+        return any(f["name"] == name and f["dir"] for f in self.files)
+
     def copy_files(self, title, jobs):
         def work():
             fails = []
@@ -724,17 +775,24 @@ class App:
         self.dtree.bind("<<TreeviewSelect>>", lambda e: self.pick_device())
 
     def build_apps(self, pg):
+        mode = getattr(self, "apps_mode", "apps")  # kept over a rebuild (theme, language)
         bar = ttk.Frame(pg)
         bar.pack(fill="x")
         self.kindv = tk.StringVar(value=KINDS[0])
         self.tabs = {}
         for k in KINDS:
             self.tabs[k] = ttk.Button(bar, text=t("kind." + k), style="Sub.TButton", width=0,
-                                      command=lambda k=k: (self.kindv.set(k), self.load()))
-        bar.bind("<Configure>", lambda e: self.flow(bar, list(self.tabs.values()), e.width))
+                                      command=lambda k=k: (self.kindv.set(k), self.show_apps(), self.load()))
+        self.procs_btn = ttk.Button(bar, text=t("tab.procs"), style="Sub.TButton", width=0, command=self.show_procs)
+        bar.bind("<Configure>", lambda e: self.flow(bar, [*self.tabs.values(), self.procs_btn], e.width))
         self.kindv.trace_add("write", lambda *a: self.paint_tabs())
+        body = self.apps_body = ttk.Frame(pg)
+        body.pack(fill="both", expand=True)
+        self.procs_body = ttk.Frame(pg)  # "Processes" replaces the app list under the same top bar
+        self.build_procs(self.procs_body)
+        self.apps_mode = "apps"
 
-        bar2 = ttk.Frame(pg, padding=(0, 6, 0, 0))
+        bar2 = ttk.Frame(body, padding=(0, 6, 0, 0))
         bar2.pack(fill="x")
         self.btn(bar2, t("apk.install"), self.install, "Accent.TButton").pack(side="right")
         self.btn(bar2, t("apk.save"), self.backup).pack(side="right", padx=4)
@@ -742,36 +800,39 @@ class App:
         self.count = ttk.Checkbutton(bar2, text=t("apps.all", n=0), variable=self.allv, command=self.select_all)
         self.count.pack(side="left")
 
-        acts = ttk.Frame(pg)
-        acts.pack(side="bottom", fill="x", pady=(6, 0))
+        self.legend(body, ("err", "leg.crit"), ("warn", "leg.sys"), ("fg", "leg.user"), ("dim", "leg.off"))
+        acts = ttk.Frame(body)
+        acts.pack(side="bottom", fill="x", pady=(3, 0))
         ws = [self.btn(acts, t("act." + key), lambda k=key: self.do(k), "Danger.TButton" if key == "uninstall" else "TButton")
               for key in ACTIONS]
         self.acache_btn = self.btn(acts, t("acache.btn"), self.clear_app_cache)
-        ws += [self.acache_btn, self.btn(acts, t("reload"), self.reload_apps), self.btn(acts, t("wiz.btn"), self.wizard),
+        ws += [self.btn(acts, t("cols.btn"), self.cols_menu), self.acache_btn, self.btn(acts, t("reload"), self.reload_apps), self.btn(acts, t("wiz.btn"), self.wizard),
                self.btn(acts, t("preset.save"), self.save_preset), self.btn(acts, t("preset.load"), self.load_preset)]
         acts.bind("<Configure>", lambda e: self.flow(acts, ws, e.width, 4))
 
-        mid = ttk.Frame(pg, padding=(0, 8, 0, 0))
+        mid = ttk.Frame(body, padding=(0, 4, 0, 0))
         mid.pack(fill="both", expand=True)
         f = self.fonts["tree"]  # fixed columns fit their longest text in this language and font; name/pkg grow
         wide = lambda *texts: max(f.measure(x) for x in texts) + 16
         cols = (("chk", "", 26), ("name", "col.name", 80), ("pkg", "col.pkg", 80), ("ver", "col.ver", wide("00.0.0.0")),
-                ("size", "col.size", wide(t("mb", n=999.9))),
+                ("size", "col.size", wide(t("mb", n=999.9)) + 8),
                 ("state", "col.state", wide(*(t("st." + k) for k in ("enabled", "disabled", "removed")))), ("act", "", 26))
         self.tree = ttk.Treeview(mid, columns=[c for c, _, _ in cols], show="tree headings", selectmode="extended",
                                  style="Apps.Treeview")
         self.tree.column("#0", width=ICON + 12, minwidth=ICON + 12, stretch=False, anchor="center")  # app icon
         for col, key, w in cols:
-            self.tree.heading(col, text=t(key) if key else "")
+            self.tree.heading(col, text=t(key) if key else "", anchor="e" if col == "size" else "w")
             self.tree.column(col, width=w, minwidth=24 if not key else 70 if col in ("name", "pkg") else 40, stretch=col in ("name", "pkg"),
-                             anchor="center" if col in ("chk", "act") else "w")
+                             anchor="center" if col in ("chk", "act") else "e" if col == "size" else "w")
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")  # first: the table's wish for width must never push the scrollbar out
         self.tree.pack(side="left", fill="both", expand=True)
         self.tree.tag_configure("crit", foreground=self.c["err"])
-        self.tree.tag_configure("off", foreground=self.c["warn"])
+        self.tree.tag_configure("sysapp", foreground=self.c["warn"])
+        self.tree.tag_configure("off", foreground=self.c["dim"])
         self.tree.tag_configure("gone", foreground=self.c["dim"])
+        self.tree.tag_configure("odd", background=blend(self.c["card"], self.c["fg"], 0.05))
         self.tree.bind("<Configure>", lambda e: self.fit_cols())
         self.tree.bind("<<TreeviewSelect>>", lambda e: self.on_select())
         self.tree.bind("<Button-1>", self.on_tree_click, add="+")
@@ -785,18 +846,65 @@ class App:
         self.menu.add_command(label=t("apk.save"), command=self.backup)
         self.paint_tabs()
         self.wait_ui(pg)
+        if mode == "procs":
+            self.show_procs()
 
     def fit_cols(self):
-        """Narrow window: drop Version, then Size, so Name and Package keep room and the scrollbar stays in view."""
-        cols = ["chk", "name", "pkg", "ver", "size", "state", "act"]
-        w = self.tree.winfo_width()
-        w -= self.tree.column("#0", "width")
-        for hide in ((), ("ver",), ("ver", "size")):
-            if w >= 2 * 70 + sum(self.tree.column(c, "width") for c in cols if c not in hide and c not in ("name", "pkg")) + 16:
+        """Version and State show only when chosen ("Columns"); a narrow window drops them first, then Size,
+        so Name and Package keep room and the scrollbar stays in view."""
+        chosen = {c for c in self.cfg.get("app_cols") or () if c in OPT_COLS}
+        base = [c for c in ("chk", "name", "pkg", "ver", "size", "state", "act") if c not in OPT_COLS or c in chosen]
+        w = self.tree.winfo_width() - self.tree.column("#0", "width")
+        for hide in ((), OPT_COLS, (*OPT_COLS, "size")):
+            if w >= 2 * 70 + sum(self.tree.column(c, "width") for c in base if c not in hide and c not in ("name", "pkg")) + 16:
                 break
-        show = [c for c in cols if c not in hide]
+        show = [c for c in base if c not in hide]
         if list(self.tree["displaycolumns"]) != show and w > 1:  # w is 1 before the first layout
             self.tree.configure(displaycolumns=show)
+
+    def cols_menu(self):
+        """"Columns": tick Version / State to add them to the app list (saved)."""
+        m = tk.Menu(self.root, tearoff=0, bg=self.c["card"], fg=self.c["fg"], activebackground=self.c["acc"],
+                    activeforeground=WHITE, relief="flat", borderwidth=1)
+        chosen = set(self.cfg.get("app_cols") or ())
+        self.col_vars = {c: tk.BooleanVar(master=self.root, value=c in chosen) for c in OPT_COLS}
+
+        for c in OPT_COLS:
+            m.add_checkbutton(label=t("col." + c), variable=self.col_vars[c],
+                              command=lambda: self.set_app_cols([c for c in OPT_COLS if self.col_vars[c].get()]))
+        m.tk_popup(self.root.winfo_pointerx(), self.root.winfo_pointery())
+
+    def set_app_cols(self, cols):
+        self.cfg["app_cols"] = cols
+        self.save_cfg()
+        self.fit_cols()
+
+    def legend(self, parent, *items):
+        """Short colour key under a list: coloured dot + a few words per colour (wraps in a narrow window)."""
+        lg = ttk.Frame(parent, height=20)
+        lg.pack(side="bottom", fill="x", pady=(3, 0))
+        cells = []
+        for color, key in items:
+            f = ttk.Frame(lg)
+            ttk.Label(f, text="●", foreground=self.c[color]).pack(side="left")
+            ttk.Label(f, text=t(key), style="Dim.TLabel").pack(side="left", padx=(3, 12))
+            cells.append(f)
+        lg.bind("<Configure>", lambda e: self.flow(lg, cells, e.width))
+        return lg
+
+    def show_apps(self):
+        self.apps_mode = "apps"
+        self.procs_body.pack_forget()
+        self.apps_body.pack(fill="both", expand=True)
+        self.paint_tabs()
+
+    def show_procs(self):
+        self.apps_mode = "procs"
+        self.apps_body.pack_forget()
+        self.procs_body.pack(fill="both", expand=True)
+        self.paint_tabs()
+        if self.serial() and self.procs_for != self.serial():
+            self.load_procs()
 
     @staticmethod
     def flow(parent, ws, width, gap=0):
@@ -811,8 +919,10 @@ class App:
         parent.configure(height=y + h)
 
     def paint_tabs(self):
+        procs = self.apps_mode == "procs"
         for k, b in self.tabs.items():
-            b.configure(style="SubSel.TButton" if k == self.kindv.get() else "Sub.TButton")
+            b.configure(style="SubSel.TButton" if k == self.kindv.get() and not procs else "Sub.TButton")
+        self.procs_btn.configure(style="SubSel.TButton" if procs else "Sub.TButton")
 
     def select_all(self):
         kids = self.tree.get_children()
@@ -835,7 +945,8 @@ class App:
         if col == "#1":  # the check box: toggle this row, keep the others
             self.tree.selection_toggle(row)
             return "break"
-        if col == "#%d" % len(self.tree["columns"]):  # ⋮
+        shown = self.tree["displaycolumns"]  # hidden columns do not count: ⋮ is the last one shown
+        if col == "#%d" % (len(self.tree["columns"]) if "#all" in shown else len(shown)):  # ⋮
             self.app_menu(e)
             return "break"
 
@@ -880,13 +991,10 @@ class App:
     def build_tools(self, pg):
         nb = self.tools_nb = ttk.Notebook(pg)
         nb.pack(fill="both", expand=True)
-        main, more, info, term, procs = (ttk.Frame(nb, padding=(0, 8, 0, 0)) for _ in range(5))
-        for f, key in ((main, "tab.main"), (more, "tab.more"), (info, "tab.info"), (term, "tab.terminal"),
-                       (procs, "tab.procs")):
+        main, more, info, term = (ttk.Frame(nb, padding=(0, 8, 0, 0)) for _ in range(4))
+        for f, key in ((main, "tab.main"), (more, "tab.more"), (info, "tab.info"), (term, "tab.terminal")):
             nb.add(f, text=t(key))
         self.build_console(term)
-        self.build_procs(procs)
-        nb.bind("<<NotebookTabChanged>>", lambda e: self.procs_tab() and self.procs_for != self.serial() and self.load_procs())
 
         def box(parent, key):  # label + button row: no frame titles, fits 700x480
             r = len(parent.grid_slaves(column=0))
@@ -1131,7 +1239,7 @@ class App:
         fam = tkfont.nametofont("TkDefaultFont").actual("family")
         for name, add in (("h1", 7), ("h2", 3), ("bold", 0)):
             self.fonts[name].configure(family=fam, size=size + add, weight="bold")
-        self.fonts["tree"].configure(family=fam, size=size + 1)  # app list: a size up, still fits 700x480
+        self.fonts["tree"].configure(family=fam, size=size + 3)  # app list: big rows with big icons
         self.fonts["icon"].configure(family="Segoe MDL2 Assets" if self.mdl2 else fam, size=size + 2)
         self.apply_theme()
         try:
@@ -1320,7 +1428,7 @@ class App:
         if self.procs_for != self.serial():
             self.procs, self.procs_for = [], None
             self.fill_procs()
-            if self.page == "tools" and self.procs_tab() and self.serial():
+            if self.page == "apps" and self.apps_mode == "procs" and self.serial():
                 self.load_procs()
         if st == "device":
             self.load()
@@ -1475,7 +1583,8 @@ class App:
                 continue
             crit = core.is_critical(pkg)
             state = t("st.removed" if p["removed"] else "st.disabled" if p["disabled"] else "st.enabled")
-            tags = ("crit",) if crit else ("gone",) if p["removed"] else ("off",) if p["disabled"] else ()
+            tags = (("crit",) if crit else ("gone",) if p["removed"] else ("off",) if p["disabled"]
+                    else ("sysapp",) if p["system"] else ()) + (("odd",) if n % 2 else ())
             img = icons.get(pkg) and self.image(icons[pkg], ICON)
             self.tree.insert("", "end", iid=pkg, tags=tags, image=img or "",
                              values=("☐", "⚠ " + name if crit else name, pkg, vers.get(pkg, ""), self.size_text(s, pkg), state, "⋮"))
@@ -1621,6 +1730,7 @@ class App:
         w = tk.Toplevel(self.root, bg=self.c["card"])
         w.title(title)
         w.transient(self.root)
+        w.after_idle(dwm_titlebar, w, self.c, self.dark())
         w.bind("<Escape>", lambda e: w.destroy())
         w.bind("<Destroy>", lambda e: e.widget is w and setattr(
             self, "btns", [b for b in self.btns if not str(b).startswith(str(w) + ".")]), add="+")
@@ -1814,6 +1924,7 @@ class App:
 
     # --- processes ---
     def build_procs(self, pg):
+        self.legend(pg, ("err", "leg.pcrit"), ("warn", "leg.sys"), ("fg", "leg.user"), ("dim", "leg.pnative"))
         bar = ttk.Frame(pg, padding=(0, 6, 0, 0))
         bar.pack(side="bottom", fill="x")
         self.stop_btn = self.btn(bar, t("proc.stop"), self.stop_procs, "Danger.TButton")
@@ -1834,11 +1945,9 @@ class App:
         sb.pack(side="right", fill="y")
         self.ptree.tag_configure("crit", foreground=self.c["err"])
         self.ptree.tag_configure("native", foreground=self.c["dim"])
+        self.ptree.tag_configure("sys", foreground=self.c["warn"])
         self.ptree.tag_configure("group", font=self.fonts["bold"])
         self.ptree.bind("<<TreeviewSelect>>", lambda e: self.on_proc_select())
-
-    def procs_tab(self):
-        return self.tools_nb.index("current") == 4
 
     def load_procs(self):
         s = self.serial()
@@ -2008,6 +2117,36 @@ class App:
         elif s:
             core.log(t("scrcpy.started"))
 
+    def battery_info(self):
+        """Overview battery card, "More": every figure the phone gives about its battery."""
+        s = self.need_serial()
+        if not s:
+            return
+
+        def done(rows):
+            w, f = self.modal(t("bat.title"))
+            for r, (key, val) in enumerate(rows):
+                if val in ("?", "yes", "no"):
+                    val = t(f"{key}.{val}" if key == "bat.wfast" and val != "?" else "bat." + val)
+                ttk.Label(f, text=t(key) + ":", style="Dim.TLabel").grid(row=r, column=0, sticky="w", padx=(0, 16), pady=1)
+                ttk.Label(f, text=val).grid(row=r, column=1, sticky="w", pady=1)
+            ttk.Label(f, text=t("bat.note"), style="Dim.TLabel", wraplength=360, justify="left").grid(
+                row=len(rows), column=0, columnspan=2, sticky="w", pady=8)
+            self.btn(f, t("close"), w.destroy, "Accent.TButton").grid(row=len(rows) + 1, column=1, sticky="e")
+        self.task(lambda: core.battery_details(s), done, busy=t("bat.title"))
+
+    def reboot_menu(self):
+        """Overview "Reboot": pick Normal / Recovery / Bootloader, then the usual confirmation."""
+        if not self.need_serial():
+            return
+        w, f = self.modal(t("reboot.title"))
+        ttk.Label(f, text=t("reboot.choose")).pack(anchor="w", pady=(0, 8))
+        for mode in ("", "recovery", "bootloader"):
+            text = t("reboot." + (mode or "normal"))
+            self.btn(f, text, lambda m=mode, x=text: (w.destroy(), self.reboot(m, x)),
+                     "Accent.TButton" if not mode else "TButton").pack(fill="x", pady=2)
+        self.btn(f, t("cancel"), w.destroy).pack(fill="x", pady=(8, 0))
+
     def reboot(self, mode, text):
         s = self.need_serial()
         if s and messagebox.askyesno(t("reboot.title"), t("reboot.ask", mode=text), icon="warning", default="no"):
@@ -2077,8 +2216,13 @@ class App:
         mode, cmd = self.mode.get(), self.cmd.get().strip()
         if mode == "logcat":
             return self.stop_logcat() if self.logproc else self.start_logcat(cmd)
+        if self.logproc and mode != "logcat":  # a streaming "adb logcat" typed here: the button stops it
+            return self.stop_logcat()
         if not cmd:
             return
+        word, _, rest = cmd.partition(" ")
+        if mode == "shell" and word.lower() in ("adb", "adb.exe"):
+            return self.run_adb(rest.strip())
         if mode == "fastboot":
             # any word: "-s SERIAL flash ..." or "--slot all erase ..." must also ask
             if any(w.lower() in core.DANGER_FB for w in cmd.split()) and not messagebox.askyesno(
@@ -2101,6 +2245,31 @@ class App:
             if not ok:
                 self.write_out(t("cmd.failed"))
         self.task(work, done, busy=t("busy.cmd", cmd=cmd, s=60 if mode == "shell" else 120))
+
+    def run_adb(self, rest):
+        """Terminal: "adb <rest>" as typed (devices, shell <cmd>, logcat, pull...); output shows here."""
+        serial = self.serial()
+        try:
+            args = core.adb_args(serial, rest)
+        except ValueError as e:
+            return self.write_out(f"$ adb {rest}\n{e}")
+        except LookupError:
+            return self.need_serial()
+        sub = core.adb_sub(args)
+        # shortcut: the stream always runs on the selected phone (a typed `-s OTHER` is ignored), fix if users ask
+        if sub == "logcat" and "-d" not in args:  # streams until stopped: same path as the LogCat mode
+            return self.start_logcat(" ".join(args[args.index("logcat") + 1:]))
+        if core.adb_dangerous(args) and not messagebox.askyesno("adb", t("adb.ask", cmd=rest), icon="warning", default="no"):
+            return
+        self.write_out(f"$ adb {rest}")
+        core.log(t("console.log", mode="adb", cmd=rest))
+
+        def done(r):
+            ok, out = r
+            self.write_out(t("timeout") if "timed out" in out else out or (t("empty") if ok else t("error")))
+            if not ok:
+                self.write_out(t("cmd.failed"))
+        self.task(lambda: core.run(args, timeout=120), done, busy=t("busy.cmd", cmd="adb " + rest, s=120))
 
     def start_logcat(self, args):
         s = self.need_serial()
@@ -2242,6 +2411,7 @@ class App:
         """ttk styles and dropdown colors; plain tk widgets take self.c when built."""
         c = self.c = dict(THEMES["dark" if self.dark() else "light"], acc=self.cfg["accent"])
         acc, hover = c["acc"], blend(c["card"], c["acc"], 0.12)
+        self.root.after_idle(dwm_titlebar, self.root, c, self.dark())  # after the window exists
         st = self.style
         st.configure(".", background=c["card"], foreground=c["fg"], fieldbackground=c["field"], bordercolor=c["border"],
                      lightcolor=c["card"], darkcolor=c["card"], troughcolor=c["bg"], selectbackground=acc,
@@ -2286,7 +2456,7 @@ class App:
                lightcolor=[("selected", acc)])
         st.configure("Treeview", background=c["card"], fieldbackground=c["card"], foreground=c["fg"],
                      rowheight=self.fonts["bold"].metrics("linespace") + 10, bordercolor=c["border"])
-        st.configure("Apps.Treeview", font=self.fonts["tree"], rowheight=max(ICON + 8, self.fonts["tree"].metrics("linespace") + 12))
+        st.configure("Apps.Treeview", font=self.fonts["tree"], rowheight=max(ICON + 16, self.fonts["tree"].metrics("linespace") + 16))
         st.configure("Treeview.Heading", background=c["head"], foreground=c["dim"], bordercolor=c["border"],
                      lightcolor=c["head"], darkcolor=c["head"], relief="flat")
         st.map("Treeview", background=[("selected", acc)], foreground=[("selected", WHITE)])

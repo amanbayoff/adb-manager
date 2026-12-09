@@ -464,6 +464,33 @@ def test_tools_info(gui):
     assert not [c for c in t["calls"] if "wm" in c]  # screen size is gone
 
 
+def test_overview_battery_details_window(gui):
+    gui.t["table"]["-s S shell " + core.BAT_CMD] = (True, "level: 83\n  technology: Li-ion\n  voltage: 4217\n  temperature: 307\n"
+                                                    "===\ncycle_count=247\nfirst_use_date=20260212")
+    gui.battery_info()
+    pump(gui)
+    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Батарея: подробно")
+    text = " ".join(w.cget("text") for w in walk(win) if w.winfo_class() == "TLabel")
+    assert "247" in text and "4,217 V" in text and "30,7 °C" in text and "12.02.2026" in text
+    assert "Неизвестно" in text  # what the fake phone does not give
+
+
+def test_overview_reboot_opens_mode_menu(gui):
+    t = gui.t
+    t["answers"][:] = [True]
+    gui.reboot_menu()
+    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Перезагрузка")
+    btns = {b.cget("text"): b for b in walk(win) if b.winfo_class() == "TButton"}
+    assert set(btns) == {"Обычная", "Recovery", "Bootloader", "Отмена"}
+    btns["Recovery"].invoke()  # closes the menu, asks, reboots into recovery
+    pump(gui)
+    assert not win.winfo_exists() and ["-s", "S", "reboot", "recovery"] in t["calls"]
+    gui.reboot_menu()
+    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Перезагрузка")
+    next(b for b in walk(win) if b.winfo_class() == "TButton" and b.cget("text") == "Отмена").invoke()
+    assert not win.winfo_exists()
+
+
 def test_tools_reboot_confirm_and_keys(gui):
     t = gui.t
     t["answers"][:] = [False, True]
@@ -1193,6 +1220,116 @@ def test_files_page_browse_search_upload_download(gui, monkeypatch, tmp_path):
     assert "Скачивание song.mp3: OK" in gui.logbox.get("1.0", "end")
 
 
+def test_titlebar_colors_and_noop_off_windows(gui, monkeypatch):
+    assert app.colorref("#112233") == 0x332211 and app.colorref("#ffffff") == 0xFFFFFF and app.colorref("#000000") == 0
+    monkeypatch.setattr(core, "WIN", False)
+    app.dwm_titlebar(gui.root, gui.c, True)  # not Windows: nothing happens, no error
+
+
+def test_titlebar_real_call_never_raises(gui):
+    app.dwm_titlebar(gui.root, gui.c, True)  # on the Windows CI this is the real DWM call; elsewhere a no-op
+
+
+def test_titlebar_sets_dwm_attributes_on_windows(gui, monkeypatch):
+    import types
+    calls = []
+    dwm = types.SimpleNamespace(DwmSetWindowAttribute=types.SimpleNamespace(), )
+
+    def setattr_(hwnd, attr, ref, size):
+        calls.append((hwnd, attr, ref._obj.value, size))
+    dwm.DwmSetWindowAttribute = setattr_
+    fake = types.SimpleNamespace(windll=types.SimpleNamespace(user32=types.SimpleNamespace(GetParent=lambda i: 77), dwmapi=dwm),
+                                 c_void_p=object, c_uint=object, c_int=__import__("ctypes").c_int,
+                                 byref=__import__("ctypes").byref, sizeof=__import__("ctypes").sizeof)
+    monkeypatch.setitem(sys.modules, "ctypes", fake)
+    monkeypatch.setattr(core, "WIN", True)
+    app.dwm_titlebar(gui.root, gui.c, True)
+    assert [(a, v) for _, a, v, _ in calls] == [(20, 1), (33, 2), (34, app.colorref(gui.c["border"])),
+                                                (35, app.colorref(gui.c["side"])), (36, app.colorref(gui.c["fg"]))]
+    assert all(h == 77 and n == 4 for h, _, _, n in calls)
+
+
+def test_terminal_runs_adb_commands(gui, monkeypatch):
+    t = gui.t
+    t["table"]["devices"] = (True, "List of devices attached\nS\tdevice")
+    t["table"]["-s S shell ls /sdcard"] = (True, "DCIM\nDownload")
+
+    def run(text):
+        gui.cmd.delete(0, "end")
+        gui.cmd.insert(0, text)
+        gui.run_cmd()
+        pump(gui)
+    run("adb devices")
+    assert ["devices"] in t["calls"] and "List of devices attached" in gui.out.get("1.0", "end")  # no -s for adb itself
+    run("adb shell ls /sdcard")
+    assert ["-s", "S", "shell", "ls", "/sdcard"] in t["calls"] and "DCIM" in gui.out.get("1.0", "end")
+    n = len(t["calls"])
+    run("adb shell")  # interactive: refused with the reason, nothing runs
+    assert len(t["calls"]) == n and "Интерактивный" in gui.out.get("1.0", "end")
+    t["answers"][:] = [False, False, True]
+    run("adb shell rm -rf /sdcard/x")  # a risky word inside shell asks too
+    assert t["asks"][-1] == "adb" and ["-s", "S", "shell", "rm", "-rf", "/sdcard/x"] not in t["calls"]
+    run("adb reboot recovery")  # dangerous ones ask first
+    assert t["asks"][-1] == "adb" and ["-s", "S", "reboot", "recovery"] not in t["calls"]
+    run("adb reboot recovery")
+    assert ["-s", "S", "reboot", "recovery"] in t["calls"]
+    started = []
+
+    stop = threading.Event()
+
+    def lines():  # blocks like a running logcat, ends when killed
+        stop.wait(10)
+        return
+        yield
+
+    class P:
+        stdout = lines()
+
+        def kill(self):
+            started.append("killed")
+            stop.set()
+    monkeypatch.setattr(core, "logcat", lambda s, a: started.append((s, a)) or P())
+    gui.cmd.delete(0, "end")
+    gui.cmd.insert(0, "adb logcat *:E")
+    gui.run_cmd()  # streams like the LogCat mode, the Run button turns into Stop (no pump: it waits for idle)
+    gui.root.update()
+    assert started[0] == ("S", "*:E") and gui.logproc is not None and gui.run_btn.cget("text") == "Стоп"
+    gui.cmd.delete(0, "end")
+    gui.cmd.insert(0, "anything")
+    gui.run_cmd()  # while it streams the button only stops it
+    assert gui.logproc is None and started[-1] == "killed"
+
+
+def test_files_delete_asks_first_and_blocks_roots(gui):
+    tb = gui.t["table"]
+    tb["-s S shell ls -la /sdcard/"] = (True, LS_SD)
+    gui.show("files")
+    pump(gui)
+    gui.delete_files()  # nothing selected
+    assert gui.t["infos"][-1][1] == "Выберите файлы или папки в списке."
+    gui.ftable.selection_set(["song.mp3", "DCIM"])
+    gui.t["answers"][:] = [False]
+    gui.delete_files()
+    ask = gui.t["asks"][-1]
+    assert ask == "Удаление" and not any("rm -rf" in " ".join(c) for c in gui.t["calls"])  # "no": nothing deleted
+    gui.t["answers"][:] = [True]
+    gui.delete_files()
+    pump(gui)
+    assert ["-s", "S", "shell", "rm -rf -- /sdcard/song.mp3"] in gui.t["calls"]
+    assert ["-s", "S", "shell", "rm -rf -- /sdcard/DCIM"] in gui.t["calls"]
+    assert "Удаление song.mp3: OK" in gui.logbox.get("1.0", "end")
+    gui.path.set("/")  # a root's children: "/sdcard" itself is never deleted
+    gui.files = [dict(name="sdcard", dir=True, size=0, date="")]
+    gui.fill_files()
+    gui.ftable.selection_set("sdcard")
+    gui.t["answers"][:] = [True]
+    n = len([c for c in gui.t["calls"] if "rm -rf" in " ".join(c)])
+    gui.files_at = "/"
+    gui.delete_files()
+    pump(gui)
+    assert len([c for c in gui.t["calls"] if "rm -rf" in " ".join(c)]) == n and "Удаление sdcard: ОШИБКА" in gui.logbox.get("1.0", "end")
+
+
 def test_files_cleared_when_phone_gone(gui):
     gui.t["table"]["-s S shell ls -la /sdcard/"] = (True, LS_SD)
     gui.show("files")
@@ -1270,7 +1407,7 @@ def test_tools_tabs_wake_cache_dump_and_journal_logcat(gui, monkeypatch, tmp_pat
     t = gui.t
     gui.show("tools")
     tabs = [gui.tools_nb.tab(i, "text") for i in gui.tools_nb.tabs()]
-    assert tabs == ["Основные", "Дополнительно", "Инфо", "Терминал", "Процессы"]
+    assert tabs == ["Основные", "Дополнительно", "Инфо", "Терминал"]  # processes moved to Apps
     gui.cmd.insert(0, "getprop x")
     gui.wake()
     pump(gui)
@@ -1539,14 +1676,35 @@ PS = ("USER PID RSS NAME\nroot 1 4000 init\nsystem 900 200000 system_server\nu0_
       "u0_a2 2001 60000 com.android.systemui\nu0_a3 2002 50000 com.vendor.bloat\n")
 
 
+def test_apps_columns_legend_colors_and_stripes(gui):
+    gui.show("apps")
+    gui.kindv.set("all")
+    gui.load()
+    pump(gui)
+    gui.root.geometry("920x640")
+    pump(gui)
+    assert list(gui.tree["displaycolumns"]) == ["chk", "name", "pkg", "size", "act"]  # version and state: only on request
+    gui.set_app_cols(["ver", "state"])
+    pump(gui)
+    assert list(gui.tree["displaycolumns"]) == ["chk", "name", "pkg", "ver", "size", "state", "act"]
+    assert json.load(open(app.SETTINGS))["app_cols"] == ["ver", "state"]
+    gui.set_app_cols([])
+    assert "sysapp" in gui.tree.item("com.vendor.bloat", "tags") and "crit" in gui.tree.item("com.android.systemui", "tags")
+    assert not {"sysapp", "crit", "off"} & set(gui.tree.item("com.user.app", "tags"))
+    assert "odd" in gui.tree.item(gui.tree.get_children()[1], "tags") and "odd" not in gui.tree.item(gui.tree.get_children()[0], "tags")
+    texts = lambda root: [w.cget("text") for w in walk(root) if w.winfo_class() == "TLabel"]
+    assert {"Не удалять", "Осторожно", "Безопасно", "Отключено"} <= set(texts(gui.apps_body))  # legend under the app list
+    assert {"Не останавливать", "Осторожно", "Безопасно", "Без пакета"} <= set(texts(gui.procs_body))  # and under processes
+
+
 def test_process_manager(gui, monkeypatch):
     t = gui.t
     t["table"]["-s S shell ps -A -o USER,PID,RSS,NAME"] = (True, PS)
     t["table"]["-s S shell pm list packages -3"] = (True, "package:com.user.app")
-    gui.show("tools")
-    gui.tools_nb.select(4)
+    gui.show("apps")
+    gui.procs_btn.invoke()  # "Процессы" next to the app filters
     pump(gui)
-    assert gui.procs_for == "S"
+    assert gui.procs_for == "S" and gui.procs_body.winfo_ismapped() and not gui.apps_body.winfo_ismapped()
     assert gui.ptree.item("#user", "text") == "Пользовательские (1)" and gui.ptree.item("#sys", "text") == "Системные (4)"
     assert gui.ptree.parent("2000") == "#user" and gui.ptree.set("2000", "mem") == "81.9 МБ"
     assert "native" in gui.ptree.item("1", "tags") and "crit" in gui.ptree.item("2001", "tags")
@@ -1569,7 +1727,7 @@ def test_process_manager(gui, monkeypatch):
     gui.stop_procs()
     assert "ВНИМАНИЕ" in t["asks"][-1] and len(t["calls"]) == n
     gui.q.set("SERVER")  # Ctrl+K search filters the process list here
-    assert gui.page == "tools" and gui.ptree.get_children("#sys") == ("900",) and not gui.ptree.get_children("#user")
+    assert gui.page == "apps" and gui.ptree.get_children("#sys") == ("900",) and not gui.ptree.get_children("#user")
     gui.q.set("")
     t["table"]["-s S shell ps -A -o USER,PID,RSS,NAME"] = (True, PS.replace("u0_a3 2002 50000 com.vendor.bloat\n", ""))
     next(b for b in gui.btns if b.cget("text") == "Обновить данные" and str(b.cget("command")).endswith("load_procs")).invoke()
@@ -1918,10 +2076,11 @@ def test_app_list_bigger_and_not_clipped(gui, lang):
     gui.show("apps")
     pump(gui)
     f = gui.fonts["tree"]
-    assert app.ICON == 32 and f.cget("size") > gui.fonts["bold"].cget("size") - 7
+    assert app.ICON == 48 and f.cget("size") > gui.fonts["bold"].cget("size") - 7
     assert int(gui.style.lookup("Apps.Treeview", "rowheight")) >= app.ICON + 8
     assert gui.tree.winfo_height() > 60 and gui.tree.winfo_rootx() + gui.tree.winfo_width() <= gui.root.winfo_rootx() + gui.root.winfo_width()
     need = {"size": app.t("mb", n=999.9), "state": max((app.t("st." + k) for k in ("enabled", "disabled", "removed")), key=f.measure)}
+    assert "state" not in gui.tree["displaycolumns"] and "ver" not in gui.tree["displaycolumns"]  # added only through "Columns"
     for col, text in need.items():
         assert gui.tree.column(col, "width") >= f.measure(text) + 8, col
     assert gui.tree.column("name", "width") >= 60 and gui.tree.column("pkg", "width") >= 60  # still room to read
@@ -1929,7 +2088,7 @@ def test_app_list_bigger_and_not_clipped(gui, lang):
     right = gui.root.winfo_rootx() + gui.root.winfo_width()
     assert sb.winfo_ismapped() and sb.winfo_rootx() + sb.winfo_width() <= right
     shown = [c for c in gui.tree["displaycolumns"]]
-    assert "name" in shown and "state" in shown  # Version/Size go first when it is tight
+    assert "name" in shown and "pkg" in shown and "size" in shown
     assert gui.tree.winfo_width() >= sum(gui.tree.column(c, "width") for c in shown) + gui.tree.column("#0", "width") - 2
 
 
