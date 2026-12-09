@@ -3,6 +3,8 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+
+## [1.3.0] - 2026-12-09
 ### Qo'shildi
 - Yuqori panelda ulanish turi: "Подключено · USB" yoki "· Wi‑Fi" (IP:port va mDNS `._adb-tls-connect._tcp` seriyalari Wi‑Fi hisoblanadi).
 - "Приложения": **Очистить кэш** — tanlangan ilovaning tashqi keshi (`/sdcard/Android/data/<paket>/cache`) tozalanadi va bo'shagan hajm ko'rsatiladi; ilova tanlanmaganda tugma o'chiq. `pm clear` ishlatilmaydi (test tekshiradi).
