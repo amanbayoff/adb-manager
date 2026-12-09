@@ -37,10 +37,10 @@ T = {
     "state.none": ("нет устройства", "qurilma yo'q"),
     "hint.none": ("Устройство не найдено. Подключите телефон по USB и включите отладку.",
                   "Qurilma topilmadi. Telefonni USB orqali ulang va «USB orqali tuzatish» (debugging) ni yoqing."),
-    "hint.unauthorized": ("Нет разрешения: подтвердите запрос на экране телефона и нажмите «Обновить».",
-                          "Ruxsat yo'q: telefon ekranidagi so'rovni tasdiqlang va «Yangilash»ni bosing."),
-    "hint.offline": ("Устройство не в сети: переподключите кабель и нажмите «Обновить».",
-                     "Qurilma tarmoqda emas: kabelni qayta ulang va «Yangilash»ni bosing."),
+    "hint.unauthorized": ("Нет разрешения: подтвердите запрос на экране телефона и нажмите «Найти телефон» (↻).",
+                          "Ruxsat yo'q: telefon ekranidagi so'rovni tasdiqlang va «Telefonni topish» (↻) tugmasini bosing."),
+    "hint.offline": ("Устройство не в сети: переподключите кабель и нажмите «Найти телефон» (↻).",
+                     "Qurilma tarmoqda emas: kabelni qayta ulang va «Telefonni topish» (↻) tugmasini bosing."),
     "hint.device": ("Подключено.", "Ulandi."),
     "hint.other": ("Состояние устройства: {st}.", "Qurilma holati: {st}."),
     "adb.missing.text": ("Не найден adb.exe (Android SDK Platform-Tools).\n\nПоложите adb.exe, AdbWinApi.dll и "
@@ -231,7 +231,7 @@ T = {
                     "«Asboblar» → «Qo'shimcha» → «Keshni tozalash»."),
 
     # unwanted apps wizard
-    "wiz.btn": ("Мастер отключения", "O'chirish ustasi"),
+    "wiz.btn": ("Мастер отключения", "Muzlatish ustasi"),
     "wiz.title": ("Поиск и отключение нежелательных приложений", "Keraksiz ilovalarni topish va muzlatish"),
     "wiz.l1": ("Базовый", "Asosiy"),
     "wiz.l2": ("Безопасный", "Xavfsiz"),
@@ -254,7 +254,7 @@ T = {
     "wiz.pick": ("Отметьте приложения в списке.", "Ro'yxatdan ilovalarni belgilang."),
     "wiz.go": ("Отключить отмеченные", "Belgilanganlarni muzlatish"),
     "wiz.ask": ("Отключить отмеченные приложения ({n})?", "Belgilangan ilovalar ({n}) muzlatilsinmi?"),
-    "wiz.log": ("Мастер отключения", "O'chirish ustasi"),
+    "wiz.log": ("Мастер отключения", "Muzlatish ustasi"),
 
     # presets
     "preset.save": ("Сохранить пресет", "Presetni saqlash"),
@@ -356,7 +356,7 @@ T = {
     "img.error": ("Нет изображения: сервер не ответил, попробуйте позже", "Rasm yo'q: server javob bermadi, keyinroq urinib ko'ring"),
     "helper.install": ("Установка помощника значков (ADB Helper)", "Belgilar yordamchisini (ADB Helper) o'rnatish"),
     "helper.title": ("Значки приложений недоступны", "Ilova belgilari mavjud emas"),
-    "helper.missing": ("Не найден файл помощника adb-helper.apk.", "Yordamchi fayl adb-helper.apk topilmadi."),
+    "helper.missing": ("Не найден файл помощника adb-helper.apk. Переустановите программу установщиком adb-manager-setup.exe или возьмите файл из архива adb-manager-windows.zip (папка helper) на странице релизов GitHub.", "Yordamchi fayl adb-helper.apk topilmadi. Dasturni adb-manager-setup.exe bilan qayta o'rnating yoki faylni GitHub release sahifasidagi adb-manager-windows.zip arxividan (helper papkasi) oling."),
     "helper.text": ("Значки и названия приложений показывает маленькое приложение ADB Helper на телефоне. "
                     "Установить его вручную:\n1. Скопируйте adb-helper.apk из папки\n{p}\nна телефон.\n"
                     "2. Разрешите установку из неизвестных источников.\n3. Откройте файл на телефоне и установите.\n\n"

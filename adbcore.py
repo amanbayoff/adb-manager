@@ -469,6 +469,7 @@ def read_preset(path):
 def apply_preset(serial, preset, step=None):
     """Freeze/remove each package. Returns {"ok", "missing", "critical", "failed": [(pkg, out)]}. step(i, n)."""
     known, extra = _pm(serial, "-u"), home_and_ime(serial)
+    done = (_pm(serial, "-d"), known - _pm(serial))  # already frozen / already removed: nothing to do
     jobs = [(p, disable) for p in preset["disabled"]] + [(p, uninstall) for p in preset["uninstalled"]]
     res = {"ok": [], "missing": [], "critical": [], "failed": []}
     for i, (p, fn) in enumerate(jobs, 1):
@@ -478,6 +479,8 @@ def apply_preset(serial, preset, step=None):
             res["missing"].append(p)
         elif protected(p, extra):
             res["critical"].append(p)
+        elif p in done[fn is uninstall]:  # same phone the preset was saved on: no "not installed" failure
+            res["ok"].append(p)
         else:
             ok, out = fn(serial, p)
             log(f"{t('preset.title')} {p}: " + ("OK" if ok else t("fail", e=short(out))))

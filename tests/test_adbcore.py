@@ -572,6 +572,10 @@ def test_preset_roundtrip_and_validation(fake_run, tmp_path):
     assert [p for p, _ in r["failed"]] == ["com.b"] and steps[-1] == (4, 4)
     assert ["-s", "S", "shell", "pm", "disable-user", "--user", "0", "com.a"] in calls
     assert not [c for c in calls if "com.android.systemui" in c]  # critical: never touched
+    del calls[:]
+    r = core.apply_preset("S", {"disabled": ["com.b"], "uninstalled": ["com.gone"]})  # already applied here
+    assert r["ok"] == ["com.b", "com.gone"] and not r["failed"]
+    assert not [c for c in calls if "disable-user" in c or "uninstall" in c]
 
 
 def test_own_cache_clear_keeps_log_usable(monkeypatch, tmp_path):
