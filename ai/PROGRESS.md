@@ -3,7 +3,14 @@
 Uzoq ish shu yerda bosqichma-bosqich yoziladi. Yangi sessiya avval shu faylni o'qiydi va birinchi bajarilmagan qadamdan davom etadi.
 Har bir qadamdan keyin yangilanadi va commit qilinadi. To'xtab qolsa, sababi "To'xtash" bo'limiga yoziladi.
 
-## Oxirgi ish: v1.3.0 — TUGADI (2026-12-09) (14 band + android-helper)
+## Oxirgi ish: v1.4.0 — JARAYONDA (2026-12-09)
+Egasi rejani tasdiqladi. 3-band (NanoReview) o'rniga: Wikipedia + Wikidata P18 + Commons, topilmasa silueti (NanoReview'ga proksi 403, shartlar tekshirilmadi; "o'z rasmi" tugmasi kerak emas).
+- [x] Quruvchi: avto-aniqlash, kutish oynasi, Приложения kattaroq, kesh tugmasi va hisobot, rasm manbalari, VERSION/WHATS_NEW/CHANGELOG, testlar yozildi.
+- [x] GUI testlari: bu muhitda tkinter yo'q edi (apt python3-tk, python3.12 venv); GUI testlari avval o'tkazib yuborilgan edi, endi ishlaydi (~277 test).
+- [x] Tekshiruvchi: 2 xato (avto-aniqlashda tanlov sakrashi, Commons qisqa model). Foydalanuvchi sinovchi: 700x480 da Приложения kesilishi (tuzatildi: Версия/Размер ustuni yashirinadi, scrollbar birinchi pack), ruscha atama.
+- [ ] PR, CI, merge, loyiha-haqida.
+
+## Oldingi ish: v1.3.0 — TUGADI (2026-12-09) (14 band + android-helper)
 Egasi rejani tasdiqladi (2026-12-09). Release faqat egasi ruxsati bilan.
 Qarorlar:
 - Imzo: (b) har build'da CI vaqtincha kalit yaratadi; imzo mos kelmasa dastur yordamchini o'chirib qayta o'rnatadi.

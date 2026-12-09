@@ -47,7 +47,9 @@ CHOICES = dict(theme=("light", "dark", "system"), lang=tuple(i18n.LANGS), accent
 LIMITS = dict(font_size=(8, 10), alpha=(50, 100))  # font above 10 clips buttons at the 700x480 minimum size
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
-PIC, ICON = 110, 20  # px: device picture on the overview, app icon in the list
+PIC, ICON = 110, 32  # px: device picture on the overview, app icon in the list (helper icons are 96 px: shrunk by 3)
+POLL = 2000  # ms between background "adb devices" checks (auto-detect); 0 = off
+ICON_WAIT = 60  # s the "collecting icons" overlay stays at most
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
 SETTINGS = os.path.join(core.data_dir(), "settings.json")
 ACTIONS = {"uninstall": core.uninstall, "restore": core.restore, "disable": core.disable, "enable": core.enable}
@@ -119,6 +121,7 @@ class App:
         self.files, self.files_at, self.files_for = [], ROOT, None
         self.procs, self.procs_for, self.proc_extra = [], None, set()
         self.vers, self.sizes = {}, {}  # per phone: {serial: {pkg: version}}, {(serial, pkg): bytes}
+        self.polling, self.wait_for, self.wait_job = False, None, None
         self.pics, self.helper = {}, {}  # per phone this session: picture result, helper (labels, icon paths)
         self.imgs, self.helper_warned = {}, False  # PhotoImages by file (Tk drops unreferenced ones)
         self.hint, self.page, self.sub, self.info_for, self.rec, self.logproc = "", "overview", "general", None, None, None
@@ -152,7 +155,7 @@ class App:
             self.cfg[k] = min(max(self.cfg.get(k, DEFAULTS[k]), lo), hi)
         self.style = ttk.Style(root)
         self.style.theme_use("clam")
-        self.fonts = {n: tkfont.Font(root=root, name=f"{n}{id(self)}", exists=False) for n in ("h1", "h2", "bold", "icon")}
+        self.fonts = {n: tkfont.Font(root=root, name=f"{n}{id(self)}", exists=False) for n in ("h1", "h2", "bold", "icon", "tree")}
         self.mdl2 = "Segoe MDL2 Assets" in tkfont.families(root)
         self.apply_settings()  # theme first: build() reads the colors; also picks adb
         self.build()
@@ -160,6 +163,8 @@ class App:
         core.on_log = lambda line: self.later(self.add_log, line)
         core.log(t("log.start", v=core.VERSION))
         self.root.after(100, self.refresh)
+        if POLL:
+            self.root.after(POLL, self.poll)
         root.protocol("WM_DELETE_WINDOW", self.close)
         for seq in ("<Control-k>", "<Control-K>", "<Control-Cyrillic_el>", "<Control-Cyrillic_EL>"):  # К on the Russian layout
             root.bind(seq, lambda e: self.search.focus_set())
@@ -353,7 +358,7 @@ class App:
         cv.pack(fill="both", expand=True)
 
         def fit(e=None):
-            self.layout_overview(cv.winfo_width() < 620)
+            self.layout_overview(cv.winfo_width() < max(620, 4 * (self.cache_btn.winfo_reqwidth() + 26) + 24))  # 4 cards across only if the cache button fits one
             inner.update_idletasks()  # reqheight of the new layout, not of the old one
             need = inner.winfo_reqheight() > cv.winfo_height()
             h = max(inner.winfo_reqheight(), cv.winfo_height())  # fits: fill the view, the last table grows
@@ -406,6 +411,9 @@ class App:
             if key in ("battery", "storage"):
                 self.ov[key + ".bar"] = ttk.Progressbar(c, maximum=1, length=40)
                 self.ov[key + ".bar"].pack(fill="x", pady=(2, 0))
+            if key == "storage":
+                self.cache_btn = self.btn(c, t("allcache.btn"), self.clear_cache)
+                self.cache_btn.pack(fill="x", pady=(6, 0))
         mid = self.ov_mid = ttk.Frame(pg, style="Bg.TFrame")
         mid.pack(fill="x", pady=(8, 0))
         mid.columnconfigure(0, weight=1, uniform="mid")
@@ -503,7 +511,19 @@ class App:
         what, path = self.pics.get(s, ("wait", None)) if s else ("wait", None)
         img = self.image(path, PIC) if what == "ok" else None
         text = "" if img or what == "wait" else t("img." + ("none" if what == "ok" else what))
-        self.ov["pic"].config(image=img or "", text=text)
+        if not img and what in ("none", "ok"):  # nothing found: a plain phone shape and the model name
+            img, text = self.silhouette(), text + "\n" + self.ov["device.sub"].cget("text")
+        self.ov["pic"].config(image=img or "", text=text, compound="top")
+
+    def silhouette(self):
+        """A plain phone shape in the theme colors (no picture file needed)."""
+        k = ("sil", self.c["dim"], self.c["card"])
+        if k not in self.imgs:
+            img = self.imgs[k] = tk.PhotoImage(width=48, height=84)
+            img.put(self.c["dim"], to=(0, 0, 48, 84))
+            img.put(self.c["card"], to=(3, 3, 45, 81))
+            img.put(self.c["dim"], to=(18, 7, 30, 9))
+        return self.imgs[k]
 
     def image(self, path, size):
         """PhotoImage of a PNG/GIF file shrunk to at most size px, kept in self.imgs; None if it can't be read."""
@@ -731,21 +751,26 @@ class App:
 
         mid = ttk.Frame(pg, padding=(0, 8, 0, 0))
         mid.pack(fill="both", expand=True)
-        cols = (("chk", "", 26), ("name", "col.name", 80), ("pkg", "col.pkg", 80), ("ver", "col.ver", 60),
-                ("size", "col.size", 74), ("state", "col.state", 90), ("act", "", 26))  # fits 700 px; name/pkg grow
-        self.tree = ttk.Treeview(mid, columns=[c for c, _, _ in cols], show="tree headings", selectmode="extended")
+        f = self.fonts["tree"]  # fixed columns fit their longest text in this language and font; name/pkg grow
+        wide = lambda *texts: max(f.measure(x) for x in texts) + 16
+        cols = (("chk", "", 26), ("name", "col.name", 80), ("pkg", "col.pkg", 80), ("ver", "col.ver", wide("00.0.0.0")),
+                ("size", "col.size", wide(t("mb", n=999.9))),
+                ("state", "col.state", wide(*(t("st." + k) for k in ("enabled", "disabled", "removed")))), ("act", "", 26))
+        self.tree = ttk.Treeview(mid, columns=[c for c, _, _ in cols], show="tree headings", selectmode="extended",
+                                 style="Apps.Treeview")
         self.tree.column("#0", width=ICON + 12, minwidth=ICON + 12, stretch=False, anchor="center")  # app icon
         for col, key, w in cols:
             self.tree.heading(col, text=t(key) if key else "")
-            self.tree.column(col, width=w, minwidth=24 if not key else 40, stretch=col in ("name", "pkg"),
+            self.tree.column(col, width=w, minwidth=24 if not key else 70 if col in ("name", "pkg") else 40, stretch=col in ("name", "pkg"),
                              anchor="center" if col in ("chk", "act") else "w")
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")  # first: the table's wish for width must never push the scrollbar out
         self.tree.pack(side="left", fill="both", expand=True)
-        sb.pack(side="right", fill="y")
         self.tree.tag_configure("crit", foreground=self.c["err"])
         self.tree.tag_configure("off", foreground=self.c["warn"])
         self.tree.tag_configure("gone", foreground=self.c["dim"])
+        self.tree.bind("<Configure>", lambda e: self.fit_cols())
         self.tree.bind("<<TreeviewSelect>>", lambda e: self.on_select())
         self.tree.bind("<Button-1>", self.on_tree_click, add="+")
         self.tree.bind("<Button-3>", self.app_menu)
@@ -757,6 +782,19 @@ class App:
         self.menu.add_separator()
         self.menu.add_command(label=t("apk.save"), command=self.backup)
         self.paint_tabs()
+        self.wait_ui(pg)
+
+    def fit_cols(self):
+        """Narrow window: drop Version, then Size, so Name and Package keep room and the scrollbar stays in view."""
+        cols = ["chk", "name", "pkg", "ver", "size", "state", "act"]
+        w = self.tree.winfo_width()
+        w -= self.tree.column("#0", "width")
+        for hide in ((), ("ver",), ("ver", "size")):
+            if w >= 2 * 70 + sum(self.tree.column(c, "width") for c in cols if c not in hide and c not in ("name", "pkg")) + 16:
+                break
+        show = [c for c in cols if c not in hide]
+        if list(self.tree["displaycolumns"]) != show and w > 1:  # w is 1 before the first layout
+            self.tree.configure(displaycolumns=show)
 
     @staticmethod
     def flow(parent, ws, width, gap=0):
@@ -1091,6 +1129,7 @@ class App:
         fam = tkfont.nametofont("TkDefaultFont").actual("family")
         for name, add in (("h1", 7), ("h2", 3), ("bold", 0)):
             self.fonts[name].configure(family=fam, size=size + add, weight="bold")
+        self.fonts["tree"].configure(family=fam, size=size + 1)  # app list: a size up, still fits 700x480
         self.fonts["icon"].configure(family="Segoe MDL2 Assets" if self.mdl2 else fam, size=size + 2)
         self.apply_theme()
         try:
@@ -1266,6 +1305,8 @@ class App:
         return t("state." + st) if f"state.{st}" in i18n.T else st or t("state.none")
 
     def on_device(self):
+        if self.wait_for and self.wait_for != self.serial():  # the phone the overlay waited for is gone
+            self.wait_end(self.wait_for)
         if self.logproc and self.serial() != self.log_for:  # logcat of another (or gone) phone
             self.stop_logcat()
         st = self.dev_state()
@@ -1318,6 +1359,7 @@ class App:
         if s in self.helper:
             return
         self.helper[s] = None
+        self.wait_show(s)
 
         def work():
             try:
@@ -1330,6 +1372,7 @@ class App:
 
     def show_icons(self, s, ok, out, res):
         self.helper[s] = res
+        self.wait_end(s)
         if res and s == self.serial():
             self.fill()
         if ok or self.helper_warned:
@@ -1339,6 +1382,73 @@ class App:
         why = t("helper.missing") if out == "missing" else t("fail.short", e=core.short(out))
         self.para(f, why + "\n\n" + t("helper.text", p=os.path.dirname(core.helper_apk())), pady=(0, 10)).configure(width=60)
         ttk.Button(f, text="OK", style="Accent.TButton", command=w.destroy).pack(anchor="e")
+
+    def wait_ui(self, pg):
+        """Overlay over the Apps page while the helper collects names and icons (placed by wait_show)."""
+        self.wait_box = ttk.Frame(pg, style="Bg.TFrame")
+        mid = ttk.Frame(self.wait_box, style="Card.TFrame", padding=16)
+        mid.place(relx=0.5, rely=0.5, anchor="center")
+        ttk.Label(mid, text=t("wait.text"), wraplength=340, justify="center").pack(pady=(0, 10))
+        self.wait_bar = ttk.Progressbar(mid, mode="indeterminate", length=240)
+        self.wait_bar.pack(pady=(0, 12))
+        ttk.Button(mid, text=t("wait.skip"), command=lambda: self.wait_end(self.wait_for)).pack()
+        if self.wait_for:  # rebuilt (theme, language) while waiting
+            self.wait_place()
+
+    def wait_place(self):
+        self.wait_box.place(x=0, y=0, relwidth=1, relheight=1)
+        self.wait_box.lift()
+        self.wait_bar.start(15)
+
+    def wait_show(self, s):
+        self.wait_for = s
+        self.wait_place()
+        self.wait_job = self.root.after(int(ICON_WAIT * 1000), self.wait_end, s, True)
+
+    def wait_end(self, s, timeout=False):
+        """Close the overlay (done, skipped, time out). The helper may still finish later: its icons then appear."""
+        if s != self.wait_for:
+            return
+        if self.wait_job:
+            self.root.after_cancel(self.wait_job)
+        self.wait_for = self.wait_job = None
+        self.wait_bar.stop()
+        self.wait_box.place_forget()
+        if timeout:
+            core.log(t("wait.timeout", n=ICON_WAIT))
+
+    def poll(self):
+        """Auto-detect: every POLL ms ask adb for the device list in a thread (never while a task runs)."""
+        try:
+            if POLL:
+                self.root.after(POLL, self.poll)
+        except tk.TclError:  # window closed
+            return
+        if self.busy or self.polling or not core.ADB:
+            return
+        self.polling = True
+
+        def work():
+            try:
+                r = core.devices()
+            except Exception:  # adb server trouble: the next check tries again, the window stays alive
+                r = None
+            self.later(self.polled, r)
+        threading.Thread(target=work, daemon=True).start()
+
+    def polled(self, r):
+        self.polling = False
+        if r is None or self.busy or r == self.devs:  # a task started meanwhile will refresh by itself
+            return
+        old, new = {d[0] for d in self.devs}, {d[0] for d in r}
+        for s in sorted(new - old):
+            core.log(t("poll.on", s=s))
+        for s in sorted(old - new):
+            core.log(t("poll.off", s=s))
+        self.vers.clear()
+        self.sizes.clear()
+        i = self.dev.current()  # serial() is None for an unauthorized phone: keep it selected anyway
+        self.show_devices(r, old=self.devs[i][0] if 0 <= i < len(self.devs) else None)
 
     def set_pkgs(self, pkgs):
         self.pkgs = pkgs
@@ -1896,10 +2006,23 @@ class App:
             self.run_act(t("reboot.log", mode=text), core.reboot, s, mode, done=self.refresh)
 
     def clear_cache(self):
-        s = self.need_serial()
-        if s and messagebox.askyesno(t("cache.clear"), t("cache.ask")):
-            self.run_act(t("cache.clear"), core.clear_cache, s, done=lambda: messagebox.showinfo(
-                t("cache.clear"), t("cache.done")))
+        """All apps' caches (Tools and Overview buttons); the report compares the used space before and after."""
+        s, title, m = self.need_serial(), t("cache.clear"), {}
+        if not s or not messagebox.askyesno(title, t("cache.ask")):
+            return
+
+        def work():
+            ok, out, *m["r"] = core.clear_all_caches(s)
+            return ok, out
+
+        def done():
+            freed, before, after = m["r"]
+            text = t("cache.nodf") if freed is None else t("cache.report", x=t("mb", n=freed / 1e6),
+                                                             y=t("gb", n=before / 1e9), z=t("gb", n=after / 1e9))
+            core.log(f"{title}: {text}")
+            messagebox.showinfo(title, text)
+            self.load_info()  # the storage card shows the new numbers
+        self.run_act(title, work, done=done)
 
     def dump_log(self):
         s = self.need_serial()
@@ -2155,6 +2278,7 @@ class App:
                lightcolor=[("selected", acc)])
         st.configure("Treeview", background=c["card"], fieldbackground=c["card"], foreground=c["fg"],
                      rowheight=self.fonts["bold"].metrics("linespace") + 10, bordercolor=c["border"])
+        st.configure("Apps.Treeview", font=self.fonts["tree"], rowheight=max(ICON + 8, self.fonts["tree"].metrics("linespace") + 12))
         st.configure("Treeview.Heading", background=c["head"], foreground=c["dim"], bordercolor=c["border"],
                      lightcolor=c["head"], darkcolor=c["head"], relief="flat")
         st.map("Treeview", background=[("selected", acc)], foreground=[("selected", WHITE)])

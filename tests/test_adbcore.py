@@ -607,9 +607,14 @@ def wiki(title, src):
 @pytest.fixture
 def web(monkeypatch, tmp_path):
     """Mocked urlopen: answers[url-prefix] -> bytes or an exception; records (url, user agent)."""
-    seen, answers = [], {}
+    seen, answers = [], type("D", (dict,), {"redirects": {}})()  # redirects: host -> final url
 
     class Resp(io.BytesIO):
+        url = ""
+
+        def geturl(self):
+            return self.url
+
         def __enter__(self):
             return self
 
@@ -618,10 +623,12 @@ def web(monkeypatch, tmp_path):
 
     def urlopen(req, timeout=None):
         seen.append((req.full_url, req.get_header("User-agent")))
-        ans = next(v for k, v in answers.items() if req.full_url.startswith(k))
+        ans = next((v for k, v in answers.items() if req.full_url.startswith(k)), b"{}")  # unlisted: empty answer
         if isinstance(ans, Exception):
             raise ans
-        return Resp(ans)
+        r = Resp(ans)
+        r.url = answers.redirects.get(req.full_url.split("?")[0].split("/")[2], req.full_url)
+        return r
     monkeypatch.setattr(core.urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
     monkeypatch.setattr(core, "getprop", lambda s: dict(PROPS))
@@ -663,12 +670,12 @@ def test_device_image_found_and_cached_once(web):
 def test_device_image_not_found_marker(web, monkeypatch):
     seen, answers = web
     answers["https://en.wikipedia.org/"] = wiki("Bangkok", "https://upload.wikimedia.org/x/Street.jpg")
-    assert core.device_image("S") == ("none", None) and len(seen) == 1  # rejected: no image download
-    assert core.device_image("S") == ("none", None) and len(seen) == 1
+    assert core.device_image("S") == ("none", None) and len(seen) == 3  # rejected: no image download; 3 sources asked
+    assert core.device_image("S") == ("none", None) and len(seen) == 3
     answers["https://en.wikipedia.org/"] = b'{"batchcomplete": ""}'  # no search result at all
     web[0].clear()
     monkeypatch.setattr(core, "getprop", lambda s: {"ro.product.model": "Nokia 3310"})
-    assert core.device_image("S") == ("none", None) and core.device_image("S") == ("none", None) and len(seen) == 1
+    assert core.device_image("S") == ("none", None) and core.device_image("S") == ("none", None) and len(seen) == 3
 
 
 def test_device_image_offline_leaves_no_marker(web):
@@ -683,7 +690,7 @@ def test_device_image_offline_leaves_no_marker(web):
 def test_device_image_rejects_other_hosts(web):
     seen, answers = web
     answers["https://en.wikipedia.org/"] = wiki("Samsung Galaxy A52", "https://evil.example/Samsung_Galaxy_A52.png")
-    assert core.device_image("S") == ("none", None) and len(seen) == 1
+    assert core.device_image("S") == ("none", None) and len(seen) == 3
 
 
 def test_device_image_jpeg(web, monkeypatch):
@@ -700,6 +707,53 @@ def test_device_image_jpeg(web, monkeypatch):
     monkeypatch.setattr(core, "WIN", False)  # elsewhere a JPEG cannot be shown: counts as not found
     monkeypatch.setattr(core, "to_png", real)
     assert core.device_image("S") == ("none", None) and core.device_image("S") == ("none", None) and len(seen) == 6
+
+
+WD = "https://www.wikidata.org/w/api.php"
+COM = "https://commons.wikimedia.org/w/api.php"
+
+
+def test_device_image_from_wikidata(web):
+    seen, answers = web
+    answers["https://en.wikipedia.org/"] = b"{}"
+    answers[WD + "?format=json&action=wbsearchentities"] = json.dumps(
+        {"search": [{"id": "Q1", "label": "Samsung Galaxy A52"}]}).encode()
+    answers[WD + "?format=json&action=wbgetentities"] = json.dumps({"entities": {"Q1": {"claims": {"P18": [
+        {"mainsnak": {"datavalue": {"value": "Samsung Galaxy A52.png"}}}]}}}}).encode()
+    answers["https://commons.wikimedia.org/wiki/Special:FilePath/Samsung_Galaxy_A52.png"] = b"\x89PNG fake"
+    answers.redirects["commons.wikimedia.org"] = "https://upload.wikimedia.org/x/Samsung_Galaxy_A52.png"
+    what, path = core.device_image("S")
+    assert what == "ok" and open(path, "rb").read() == b"\x89PNG fake"
+    assert [u.split("?")[0] for u, _ in seen][:2] == ["https://en.wikipedia.org/w/api.php", WD]
+    assert all(ua == core.UA for _, ua in seen)  # the same honest User-Agent, no personal data
+
+
+def test_device_image_wikidata_redirect_leaving_wikimedia_is_refused(web):
+    seen, answers = web
+    answers[WD + "?format=json&action=wbsearchentities"] = json.dumps({"search": [{"id": "Q1", "label": "Samsung Galaxy A52"}]}).encode()
+    answers[WD + "?format=json&action=wbgetentities"] = json.dumps({"entities": {"Q1": {"claims": {"P18": [
+        {"mainsnak": {"datavalue": {"value": "Samsung Galaxy A52.png"}}}]}}}}).encode()
+    answers.redirects["commons.wikimedia.org"] = "https://evil.example/a.png"
+    assert core.device_image("S") == ("error", None)  # not cached as an answer
+
+
+def test_device_image_from_commons(web):
+    seen, answers = web
+    answers[COM] = json.dumps({"query": {"pages": {"1": {"imageinfo": [{"thumburl":
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Samsung_Galaxy_A52.png/300px-Samsung_Galaxy_A52.png"}]}}}}).encode()
+    answers["https://upload.wikimedia.org/"] = b"\x89PNG fake"
+    what, path = core.device_image("S")
+    assert what == "ok" and os.path.isfile(path) and core.device_image("S") == ("ok", path) and len(seen) == 4
+
+
+@pytest.mark.parametrize("file, ok", [
+    ("300px-Samsung_Galaxy_A52.png", True), ("Galaxy A52 front.jpg", True), ("Samsung Galaxy A52, black.jpg", True),
+    ("Samsung_Galaxy_A52_5G.jpg", False), ("Galaxy_A52s.jpg", False), ("Galaxy_A52_Pro.jpg", False),
+    ("Galaxy_A5.jpg", False), ("Street_in_Bangkok.jpg", False),
+])
+def test_commons_match(file, ok):
+    assert core.commons_match("Samsung Galaxy A52", "", file) is ok
+    assert core.commons_match("Google Pixel Fold", "", "Pixel_Fold.png") is False  # no model token with a digit
 
 
 def test_to_png_paths_not_in_powershell_code(monkeypatch):
@@ -820,3 +874,8 @@ def test_run_setup_downloads_this_version_into_app_dir(monkeypatch, tmp_path):
     exe = tmp_path / "update-cache" / "adb-manager-setup.exe"
     assert exe.read_bytes() == b"MZ"
     assert started == [[str(exe), "/DIR=C:\\Users\\Ivan Петров\\app"]]
+
+
+def test_commons_match_short_model_needs_brand():
+    assert core.commons_match("Nokia 7", "", "Samsung Galaxy Note 7.jpg") is False  # "7" alone is not a model
+    assert core.commons_match("Nokia 7", "", "Nokia_7.jpg") is True

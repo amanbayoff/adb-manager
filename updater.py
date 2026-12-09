@@ -25,6 +25,16 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.4.0": {"ru": "• Телефон находится автоматически: подключили или отключили кабель, список обновился сам.\n"
+                    "• Окно ожидания, пока собираются названия и значки приложений (до 60 с, можно продолжить без них).\n"
+                    "• Приложения: значки и шрифт крупнее.\n"
+                    "• Обзор: кнопка «Очистить все кеши» и отчёт, сколько места освободилось.\n"
+                    "• Фото телефона: поиск также в Wikidata и Commons; если не найдено, показывается силуэт.",
+              "uz": "• Telefon o'zi topiladi: kabel ulansa yoki uzilsa, ro'yxat o'zi yangilanadi.\n"
+                    "• Ilova nomlari va ikonkalar yig'ilguncha kutish oynasi (60 s gacha, ularsiz davom etish mumkin).\n"
+                    "• Ilovalar: ikonka va shrift kattaroq.\n"
+                    "• Umumiy ko'rinish: «Barcha keshlarni tozalash» tugmasi va qancha joy bo'shagani hisoboti.\n"
+                    "• Telefon rasmi: Wikidata va Commons'dan ham qidiriladi; topilmasa siluet ko'rsatiladi."},
     "1.3.0": {"ru": "• Кнопка «Найти телефон» и значок USB / Wi‑Fi в верхней панели.\n"
                     "• Обзор: фото телефона из Википедии (загружается один раз).\n"
                     "• Приложения: значки и названия, установка нескольких APK подряд, «Обновить данные», "
