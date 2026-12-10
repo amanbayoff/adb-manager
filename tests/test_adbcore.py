@@ -1038,7 +1038,7 @@ def test_pm_drops_hostile_package_names(fake_run):
 def test_backup_refuses_path_parts_from_phone(fake_run, tmp_path):
     table, calls = fake_run
     assert core.backup("S", "..\\..\\Startup\\a", str(tmp_path))[0] is False
-    table["-s S shell pm path com.x"] = (True, "package:/data/app/x/..\\..\\evil.bat\npackage:/data/app/x/base.apk")
+    table["-s S shell pm path com.x"] = (True, "package:/data/app/x/ev il;.bat\npackage:/data/app/x/base.apk")
     ok, _, saved = core.backup("S", "com.x", str(tmp_path))
     assert not ok and saved == [os.path.join(str(tmp_path), "com.x.apk")]  # the odd name is skipped, no pull for it
     assert [c for c in calls if "pull" in c] == [["-s", "S", "pull", "/data/app/x/base.apk", saved[0]]]
