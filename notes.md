@@ -1,9 +1,6 @@
 ### Tuzatildi
-- "Процессы": ilova nomlari va ikonkalari "Приложения" bilan bir xil (helper'dan), paket alohida ustunda; Пользовательские / Системные guruhlari saqlandi.
-### Tuzatildi (xavfsizlik)
-- Telefondan kelgan paket nomlari tekshiriladi (`_pm`, `backup`): dushman telefon zaxira faylini kompyuterdagi boshqa papkaga yoza olmaydi; APK fayl nomida yo'l qismlari rad etiladi.
-- Terminal "shell" rejimi endi xavfli buyruqlarda (`rm`, `pm clear`, `settings put`, fabrik reset...) tasdiq so'raydi; tekshiruv qo'shtirnoq ichidagi, `;`/`|` bilan ulangan so'zlarni, `wait-for-device shell ...`, `cmd`, `abb`, `restore`ni ham ushlaydi. Fastboot: `"flash"`, `erase:`, `--set-active=a`, `wipe-super`, `gsi` va boshqalar.
-- Yangilash: zaxira yo'l (manifestsiz) faqat GitHub https manzilidan va shu repo release'idan yuklaydi; o'rnatuvchi (`adb-manager-setup.exe`) SHA-256 (`.sha256` fayli) bilan tekshiriladi, mos kelmasa ishga tushmaydi. Release'ga `adb-manager-setup.exe.sha256` qo'shiladi.
-- `PKG_RE`/`ADDR_RE` oxirgi `\n` va `-` bilan boshlanishni rad etadi; `rm` himoyasi `/storage/self/primary`, `/data/media`, `/mnt/media_rw/...` ni ham to'sadi.
-- Log 1 MB dan oshsa qayta boshlanadi, qatorlar bo'linmaydi; `adb pair` kodi logga yozilmaydi. Windows: joriy papkadan `adb`/`powershell` qidirilmaydi.
-- CI: `platform-tools` versiyasi va hash'i qotirildi (r37.0.3); tag matni skriptga to'g'ridan-to'g'ri qo'yilmaydi.
+- "Приложения": ikonkalar va nomlar goh chiqib, goh chiqmasdi. Sabab: yordamchi ilova oynasini darhol yopardi, ish fonda qolardi va Android (14 da standart) fondagi jarayonni muzlatardi; uzoq ro'yxatda `index.json` yozilmay qolardi. Endi yordamchi ko'rinmas, bosilmaydigan oyna bilan ish tugaguncha ochiq turadi (versiya 2).
+- Telefondagi eski yordamchi yangilanadi: natijada versiya bo'lmasa yoki ishga tushish xato bersa, APK ustidan qayta o'rnatiladi.
+- Har ishga tushishdan oldin `am force-stop`: oldingi tugallanmagan ish fayllarni aralashtirmaydi; kutish 60 dan 120 s ga.
+- Oxirgi muvaffaqiyatli natija kompyuterda saqlanadi: dastur ochilganda ikonkalar darhol chiqadi, yordamchi xato bersa ham yo'qolmaydi (yangisi vaqtinchalik papkaga olinadi, faqat to'g'ri bo'lsa almashtiriladi).
+- O'qib bo'lmagan ikonka "yo'q" deb eslab qolinmaydi (kesh tozalangandan keyin ikonkalar qaytmasdi).

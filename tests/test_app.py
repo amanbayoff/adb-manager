@@ -1863,6 +1863,8 @@ def test_helper_missing_apk_message_once_list_still_works(gui):
     assert os.path.dirname(core.helper_apk()) in text and "без значков" in text and "adb-helper.apk" in text
     assert gui.tree.get_children() == ("com.user.app",) and gui.tree.set("com.user.app", "name") == "User"
     gui.helper.clear()
+    gui.helper_ok.clear()
+    gui.helper_fail.clear()
     gui.refresh()
     pump(gui)
     assert len([w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel)]) == 1  # once per session
@@ -1873,6 +1875,8 @@ def test_helper_labels_and_icons_in_list(gui, monkeypatch, tmp_path):
     monkeypatch.setattr(core, "helper_install", lambda s: (True, ""))
     monkeypatch.setattr(core, "helper_dump", lambda s, dest: ({"com.user.app": "Моё приложение"}, {"com.user.app": icon}))
     gui.helper.clear()
+    gui.helper_ok.clear()
+    gui.helper_fail.clear()
     gui.load_icons("S")
     pump(gui)
     assert gui.tree.set("com.user.app", "name") == "Моё приложение"
@@ -1973,6 +1977,8 @@ def test_overlay_shows_then_closes_when_helper_answers(gui, monkeypatch):
     monkeypatch.setattr(core, "helper_install", lambda s: (go.wait(5), (True, "ok"))[1])
     monkeypatch.setattr(core, "helper_dump", lambda s, d: ({"com.user.app": "My App"}, {}))
     gui.helper.clear()
+    gui.helper_ok.clear()
+    gui.helper_fail.clear()
     gui.show("apps")
     gui.load_icons("S")
     pump(gui)
@@ -1989,6 +1995,7 @@ def test_helper_failure_is_asked_again_after_pause_or_refresh(gui, monkeypatch):
     monkeypatch.setattr(core, "helper_install", lambda s: (True, ""))
     monkeypatch.setattr(core, "helper_dump", lambda s, d: calls.append(s))  # None: gave nothing
     gui.helper.clear()
+    gui.helper_ok.clear()
     gui.helper_fail.clear()
     gui.load_icons("S")
     spin(gui, 3000, lambda: "S" not in gui.helper_busy)
@@ -2010,6 +2017,8 @@ def test_overlay_time_limit_and_skip_button(gui, monkeypatch):
     monkeypatch.setattr(app, "ICON_WAIT", 0.8)
     monkeypatch.setattr(core, "helper_install", lambda s: (go.wait(5), (False, "missing"))[1])
     gui.helper.clear()
+    gui.helper_ok.clear()
+    gui.helper_fail.clear()
     gui.show("apps")
     gui.load_icons("S")
     gui.root.update()
@@ -2019,6 +2028,8 @@ def test_overlay_time_limit_and_skip_button(gui, monkeypatch):
     assert any(app.t("wait.timeout", n=0.8) in l for l in gui.loglines)
     monkeypatch.setattr(app, "ICON_WAIT", 60)  # skip button
     gui.helper.clear()
+    gui.helper_ok.clear()
+    gui.helper_fail.clear()
     gui.helper_busy.clear()  # the first run is still waiting for go: this test starts a new one
     gui.load_icons("S")
     gui.root.update()
@@ -2149,3 +2160,34 @@ def test_suspects_window_deletes_for_good(gui):
     tree.event_generate("<Button-1>", x=5, y=tree.bbox("com.user.app")[1] + 3)
     pump(gui)
     assert tree.set("com.user.app", "chk") == "☑"
+
+
+def test_helper_cache_from_last_session_shown_and_kept_on_failure(gui, monkeypatch, tmp_path):
+    """Icons came and went: each start waited for the helper, and a failed run left the list without icons."""
+    real_threads(monkeypatch)
+    monkeypatch.setattr(core, "data_dir", lambda: str(tmp_path))
+    dest = os.path.join(core.cache_dir("icons"), "S")
+    os.makedirs(dest)
+    with open(os.path.join(dest, "index.json"), "w") as f:
+        f.write('{"version": 1, "apps": {"com.user.app": "Saved"}}')
+    go = threading.Event()
+    monkeypatch.setattr(core, "helper_install", lambda s: (True, ""))
+    monkeypatch.setattr(core, "helper_dump", lambda s, d: go.wait(5) and None)  # gives nothing
+    gui.helper.clear()
+    gui.helper_ok.clear()
+    gui.helper_fail.clear()
+    gui.helper_ok.clear()
+    gui.helper_fail.clear()
+    gui.load_icons("S")
+    assert gui.helper["S"][0] == {"com.user.app": "Saved"}  # at once, before the helper answers
+    go.set()
+    spin(gui, 3000, lambda: "S" not in gui.helper_busy)
+    assert gui.helper["S"][0] == {"com.user.app": "Saved"}  # failure keeps it
+    assert "S" not in gui.helper_ok  # and the helper is asked again later
+
+
+def test_unreadable_icon_is_read_again_later(gui, tmp_path):
+    p = str(tmp_path / "a.png")
+    assert gui.image(p, 48) is None
+    tk.PhotoImage(width=4, height=4).write(p, format="png")
+    assert gui.image(p, 48) is not None  # a missing file is not remembered as "no image"

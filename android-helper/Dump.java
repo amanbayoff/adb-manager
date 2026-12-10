@@ -8,6 +8,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.view.WindowManager;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
@@ -19,24 +20,41 @@ public class Dump extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        new Worker(getApplicationContext()).start();
-        finish(); // Theme.NoDisplay must finish before onResume
+        // invisible and not touchable; stays open until the dump is done: a finished activity leaves a cached
+        // process, and Android 11+ (default on 14) freezes cached processes, so a long dump never finished
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        new Worker(this).start();
+    }
+
+    static class Close implements Runnable {
+        final Activity a;
+
+        Close(Activity a) {
+            this.a = a;
+        }
+
+        @Override
+        public void run() {
+            a.finish();
+        }
     }
 
     // named class, not anonymous: d8 34.0.0 crashes on javac 21 anonymous classes
     static class Worker extends Thread {
-        final Context app;
+        final Activity a;
 
-        Worker(Context app) {
-            this.app = app;
+        Worker(Activity a) {
+            this.a = a;
         }
 
         @Override
         public void run() {
             try {
-                dump(app);
+                dump(a.getApplicationContext());
             } catch (Exception e) {
                 // no index.json: the PC side times out and reports it
+            } finally {
+                a.runOnUiThread(new Close(a));
             }
         }
     }
@@ -73,7 +91,7 @@ public class Dump extends Activity {
             }
         }
 
-        String json = new JSONObject().put("version", 1).put("apps", apps).toString();
+        String json = new JSONObject().put("version", 1).put("helper", 2).put("apps", apps).toString();
         File tmp = new File(dir, "index.json.tmp");
         OutputStream out = new FileOutputStream(tmp);
         try {

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.amanbayoff.adbhelper"
-    android:versionCode="1"
-    android:versionName="1">
+    android:versionCode="2"
+    android:versionName="2">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
     <!-- Android 11+ package visibility: without it most other apps are invisible; sideloaded by ADB Manager, not Play -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
@@ -10,6 +10,8 @@
         <!-- exported: started by `am start -n` from the shell (API 31+ requires it explicit) -->
         <activity android:name=".Dump"
             android:exported="true"
-            android:theme="@android:style/Theme.NoDisplay" />
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>
