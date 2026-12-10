@@ -40,13 +40,13 @@ jobs:
       - run: pytest -q
       - name: Tag must match VERSION (else the updater offers the same release forever)
         if: env.TAG != ''
-        run: python -c "import adbcore, sys; sys.exit(adbcore.VERSION != '${{ env.TAG }}'.lstrip('vV'))"
+        run: python -c "import adbcore, os, sys; sys.exit(adbcore.VERSION != os.environ['TAG'].lstrip('vV'))"
       - name: Russian "What's new" text must exist for this version (shown once after updating)
         if: env.TAG != ''
         run: python -c "import adbcore, updater, sys; sys.exit(adbcore.VERSION not in updater.WHATS_NEW)"
       - name: Release notes from CHANGELOG.md (fails if the version has no section)
         if: env.TAG != ''
-        run: python release_notes.py ${{ env.TAG }}
+        run: python release_notes.py "$env:TAG"
       - run: pyinstaller --onefile --windowed --name adb-manager --icon icon.ico --add-data "icon.png;." app.py
       - name: Delta update manifest (chunks + SHA-256 of the exe)
         run: python updater.py manifest dist/adb-manager.exe dist/adb-manager.exe.json
@@ -57,7 +57,9 @@ jobs:
       - name: Package with platform-tools
         shell: pwsh
         run: |
-          Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
+          # pinned and hash-checked like scrcpy; bump both together (SHA-256 of the zip, r37.0.3)
+          Invoke-WebRequest https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip -OutFile pt.zip
+          if ((Get-FileHash pt.zip -Algorithm SHA256).Hash -ne "89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d") { throw "platform-tools SHA-256 mismatch" }
           Expand-Archive pt.zip -DestinationPath pt
           New-Item -ItemType Directory pkg | Out-Null
           Copy-Item dist/adb-manager.exe, LICENSE, pt/platform-tools/adb.exe, pt/platform-tools/AdbWinApi.dll, pt/platform-tools/AdbWinUsbApi.dll pkg/
@@ -82,6 +84,7 @@ jobs:
           $v = python -c "import adbcore; print(adbcore.VERSION)"
           & $iscc "/DAppVersion=$v" installer.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          (Get-FileHash dist/adb-manager-setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline dist/adb-manager-setup.exe.sha256  # run_setup checks it
       - uses: actions/upload-artifact@v4
         with:
           name: adb-manager-windows
@@ -89,6 +92,7 @@ jobs:
             adb-manager-windows.zip
             dist/adb-manager.exe
             dist/adb-manager-setup.exe
+            dist/adb-manager-setup.exe.sha256
       - if: env.TAG != ''
         uses: softprops/action-gh-release@v2
         with:
@@ -98,4 +102,5 @@ jobs:
             dist/adb-manager.exe
             dist/adb-manager.exe.json
             dist/adb-manager-setup.exe
+            dist/adb-manager-setup.exe.sha256
             adb-manager-windows.zip

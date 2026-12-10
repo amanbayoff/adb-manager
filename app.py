@@ -1517,6 +1517,8 @@ class App:
         self.wait_end(s)
         if res and s == self.serial():
             self.fill()
+            if self.procs_for == s:
+                self.fill_procs()
         if ok or self.helper_warned:
             return
         self.helper_warned = True  # once per session: the list works without icons
@@ -2026,10 +2028,11 @@ class App:
         self.proc_note = self.para(pg, t("proc.help"), "Dim.TLabel", side="bottom", pady=(4, 0))
         mid = ttk.Frame(pg)
         mid.pack(fill="both", expand=True)
-        self.ptree = ttk.Treeview(mid, columns=("pid", "mem", "user"), show="tree headings", selectmode="extended")
+        self.ptree = ttk.Treeview(mid, columns=("pkg", "pid", "mem", "user"), show="tree headings", selectmode="extended",
+                                  style="Apps.Treeview")
         self.ptree.heading("#0", text=t("col.proc"), anchor="w")
-        self.ptree.column("#0", width=200, minwidth=80, stretch=True)
-        for col, w in (("pid", 60), ("mem", 80), ("user", 80)):
+        self.ptree.column("#0", width=220, minwidth=80, stretch=True)
+        for col, w in (("pkg", 200), ("pid", 60), ("mem", 80), ("user", 80)):
             self.ptree.heading(col, text=t("col." + col), anchor="w")
             self.ptree.column(col, width=w, minwidth=40, stretch=False)
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.ptree.yview)
@@ -2069,13 +2072,17 @@ class App:
         groups = {g: self.ptree.insert("", "end", iid="#" + g, open=open_.get("#" + g, True), tags=("group",))
                   for g in ("user", "sys")}
         n = {"user": 0, "sys": 0}
+        labels, icons = self.helper.get(self.serial()) or ({}, {})  # same names and icons as the Apps list
         for p in sorted(self.procs, key=lambda p: -p["rss"]):
-            if q and q not in p["name"].lower():
+            pkg = p["pkg"]
+            name = (labels.get(pkg) or core.app_name(pkg)) + p["name"][len(pkg):] if pkg else p["name"]  # keep ":service"
+            if q and q not in f"{name} {p['name']}".lower():
                 continue
             g = "user" if p["own"] else "sys"
             kind = self.proc_kind(p)
-            self.ptree.insert(groups[g], "end", iid=str(p["pid"]), text=p["name"], tags=(kind,),
-                              values=(p["pid"], human(p["rss"] * 1024), p["user"]))
+            img = pkg and icons.get(pkg) and self.image(icons[pkg], ICON)
+            self.ptree.insert(groups[g], "end", iid=str(p["pid"]), text=name, tags=(kind,), image=img or "",
+                              values=(pkg or "", p["pid"], human(p["rss"] * 1024), p["user"]))
             n[g] += 1
         for g in n:
             self.ptree.item("#" + g, text=f"{t('proc.g' + g)} ({n[g]})")
@@ -2328,13 +2335,14 @@ class App:
             return self.run_adb(rest.strip())
         if mode == "fastboot":
             # any word: "-s SERIAL flash ..." or "--slot all erase ..." must also ask
-            if any(w.lower() in core.DANGER_FB for w in cmd.split()) and not messagebox.askyesno(
+            if core.fb_dangerous(cmd) and not messagebox.askyesno(
                     "Fastboot", t("fb.ask", cmd=cmd), icon="warning", default="no"):
                 return
             work = lambda: core.fastboot(cmd)
         else:
             s = self.need_serial()
-            if not s:
+            if not s or core.shell_dangerous(cmd) and not messagebox.askyesno(
+                    "adb", t("adb.ask", cmd="shell " + cmd), icon="warning", default="no"):
                 return
             work = lambda: core.shell(s, cmd)
         self.write_out(f"$ {cmd}")
@@ -2365,7 +2373,7 @@ class App:
         if core.adb_dangerous(args) and not messagebox.askyesno("adb", t("adb.ask", cmd=rest), icon="warning", default="no"):
             return
         self.write_out(f"$ adb {rest}")
-        core.log(t("console.log", mode="adb", cmd=rest))
+        core.log(t("console.log", mode="adb", cmd="pair ***" if sub == "pair" else rest))  # the pairing code is a secret
 
         def done(r):
             ok, out = r

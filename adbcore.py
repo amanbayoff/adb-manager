@@ -1,4 +1,5 @@
 """ADB logic: devices, packages, actions, log, updater. No GUI here."""
+import hashlib
 import json
 import os
 import posixpath
@@ -16,10 +17,11 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.8.0"
+VERSION = "1.8.1"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")  # Windows: never run adb/powershell/cmd from the current folder
 ADB = None  # set by the app after find_adb()
 on_log = None  # optional callback(line) for the GUI
 
@@ -66,9 +68,11 @@ def short(out, n=200):
 
 
 def log(msg):
-    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {msg}"
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {str(msg).replace(chr(10), ' ')}"
     try:
-        with open(os.path.join(data_dir(), "adb-manager.log"), "a", encoding="utf-8") as f:
+        p = os.path.join(data_dir(), "adb-manager.log")
+        big = os.path.isfile(p) and os.path.getsize(p) > 1_000_000  # shortcut: the log restarts at 1 MB, rotate if history matters
+        with open(p, "w" if big else "a", encoding="utf-8") as f:
             f.write(line + "\n")
     except OSError:
         pass
@@ -119,7 +123,7 @@ def _pm(serial, *flags):
     ok, out = run(["-s", serial, "shell", "pm", "list", "packages", *flags])
     if not ok:  # a silent empty set would mark every app as removed
         raise RuntimeError(t("core.adb", e=short(out)))
-    return {l[8:].strip() for l in out.splitlines() if l.startswith("package:")}
+    return {p for p in (l[8:].strip() for l in out.splitlines() if l.startswith("package:")) if PKG_RE.match(p)}  # the phone wrote it
 
 
 def packages(serial, kind="user"):
@@ -161,6 +165,8 @@ def install_apk(serial, *paths):
 
 
 def backup(serial, pkg, folder):
+    if not PKG_RE.match(pkg) or len(pkg) > 255 or pkg.lower() in ("con", "prn", "aux", "nul"):  # becomes part of a PC file name
+        return False, t("core.apk_missing"), []
     ok, out = run(["-s", serial, "shell", "pm", "path", pkg])
     paths = [l[8:].strip() for l in out.splitlines() if l.startswith("package:")]
     if not paths:
@@ -168,6 +174,9 @@ def backup(serial, pkg, folder):
     outs, good, saved = [], True, []
     for p in paths:
         name = os.path.basename(p)
+        if not (p.startswith("/") and re.fullmatch(r"[\w.-]+", name)):  # phone text: no path parts in a PC file name
+            good = False
+            continue
         dest = os.path.join(folder, f"{pkg}.apk" if name == "base.apk" else f"{pkg}-{name}")
         ok, o = run(["-s", serial, "pull", p, dest], timeout=1800)  # output holds the path; trust exit code
         good &= ok
@@ -492,7 +501,7 @@ def suspicious(serial):
 
 
 # --- app cache (external only: the internal one needs root) ---
-PKG_RE = re.compile(r"^[A-Za-z][\w]*(\.[A-Za-z_][\w]*)*$")
+PKG_RE = re.compile(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*\Z", re.A)
 
 
 def _du(serial, path):
@@ -900,7 +909,7 @@ def push(serial, src, folder):
 
 
 # a phone path that is never deleted: roots and the storage / system folders themselves (their content is fine)
-PROTECTED_RE = re.compile(r"^/(storage(/emulated)?(/[^/]+)?|mnt(/[^/]+)?|mnt/runtime/[^/]+/[^/]+(/[^/]+)?|mnt/user/\d+(/[^/]+)?"
+PROTECTED_RE = re.compile(r"^/(storage(/emulated)?(/[^/]+)?|storage/self/[^/]+|data/media(/\d+)?|mnt(/[^/]+)?|mnt/media_rw/[^/]+|mnt/runtime/[^/]+/[^/]+(/[^/]+)?|mnt/user/\d+(/[^/]+)?"
                           r"|sdcard|data|system|vendor|product|etc|proc|sys|dev|cache|[^/]*)$")
 
 
@@ -929,7 +938,8 @@ def pull(serial, src, dest):
 
 
 # --- console ---
-DANGER_FB = ("flash", "flashall", "update", "erase", "format", "oem", "flashing", "boot", "set_active", "wipe", "-w")
+DANGER_FB = ("flash", "flashall", "update", "erase", "format", "oem", "flashing", "boot", "set_active", "wipe", "-w", "--set-active",
+             "wipe-super", "gsi", "create-logical-partition", "delete-logical-partition", "resize-logical-partition", "snapshot-update")
 
 
 def split_args(cmd):
@@ -941,8 +951,9 @@ def split_args(cmd):
 
 # Terminal "adb ..." commands: run as typed, on the selected phone unless the command is about adb itself
 NO_SERIAL = ("devices", "connect", "disconnect", "pair", "start-server", "kill-server", "version", "help", "mdns", "keygen")
-ADB_DANGER = ("uninstall", "sideload", "reboot", "remount", "root", "unroot", "disable-verity", "enable-verity", "tcpip", "usb", "emu")
-SHELL_DANGER = ("rm", "reboot", "wipe", "dd", "mkfs", "format", "uninstall", "factoryreset", "shutdown")  # words inside `adb shell ...`
+ADB_DANGER = ("uninstall", "sideload", "reboot", "remount", "root", "unroot", "disable-verity", "enable-verity", "tcpip", "usb", "emu", "cmd", "abb", "abb_exec", "restore")
+SHELL_DANGER = ("rm", "reboot", "wipe", "dd", "mkfs", "format", "uninstall", "factoryreset", "shutdown", "clear", "put", "delete", "setprop", "disable-user", "su",
+                "rmdir", "unlink", "shred", "truncate", "mv", "find", "kill", "killall", "stop", "sm", "vdc", "sh", "eval", "base64", "mkfs.ext4")  # words inside `adb shell ...`
 # shortcut: only a bare `adb shell` is refused as interactive (no tty here); `adb shell su` or `adb shell sh` would hang until the 120 s limit
 
 
@@ -954,10 +965,28 @@ def adb_sub(args):
     return args[i] if i < len(args) else ""
 
 
+def fb_dangerous(cmd):
+    """True if a fastboot command line has a risky word ("--set-active=a" counts as "--set-active")."""
+    try:
+        words = split_args(cmd)  # what fastboot really gets: quotes are gone
+    except ValueError:
+        return True
+    return any(w.lower().split("=")[0].split(":")[0] in DANGER_FB for w in words)
+
+
+def shell_dangerous(cmd):
+    # shortcut: a word list, not an allowlist: ${IFS}, variables and encoded payloads still pass; it also asks on harmless uses of the words (grep put), tighten if users complain
+    """True if a phone shell command line has a risky word anywhere (also inside quotes, after ; & |)."""
+    low = re.sub(r"[\\'\"]", "", cmd.lower())  # r""m and r\m are rm
+    return any(w in SHELL_DANGER for w in re.split(r"[^\w.-]+", low)) or any(w in low for w in ("factory_reset", "master_clear", "wipe_data"))
+
+
 def adb_dangerous(args):
     """True if an `adb ...` command can change or erase the phone: a risky sub-command or risky word after shell / exec-out."""
     sub = adb_sub(args)
-    return sub in ADB_DANGER or sub in ("shell", "exec-out") and any(a in SHELL_DANGER for a in args[args.index(sub) + 1:])
+    if sub.startswith("wait-for"):  # `adb wait-for-device shell rm ...`
+        return adb_dangerous(args[args.index(sub) + 1:])
+    return sub in ADB_DANGER or sub in ("shell", "exec-out") and shell_dangerous(" ".join(args[args.index(sub) + 1:]))
 
 
 def adb_args(serial, cmd):
@@ -1030,7 +1059,7 @@ def app_name(pkg):
     return parts[-1].replace("_", " ").capitalize() if parts else pkg
 
 
-ADDR_RE = re.compile(r"^[\w.-]+(:\d{1,5})?$")
+ADDR_RE = re.compile(r"\w[\w.-]*(:\d{1,5})?\Z", re.A)
 
 
 def connect(addr):
@@ -1103,8 +1132,19 @@ def run_setup(version=VERSION):
     url = f"https://github.com/{REPO}/releases/download/v{version}/adb-manager-setup.exe"
     path = os.path.join(data_dir(), "update-cache", "adb-manager-setup.exe")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with updater._open(url, timeout=300) as r, open(path, "wb") as f:  # _open: only GitHub hosts, https
-        shutil.copyfileobj(r, f)
+    try:
+        with updater._open(url + ".sha256", timeout=30) as r:  # _open: only GitHub hosts, https
+            want = r.read(200).decode("ascii", "replace").strip()
+    except urllib.error.HTTPError:  # releases before this check have no .sha256
+        raise ValueError(t("upd.badsum")) from None
+    h = hashlib.sha256()
+    with updater._open(url, timeout=300) as r, open(path, "wb") as f:
+        for b in iter(lambda: r.read(1 << 20), b""):
+            h.update(b)
+            f.write(b)
+    if not re.fullmatch("[0-9a-f]{64}", want) or h.hexdigest() != want:
+        os.remove(path)
+        raise ValueError(t("upd.badsum"))
     subprocess.Popen([path, "/DIR=" + base_dir()], close_fds=True)
     log(t("parts.log", v=version))
 
@@ -1116,8 +1156,10 @@ def download_update(url):
         webbrowser.open(f"https://github.com/{REPO}/releases/latest")
         return False
     new = os.path.splitext(exe)[0] + ".new.exe"
-    req = urllib.request.Request(url, headers={"User-Agent": "adb-manager"})
-    with urllib.request.urlopen(req, timeout=120) as r, open(new, "wb") as f:
+    if not urllib.parse.urlsplit(url).path.startswith(f"/{REPO}/releases/download/"):
+        raise ValueError(t("upd.untrusted", u=url))
+    # shortcut: no manifest means no hash for this old release; only https and GitHub hosts are checked
+    with updater._open(url, timeout=120) as r, open(new, "wb") as f:
         shutil.copyfileobj(r, f)
     bat = os.path.join(os.path.dirname(exe), "adb-manager-update.bat")
     with open(bat, "w", encoding="utf-8") as f:

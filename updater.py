@@ -25,6 +25,10 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.8.1": {"ru": "• «Процессы»: названия и значки приложений, как в списке «Приложения»; пакет показан отдельным столбцом. Пользовательские и системные — отдельными группами.\n"
+                    "• Безопасность: проверка данных от телефона, подтверждение опасных команд в терминале, проверка установщика по SHA-256, закреплённые версии сборочных инструментов.",
+              "uz": "• «Процессы»: ilova nomlari va ikonkalari «Приложения» dagidek; paket alohida ustunda. Foydalanuvchi va tizim ilovalari alohida guruhlarda.\n"
+                    "• Xavfsizlik: telefondan kelgan ma'lumot tekshiriladi, terminalda xavfli buyruqlar tasdiqlanadi, o'rnatuvchi SHA-256 bilan tekshiriladi, build vositalari versiyasi qotirilgan."},
     "1.8.0": {"ru": "• Обычные приложения теперь удаляются полностью (с данными); системные по-прежнему скрываются и возвращаются через «Удалённые» → «Восстановить».\n"
                     "• «Подозрительные»: список приложений с причинами (не из магазина, служба специальных возможностей, чтение уведомлений, странное имя). Сами ничего не удаляются.\n"
                     "• «Процессы»: кнопка «Удалить». Кнопки действий и пресетов — вверху списка приложений, «Колонки» убраны (Версия и Состояние всегда видны).\n"
