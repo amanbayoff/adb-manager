@@ -471,8 +471,10 @@ class App:
         for i, (key, cmd, glyph) in enumerate((("reboot.title", self.reboot_menu, "↻"),
                                                ("apk.install", self.install, "⤓"), ("screenshot", self.screenshot, "◉"),
                                                ("tab.terminal", self.open_terminal, "›_"))):
-            self.btn(quick, f"{glyph}  {t(key)}", cmd, "Accent.TButton" if i == 0 else "TButton").grid(
-                row=1 + i // 2, column=i % 2, sticky="ew", padx=(0, 4) if i % 2 == 0 else 0, pady=2)
+            b = self.btn(quick, f"{glyph}  {t(key)}", cmd, "Accent.TButton" if i == 0 else "TButton")
+            b.grid(row=1 + i // 2, column=i % 2, sticky="ew", padx=(0, 4) if i % 2 == 0 else 0, pady=2)
+            if i == 0:
+                self.reboot_btn = b  # the mode menu opens right under it
             quick.columnconfigure(i % 2, weight=1, uniform="q")
         rec = ui.Card(pg, padding=(12, 8))
         rec.pack(fill="both", expand=True, pady=(8, 0))
@@ -2236,16 +2238,17 @@ class App:
         self.task(lambda: core.battery_details(s), done, busy=t("bat.title"))
 
     def reboot_menu(self):
-        """Overview "Reboot": pick Normal / Recovery / Bootloader, then the usual confirmation."""
+        """Overview "Reboot": a menu right under the button (Normal / Recovery / Bootloader), then the usual confirmation."""
         if not self.need_serial():
             return
-        w, f = self.modal(t("reboot.title"))
-        ttk.Label(f, text=t("reboot.choose")).pack(anchor="w", pady=(0, 8))
+        b = self.reboot_btn
+        m = tk.Menu(self.root, tearoff=0, bg=self.c["card"], fg=self.c["fg"], activebackground=self.c["acc"],
+                    activeforeground=WHITE, relief="flat", borderwidth=1)
         for mode in ("", "recovery", "bootloader"):
             text = t("reboot." + (mode or "normal"))
-            self.btn(f, text, lambda m=mode, x=text: (w.destroy(), self.reboot(m, x)),
-                     "Accent.TButton" if not mode else "TButton").pack(fill="x", pady=2)
-        self.btn(f, t("cancel"), w.destroy).pack(fill="x", pady=(8, 0))
+            m.add_command(label=text, command=lambda m=mode, x=text: self.reboot(m, x))
+        self.reboot_popup = m
+        m.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
 
     def reboot(self, mode, text):
         s = self.need_serial()

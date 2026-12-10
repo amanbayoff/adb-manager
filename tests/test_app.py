@@ -483,20 +483,22 @@ def test_overview_battery_details_window(gui):
     assert "Неизвестно" in text  # what the fake phone does not give
 
 
-def test_overview_reboot_opens_mode_menu(gui):
+def test_overview_reboot_opens_menu_under_button(gui, monkeypatch):
     t = gui.t
+    seen = []
+    monkeypatch.setattr(tk.Menu, "tk_popup", lambda self, x, y: seen.append((x, y)))
     t["answers"][:] = [True]
+    tops = lambda: [w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel)]
+    before = len(tops())
     gui.reboot_menu()
-    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Перезагрузка")
-    btns = {b.cget("text"): b for b in walk(win) if b.winfo_class() == "TButton"}
-    assert set(btns) == {"Обычная", "Recovery", "Bootloader", "Отмена"}
-    btns["Recovery"].invoke()  # closes the menu, asks, reboots into recovery
+    b = gui.reboot_btn
+    assert seen == [(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())]  # under the button, no extra window
+    assert len(tops()) == before
+    m = gui.reboot_popup
+    assert [m.entrycget(i, "label") for i in range(3)] == ["Обычная", "Recovery", "Bootloader"]
+    m.invoke(1)  # asks, then reboots into recovery
     pump(gui)
-    assert not win.winfo_exists() and ["-s", "S", "reboot", "recovery"] in t["calls"]
-    gui.reboot_menu()
-    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Перезагрузка")
-    next(b for b in walk(win) if b.winfo_class() == "TButton" and b.cget("text") == "Отмена").invoke()
-    assert not win.winfo_exists()
+    assert ["-s", "S", "reboot", "recovery"] in t["calls"]
 
 
 def test_tools_reboot_confirm_and_keys(gui):

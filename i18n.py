@@ -240,7 +240,6 @@ T = {
     "reboot.normal": ("Обычная", "Oddiy"),
     "reboot.recovery": ("Recovery", "Recovery"),
     "reboot.bootloader": ("Bootloader", "Bootloader"),
-    "reboot.choose": ("Выберите режим перезагрузки:", "Qayta yuklash rejimini tanlang:"),
     "reboot.title": ("Перезагрузка", "Qayta yuklash"),
     "reboot.ask": ("Перезагрузить телефон ({mode})?\n\nНесохранённые данные на телефоне могут пропасть. Связь прервётся.",
                    "Telefon qayta yuklansinmi ({mode})?\n\nTelefondagi saqlanmagan ma'lumotlar yo'qolishi mumkin. "
