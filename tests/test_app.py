@@ -1691,12 +1691,8 @@ def test_apps_columns_legend_colors_and_stripes(gui):
     pump(gui)
     gui.root.geometry("920x640")
     pump(gui)
-    assert list(gui.tree["displaycolumns"]) == ["chk", "name", "pkg", "size", "act"]  # version and state: only on request
-    gui.set_app_cols(["ver", "state"])
-    pump(gui)
     assert list(gui.tree["displaycolumns"]) == ["chk", "name", "pkg", "ver", "size", "state", "act"]
-    assert json.load(open(app.SETTINGS))["app_cols"] == ["ver", "state"]
-    gui.set_app_cols([])
+    assert not hasattr(gui, "cols_menu")  # the "Columns" button is gone
     assert "sysapp" in gui.tree.item("com.vendor.bloat", "tags") and "crit" in gui.tree.item("com.android.systemui", "tags")
     assert not {"sysapp", "crit", "off"} & set(gui.tree.item("com.user.app", "tags"))
     assert "odd" in gui.tree.item(gui.tree.get_children()[1], "tags") and "odd" not in gui.tree.item(gui.tree.get_children()[0], "tags")
@@ -1734,6 +1730,14 @@ def test_process_manager(gui, monkeypatch):
     n = len(t["calls"])
     gui.stop_procs()
     assert "ВНИМАНИЕ" in t["asks"][-1] and len(t["calls"]) == n
+    gui.ptree.selection_set("2000")  # "Удалить" in the process list: a normal app goes for good (no --user 0)
+    pump(gui)
+    assert gui.del_btn.instate(["!disabled"])
+    t["table"]["-s S shell pm list packages -s -u"] = (True, "package:com.android.systemui")
+    t["answers"][:] = [True]
+    gui.uninstall_procs()
+    pump(gui)
+    assert ["-s", "S", "shell", "pm", "uninstall", "com.user.app"] in t["calls"]
     gui.q.set("SERVER")  # Ctrl+K search filters the process list here
     assert gui.page == "apps" and gui.ptree.get_children("#sys") == ("900",) and not gui.ptree.get_children("#user")
     gui.q.set("")
