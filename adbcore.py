@@ -17,7 +17,7 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.8.0"
+VERSION = "1.8.1"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

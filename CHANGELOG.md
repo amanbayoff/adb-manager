@@ -3,6 +3,10 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+
+## [1.8.1] - 2026-12-10
+### Tuzatildi
+- "Процессы": ilova nomlari va ikonkalari "Приложения" bilan bir xil (helper'dan), paket alohida ustunda; Пользовательские / Системные guruhlari saqlandi.
 ### Tuzatildi (xavfsizlik)
 - Telefondan kelgan paket nomlari tekshiriladi (`_pm`, `backup`): dushman telefon zaxira faylini kompyuterdagi boshqa papkaga yoza olmaydi; APK fayl nomida yo'l qismlari rad etiladi.
 - Terminal "shell" rejimi endi xavfli buyruqlarda (`rm`, `pm clear`, `settings put`, fabrik reset...) tasdiq so'raydi; tekshiruv qo'shtirnoq ichidagi, `;`/`|` bilan ulangan so'zlarni, `wait-for-device shell ...`, `cmd`, `abb`, `restore`ni ham ushlaydi. Fastboot: `"flash"`, `erase:`, `--set-active=a`, `wipe-super`, `gsi` va boshqalar.

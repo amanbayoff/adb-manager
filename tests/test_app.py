@@ -1747,6 +1747,10 @@ def test_process_manager(gui, monkeypatch):
     next(b for b in gui.btns if b.cget("text") == "Обновить данные" and str(b.cget("command")).endswith("load_procs")).invoke()
     pump(gui)
     assert not gui.ptree.exists("2002")
+    gui.helper["S"] = ({"com.user.app": "Моё приложение"}, {})  # helper names, as in the Apps list
+    gui.fill_procs()
+    assert gui.ptree.item("2000", "text").startswith("Моё приложение") and gui.ptree.set("2000", "pkg") == "com.user.app"
+    assert gui.ptree.item("1", "text") == gui.ptree.set("1", "pkg") + gui.ptree.item("1", "text")  # native: raw name, no package
 
 
 def test_reload_apps_drops_cached_versions_and_sizes(gui):
