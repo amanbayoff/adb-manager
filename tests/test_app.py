@@ -196,6 +196,14 @@ def ask_log(monkeypatch, answer=True):
     return seen
 
 
+def test_normal_app_uninstalled_fully(gui):
+    gui.tree.selection_set("com.user.app")
+    gui.t["answers"][:] = [True]
+    gui.do("uninstall")
+    pump(gui)
+    assert ["-s", "S", "shell", "pm", "uninstall", "com.user.app"] in gui.t["calls"]
+
+
 def test_confirm_wording(gui, monkeypatch):
     seen = ask_log(monkeypatch, False)
     gui.tree.selection_set("com.user.app")
@@ -203,7 +211,7 @@ def test_confirm_wording(gui, monkeypatch):
     gui.do("disable")
     (t1, m1, _), (t2, m2, _) = seen
     assert "для пользователя" not in m1 + m2
-    assert m1.startswith("Удалить выбранные приложения (1)?") and "«Восстановить»" in m1 and "«Включить»" not in m1
+    assert m1.startswith("Удалить выбранные приложения (1)?") and "полностью" in m1 and "«Восстановить»" not in m1 and "«Включить»" not in m1
     assert m2.startswith("Отключить выбранные приложения (1)?") and "«Включить»" in m2 and "Восстановить" not in m2
     seen.clear()
     gui.kindv.set("all")
@@ -219,7 +227,7 @@ def test_confirm_wording(gui, monkeypatch):
 def test_action_failure_dialog_and_device_gone(gui, monkeypatch):
     ask_log(monkeypatch)
     t = gui.t
-    t["table"]["-s S shell pm uninstall -k --user 0 com.user.app"] = (True, "Failure [DELETE_FAILED_USER_RESTRICTED]")
+    t["table"]["-s S shell pm uninstall com.user.app"] = (True, "Failure [DELETE_FAILED_USER_RESTRICTED]")
     gui.tree.selection_set("com.user.app")
     gui.do("uninstall")
     pump(gui)
@@ -227,7 +235,7 @@ def test_action_failure_dialog_and_device_gone(gui, monkeypatch):
     assert kind == "error" and "DELETE_FAILED_USER_RESTRICTED" in msg and "Не удалось: 1." in msg
     assert "ОШИБКА: Failure [DELETE_FAILED_USER_RESTRICTED]" in gui.logbox.get("1.0", "end")
     # phone unplugged: error dialog, then the device list is refreshed
-    t["table"]["-s S shell pm uninstall -k --user 0 com.user.app"] = (False, "adb: device 'S' not found")
+    t["table"]["-s S shell pm uninstall com.user.app"] = (False, "adb: device 'S' not found")
     t["table"]["devices -l"] = (True, "List of devices attached\n\n")
     gui.tree.selection_set("com.user.app")
     gui.do("uninstall")
@@ -475,20 +483,22 @@ def test_overview_battery_details_window(gui):
     assert "Неизвестно" in text  # what the fake phone does not give
 
 
-def test_overview_reboot_opens_mode_menu(gui):
+def test_overview_reboot_opens_menu_under_button(gui, monkeypatch):
     t = gui.t
+    seen = []
+    monkeypatch.setattr(tk.Menu, "tk_popup", lambda self, x, y: seen.append((x, y)))
     t["answers"][:] = [True]
+    tops = lambda: [w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel)]
+    before = len(tops())
     gui.reboot_menu()
-    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Перезагрузка")
-    btns = {b.cget("text"): b for b in walk(win) if b.winfo_class() == "TButton"}
-    assert set(btns) == {"Обычная", "Recovery", "Bootloader", "Отмена"}
-    btns["Recovery"].invoke()  # closes the menu, asks, reboots into recovery
+    b = gui.reboot_btn
+    assert seen == [(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())]  # under the button, no extra window
+    assert len(tops()) == before
+    m = gui.reboot_popup
+    assert [m.entrycget(i, "label") for i in range(3)] == ["Обычная", "Recovery", "Bootloader"]
+    m.invoke(1)  # asks, then reboots into recovery
     pump(gui)
-    assert not win.winfo_exists() and ["-s", "S", "reboot", "recovery"] in t["calls"]
-    gui.reboot_menu()
-    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Перезагрузка")
-    next(b for b in walk(win) if b.winfo_class() == "TButton" and b.cget("text") == "Отмена").invoke()
-    assert not win.winfo_exists()
+    assert ["-s", "S", "reboot", "recovery"] in t["calls"]
 
 
 def test_tools_reboot_confirm_and_keys(gui):
@@ -1683,12 +1693,8 @@ def test_apps_columns_legend_colors_and_stripes(gui):
     pump(gui)
     gui.root.geometry("920x640")
     pump(gui)
-    assert list(gui.tree["displaycolumns"]) == ["chk", "name", "pkg", "size", "act"]  # version and state: only on request
-    gui.set_app_cols(["ver", "state"])
-    pump(gui)
     assert list(gui.tree["displaycolumns"]) == ["chk", "name", "pkg", "ver", "size", "state", "act"]
-    assert json.load(open(app.SETTINGS))["app_cols"] == ["ver", "state"]
-    gui.set_app_cols([])
+    assert not hasattr(gui, "cols_menu")  # the "Columns" button is gone
     assert "sysapp" in gui.tree.item("com.vendor.bloat", "tags") and "crit" in gui.tree.item("com.android.systemui", "tags")
     assert not {"sysapp", "crit", "off"} & set(gui.tree.item("com.user.app", "tags"))
     assert "odd" in gui.tree.item(gui.tree.get_children()[1], "tags") and "odd" not in gui.tree.item(gui.tree.get_children()[0], "tags")
@@ -1726,6 +1732,14 @@ def test_process_manager(gui, monkeypatch):
     n = len(t["calls"])
     gui.stop_procs()
     assert "ВНИМАНИЕ" in t["asks"][-1] and len(t["calls"]) == n
+    gui.ptree.selection_set("2000")  # "Удалить" in the process list: a normal app goes for good (no --user 0)
+    pump(gui)
+    assert gui.del_btn.instate(["!disabled"])
+    t["table"]["-s S shell pm list packages -s -u"] = (True, "package:com.android.systemui")
+    t["answers"][:] = [True]
+    gui.uninstall_procs()
+    pump(gui)
+    assert ["-s", "S", "shell", "pm", "uninstall", "com.user.app"] in t["calls"]
     gui.q.set("SERVER")  # Ctrl+K search filters the process list here
     assert gui.page == "apps" and gui.ptree.get_children("#sys") == ("900",) and not gui.ptree.get_children("#user")
     gui.q.set("")
@@ -2119,3 +2133,15 @@ def test_recent_empty_state_hides_after_first_action(gui):
     assert gui.recent_empty.winfo_manager() == "place"
     gui.add_recent("2026-12-09 21:06:03  Разблокировать экран: OK")
     assert gui.recent_empty.winfo_manager() == ""
+
+
+def test_suspects_window_deletes_for_good(gui):
+    t = gui.t
+    t["table"]["-s S shell pm list packages -3 -i"] = (True, "package:com.user.app  installer=null")
+    gui.suspects()
+    pump(gui)
+    tree = next(w for w in gui.root.winfo_children()[-1].winfo_children()[0].winfo_children() if w.winfo_class() == "Treeview")
+    assert tree.get_children() == ("com.user.app",) and "не из магазина" in tree.set("com.user.app", "why")
+    tree.event_generate("<Button-1>", x=5, y=tree.bbox("com.user.app")[1] + 3)
+    pump(gui)
+    assert tree.set("com.user.app", "chk") == "☑"

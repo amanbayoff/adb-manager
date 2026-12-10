@@ -25,6 +25,14 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.8.0": {"ru": "• Обычные приложения теперь удаляются полностью (с данными); системные по-прежнему скрываются и возвращаются через «Удалённые» → «Восстановить».\n"
+                    "• «Подозрительные»: список приложений с причинами (не из магазина, служба специальных возможностей, чтение уведомлений, странное имя). Сами ничего не удаляются.\n"
+                    "• «Процессы»: кнопка «Удалить». Кнопки действий и пресетов — вверху списка приложений, «Колонки» убраны (Версия и Состояние всегда видны).\n"
+                    "• «Перезагрузка» — меню под кнопкой. Исправлена ошибка «Подробнее» о батарее.",
+              "uz": "• Oddiy ilovalar endi to'liq (ma'lumoti bilan) o'chadi; tizim ilovalari avvalgidek yashiriladi va «Удалённые» → «Восстановить» orqali qaytadi.\n"
+                    "• «Подозрительные»: sabablari bilan ilovalar ro'yxati (do'kondan emas, maxsus imkoniyatlar xizmati, bildirishnomalarni o'qish, g'alati nom). O'zi hech narsa o'chirmaydi.\n"
+                    "• «Процессы»: «Удалить» tugmasi. Amal va preset tugmalari ro'yxat tepasida, «Колонки» olib tashlandi (Версия va Состояние doim ko'rinadi).\n"
+                    "• «Перезагрузка» tugma tagidagi menyu. Batareya «Подробнее» xatosi tuzatildi."},
     "1.7.0": {"ru": "• Wi‑Fi: кнопка «Сопряжение» (adb pair, Android 11+: IP:порт и код с телефона).\n"
                     "• Кнопка «Перезапустить adb» для зависшего состояния «не в сети».",
               "uz": "• Wi‑Fi: «Juftlash» tugmasi (adb pair, Android 11+: telefondagi IP:port va kod).\n"

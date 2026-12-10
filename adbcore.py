@@ -16,7 +16,7 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -137,8 +137,9 @@ def _act(serial, *cmd, timeout=120):
     return ok and not FAIL_RE.search(out), out
 
 
-def uninstall(serial, pkg):
-    return _act(serial, "shell", "pm", "uninstall", "-k", "--user", "0", pkg)
+def uninstall(serial, pkg, full=False):
+    """full: a normal app, removed with its data for every user. Otherwise (system app) only hidden for user 0 (-k)."""
+    return _act(serial, "shell", "pm", "uninstall", *(() if full else ("-k", "--user", "0")), pkg)
 
 
 def restore(serial, pkg):
@@ -329,7 +330,7 @@ BAT_UEVENT = {"cycles": ("POWER_SUPPLY_CYCLE_COUNT", "POWER_SUPPLY_BATT_CYCLE", 
 BAT_DUMP = {"cycles": ("battery_cycle", "batt_cycle", "cycle_count", "cycle count", "cycles"),
             "asoh": ("mSavedBatteryAsoc", "batt_asoc", "asoc")}
 BAT_CMD = "dumpsys battery; echo ===; cat " + BAT_DIR + "uevent 2>/dev/null; for n in " + " ".join(n for v in BAT_NODES.values() for n in v) + \
-          "; do v=$(cat " + BAT_DIR + "$n 2>/dev/null); [ -n \"$v\" ] && echo \"$n=$v\"; done"
+          "; do v=$(cat " + BAT_DIR + "$n 2>/dev/null); [ -n \"$v\" ] && echo \"$n=$v\"; done; true"  # last empty node must not make the exit code non-zero ("Ошибка ADB")
 
 
 def battery_details(serial):
@@ -452,6 +453,42 @@ def debloat(serial, level):
     """[(pkg, level)] for levels 1..level: installed, enabled and not protected on this phone."""
     on, extra = _pm(serial, "-e"), home_and_ime(serial)
     return [(p, i + 1) for i, lst in enumerate(DEBLOAT[:level]) for p in lst if p in on and not protected(p, extra)]
+
+
+# --- suspicious apps: a hint list for the owner, never removed automatically ---
+STORES = {"com.android.vending", "com.sec.android.app.samsungapps", "com.xiaomi.mipicks", "com.xiaomi.market",
+          "com.huawei.appmarket", "com.heytap.market", "com.amazon.venezia", "org.fdroid.fdroid", "com.aurora.store"}
+INSTALLER_RE = re.compile(r"^package:(\S+)\s+installer=(\S+)", re.M)
+
+
+def _enabled_services(serial, key):
+    """Packages with an enabled accessibility service / notification listener (settings secure <key>)."""
+    ok, out = run(["-s", serial, "shell", "settings", "get", "secure", key], timeout=15)
+    return {x.split("/")[0] for x in out.strip().split(":") if "/" in x} if ok else set()
+
+
+def odd_name(pkg):
+    """shortcut: only the last name part is judged (random-looking or digit-heavy), tune on real phones."""
+    last = pkg.split(".")[-1].lower()
+    return "." not in pkg or (len(last) >= 8 and (not re.search("[aeiouy]", last) or sum(c.isdigit() for c in last) >= len(last) / 3))
+
+
+def suspicious(serial):
+    """[(pkg, [reason keys])] of normal (non-system) apps, most reasons first. Hints only: antivirus it is not.
+    shortcut: the `package:X  installer=Y` line format of `pm list packages -i` is not checked on a real phone (adb.md only says "-i: See the installer"), check it on real phones and vendors"""
+    ok, out = run(["-s", serial, "shell", "pm", "list", "packages", "-3", "-i"])
+    if not ok:
+        raise RuntimeError(t("core.adb", e=short(out)))
+    acc, nl = (_enabled_services(serial, k) for k in ("enabled_accessibility_services", "enabled_notification_listeners"))
+    res = []
+    for pkg, inst in INSTALLER_RE.findall(out):
+        if pkg == HELPER:
+            continue
+        why = (["ssusp.store"] if inst not in STORES else []) + (["ssusp.acc"] if pkg in acc else []) + (
+            ["ssusp.nl"] if pkg in nl else []) + (["ssusp.name"] if odd_name(pkg) else [])
+        if why:
+            res.append((pkg, why))
+    return sorted(res, key=lambda r: (-len(r[1]), r[0]))
 
 
 # --- app cache (external only: the internal one needs root) ---

@@ -3,7 +3,15 @@
 Uzoq ish shu yerda bosqichma-bosqich yoziladi. Yangi sessiya avval shu faylni o'qiydi va birinchi bajarilmagan qadamdan davom etadi.
 Har bir qadamdan keyin yangilanadi va commit qilinadi. To'xtab qolsa, sababi "To'xtash" bo'limiga yoziladi.
 
-## Oxirgi ish: v1.7.0 (2026-12-09)
+## Oxirgi ish: v1.8.0 (2026-12-10)
+Branch `claude/peaceful-cray-u1ny8l` (boshqa branch'ga push ruxsati yo'q), bitta PR.
+- [x] A. To'liq o'chirish (oddiy: `pm uninstall`, tizim: `-k --user 0`). B. Interfeys (tugmalar tepada, "Колонки" yo'q, Процессы → Удалить). C. Подозрительные. Reboot menyusi. Batareya `; true`.
+- [x] Tekshiruv: 303 test o'tdi; tizim/oddiy ajratish (ro'yxat, Процессы, Подозрительные, presetlar) va critical himoya kodda ko'rib chiqildi.
+- [x] README, CHANGELOG, VERSION 1.8.0, WHATS_NEW.
+- Sinalmagan: haqiqiy telefon, Windows ko'rinishi, `pm uninstall` Samsung/Xiaomi'da, `installer=` formati va shubhali evristika.
+- Qarz: `suspicious()` formati va `odd_name` evristikasi (`shortcut:`).
+
+## Oldingi ish: v1.7.0 (2026-12-09)
 ADB-docs bo'yicha tekshiruv: mavjud buyruqlar hujjatga mos; yetishmagani qo'shildi: `adb pair`, adb qayta ishga tushirish. 298 test. Sinalmagan: haqiqiy telefonda pair.
 
 ## Oldingi ish: v1.5.0 — CHIQDI (2026-12-09)

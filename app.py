@@ -50,7 +50,7 @@ QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
 ICON_RETRY = 30  # s: pause before a phone without helper result is asked again
 PIC, ICON = 110, 48  # px: device picture on the overview, app icon in the list (helper icons are 96 px: shrunk by 2)
-OPT_COLS = ("ver", "state")  # app list columns the user can add (shown: cfg "app_cols")
+OPT_COLS = ("ver", "state")  # dropped first when the window is narrow
 POLL = 2000  # ms between background "adb devices" checks (auto-detect); 0 = off
 ICON_WAIT = 60  # s the "collecting icons" overlay stays at most
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
@@ -471,8 +471,10 @@ class App:
         for i, (key, cmd, glyph) in enumerate((("reboot.title", self.reboot_menu, "↻"),
                                                ("apk.install", self.install, "⤓"), ("screenshot", self.screenshot, "◉"),
                                                ("tab.terminal", self.open_terminal, "›_"))):
-            self.btn(quick, f"{glyph}  {t(key)}", cmd, "Accent.TButton" if i == 0 else "TButton").grid(
-                row=1 + i // 2, column=i % 2, sticky="ew", padx=(0, 4) if i % 2 == 0 else 0, pady=2)
+            b = self.btn(quick, f"{glyph}  {t(key)}", cmd, "Accent.TButton" if i == 0 else "TButton")
+            b.grid(row=1 + i // 2, column=i % 2, sticky="ew", padx=(0, 4) if i % 2 == 0 else 0, pady=2)
+            if i == 0:
+                self.reboot_btn = b  # the mode menu opens right under it
             quick.columnconfigure(i % 2, weight=1, uniform="q")
         rec = ui.Card(pg, padding=(12, 8))
         rec.pack(fill="both", expand=True, pady=(8, 0))
@@ -813,13 +815,17 @@ class App:
         self.count.pack(side="left")
 
         self.legend(body, ("err", "leg.crit"), ("warn", "leg.sys"), ("fg", "leg.user"), ("dim", "leg.off"))
+        top = ttk.Frame(body)  # main actions and presets: on top, always in sight
+        top.pack(fill="x", before=bar2, pady=(6, 0))
+        tw = [self.btn(top, t("act." + key), lambda k=key: self.do(k), "Danger.TButton" if key == "uninstall" else "TButton")
+              for key in ACTIONS]
+        tw += [self.btn(top, t("preset.save"), self.save_preset), self.btn(top, t("preset.load"), self.load_preset)]
+        top.bind("<Configure>", lambda e: self.flow(top, tw, e.width, 4))
         acts = ttk.Frame(body)
         acts.pack(side="bottom", fill="x", pady=(3, 0))
-        ws = [self.btn(acts, t("act." + key), lambda k=key: self.do(k), "Danger.TButton" if key == "uninstall" else "TButton")
-              for key in ACTIONS]
         self.acache_btn = self.btn(acts, t("acache.btn"), self.clear_app_cache)
-        ws += [self.btn(acts, t("cols.btn"), self.cols_menu), self.acache_btn, self.btn(acts, t("reload"), self.reload_apps), self.btn(acts, t("wiz.btn"), self.wizard),
-               self.btn(acts, t("preset.save"), self.save_preset), self.btn(acts, t("preset.load"), self.load_preset)]
+        ws = [self.acache_btn, self.btn(acts, t("reload"), self.reload_apps), self.btn(acts, t("wiz.btn"), self.wizard),
+              self.btn(acts, t("ssusp.btn"), self.suspects)]
         acts.bind("<Configure>", lambda e: self.flow(acts, ws, e.width, 4))
 
         mid = ttk.Frame(body, padding=(0, 4, 0, 0))
@@ -862,10 +868,8 @@ class App:
             self.show_procs()
 
     def fit_cols(self):
-        """Version and State show only when chosen ("Columns"); a narrow window drops them first, then Size,
-        so Name and Package keep room and the scrollbar stays in view."""
-        chosen = {c for c in self.cfg.get("app_cols") or () if c in OPT_COLS}
-        base = [c for c in ("chk", "name", "pkg", "ver", "size", "state", "act") if c not in OPT_COLS or c in chosen]
+        """A narrow window drops Version and State first, then Size, so Name and Package keep room and the scrollbar stays in view."""
+        base = ["chk", "name", "pkg", "ver", "size", "state", "act"]
         w = self.tree.winfo_width() - self.tree.column("#0", "width")
         for hide in ((), OPT_COLS, (*OPT_COLS, "size")):
             if w >= 2 * 70 + sum(self.tree.column(c, "width") for c in base if c not in hide and c not in ("name", "pkg")) + 16:
@@ -873,23 +877,6 @@ class App:
         show = [c for c in base if c not in hide]
         if list(self.tree["displaycolumns"]) != show and w > 1:  # w is 1 before the first layout
             self.tree.configure(displaycolumns=show)
-
-    def cols_menu(self):
-        """"Columns": tick Version / State to add them to the app list (saved)."""
-        m = tk.Menu(self.root, tearoff=0, bg=self.c["card"], fg=self.c["fg"], activebackground=self.c["acc"],
-                    activeforeground=WHITE, relief="flat", borderwidth=1)
-        chosen = set(self.cfg.get("app_cols") or ())
-        self.col_vars = {c: tk.BooleanVar(master=self.root, value=c in chosen) for c in OPT_COLS}
-
-        for c in OPT_COLS:
-            m.add_checkbutton(label=t("col." + c), variable=self.col_vars[c],
-                              command=lambda: self.set_app_cols([c for c in OPT_COLS if self.col_vars[c].get()]))
-        m.tk_popup(self.root.winfo_pointerx(), self.root.winfo_pointery())
-
-    def set_app_cols(self, cols):
-        self.cfg["app_cols"] = cols
-        self.save_cfg()
-        self.fit_cols()
 
     def legend(self, parent, *items):
         """Short colour key under a list: coloured dot + a few words per colour (wraps in a narrow window)."""
@@ -1636,15 +1623,22 @@ class App:
         self.on_select()
 
     # --- actions ---
-    def do(self, key):
+    def do(self, key, pkgs=None, system=None):
         s = self.need_serial()
-        pkgs = s and self.selected()
+        pkgs = pkgs or (s and self.selected())
         if not pkgs:
             return
         title, fn = t("title." + key), ACTIONS[key]
+        system = system if system is not None else {p["name"] for p in self.pkgs if p["system"]}
+        if key == "uninstall":  # normal apps go for good, system ones are only hidden for user 0
+            fn = lambda s, p: core.uninstall(s, p, full=p not in system)
         crit_any = any(core.is_critical(p) for p in pkgs)
         if key in CONFIRM and (crit_any or not self.cfg.get("quiet")):  # quiet mode still warns on critical
             ask, undo = t("confirm." + key, n=len(pkgs)), t("undo." + key)
+            if key == "uninstall":
+                sysn = [p for p in pkgs if p in system]
+                undo = (t("undo.full") if len(sysn) < len(pkgs) else "") + (
+                    ("\n\n" if len(sysn) < len(pkgs) else "") + undo if sysn else "")
             nm = {p: f"{core.app_name(p)} ({p})" for p in pkgs}
             lst = "\n".join(nm[p] for p in pkgs[:15]) + (t("more", n=len(pkgs) - 15) if len(pkgs) > 15 else "")
             crit = [p for p in pkgs if core.is_critical(p)]
@@ -1666,7 +1660,11 @@ class App:
                 fails += [] if ok else [(p, out)]
             core.log(t("log.summary", title=title, ok=len(pkgs) - len(fails), n=len(pkgs)))
             return fails
-        self.task(work, lambda fails: self.report(title, fails), busy=title)
+        def done(fails):
+            self.report(title, fails)
+            if self.apps_mode == "procs":  # deleted apps must leave the process list too
+                self.load_procs()
+        self.task(work, done, busy=title)
 
     def install(self):
         s = self.need_serial()
@@ -1732,6 +1730,7 @@ class App:
         self.acache_btn.state(["!disabled" if self.tree.selection() else "disabled"])
         stop = [p for p in self.sel_procs() if self.proc_kind(p) in ("sys", "user")]
         self.stop_btn.state(["!disabled" if stop else "disabled"])
+        self.del_btn.state(["!disabled" if stop else "disabled"])
 
     def reload_apps(self):
         """"Refresh data": the list now, versions and sizes read again."""
@@ -1820,6 +1819,56 @@ class App:
         self.task(work, done, busy=title)
 
     # --- unwanted apps wizard ---
+    def suspects(self):
+        """Window with apps that look suspicious (reasons shown); the chosen ones are deleted for good."""
+        s = self.need_serial()
+        if not s:
+            return
+        w, f = self.modal(t("ssusp.title"))
+        w.geometry("640x420")
+        w.minsize(480, 320)
+        marks, found = set(), []
+        self.para(f, t("ssusp.help"), "Dim.TLabel", side="top", pady=(0, 6))
+        bar = ttk.Frame(f)
+        bar.pack(side="bottom", fill="x", pady=(8, 0))
+        count = ttk.Label(bar, text="", style="Dim.TLabel")
+        count.pack(side="left")
+        tree = ttk.Treeview(f, columns=("chk", "name", "why"), show="headings", selectmode="none")
+        for col, key, wd in (("chk", "", 30), ("name", "col.name", 200), ("why", "ssusp.why", 300)):
+            tree.heading(col, text=t(key) if key else "")
+            tree.column(col, width=wd, minwidth=30, stretch=col != "chk", anchor="center" if col == "chk" else "w")
+
+        def fill():
+            tree.delete(*tree.get_children())
+            for p, why in found:
+                tree.insert("", "end", iid=p, values=("☑" if p in marks else "☐", f"{core.app_name(p)} ({p})",
+                                                      ", ".join(t(k) for k in why)))
+            count.config(text=t("wiz.count", n=len(marks), total=len(found)) if found else t("ssusp.none"))
+
+        def go():
+            pkgs = [p for p, _ in found if p in marks]
+            if not pkgs:
+                return messagebox.showinfo(t("ssusp.title"), t("wiz.pick"), parent=w)
+            w.destroy()
+            self.do("uninstall", pkgs, system=set())  # normal apps only: asked, then removed for good
+
+        self.btn(bar, t("ssusp.go"), go, "Danger.TButton").pack(side="right")
+        self.btn(bar, t("close"), w.destroy).pack(side="right", padx=4)
+        tree.pack(fill="both", expand=True)
+
+        def toggle(e):
+            row = tree.identify_row(e.y)
+            if row:
+                marks.symmetric_difference_update({row})
+                fill()
+        tree.bind("<Button-1>", toggle)
+
+        def done(r):
+            if w.winfo_exists():
+                found[:] = r
+                fill()
+        self.task(lambda: core.suspicious(s), done, busy=t("ssusp.title"))
+
     def wizard(self):
         s = self.need_serial()
         if not s:
@@ -1839,6 +1888,7 @@ class App:
         go = self.btn(bar, t("wiz.go"), lambda: apply(), "Danger.TButton")
         go.pack(side="right")
         self.btn(bar, t("close"), w.destroy).pack(side="right", padx=4)
+        self.btn(bar, t("ssusp.btn"), lambda: (w.destroy(), self.suspects())).pack(side="right")
         count = ttk.Label(bar, text="", style="Dim.TLabel")
         count.pack(side="left")
         tree = ttk.Treeview(f, columns=("chk", "name", "pkg", "lvl"), show="headings", selectmode="none")
@@ -1970,7 +2020,9 @@ class App:
         bar.pack(side="bottom", fill="x")
         self.stop_btn = self.btn(bar, t("proc.stop"), self.stop_procs, "Danger.TButton")
         self.stop_btn.pack(side="left")
-        self.btn(bar, t("reload"), self.load_procs).pack(side="left", padx=4)
+        self.del_btn = self.btn(bar, t("act.uninstall"), self.uninstall_procs, "Danger.TButton")
+        self.del_btn.pack(side="left", padx=4)
+        self.btn(bar, t("reload"), self.load_procs).pack(side="left")
         self.proc_note = self.para(pg, t("proc.help"), "Dim.TLabel", side="bottom", pady=(4, 0))
         mid = ttk.Frame(pg)
         mid.pack(fill="both", expand=True)
@@ -2038,6 +2090,15 @@ class App:
         self.proc_note.config(text=t("proc.native") if kinds == {"native"} else t("proc.crit") if kinds == {"crit"}
                               else t("proc.help"))
         self.sel_buttons()
+
+    def uninstall_procs(self):
+        """Delete the apps behind the selected processes (same asks as in the app list: normal apps go for good)."""
+        s = self.need_serial()
+        sel = s and [p for p in self.sel_procs() if self.proc_kind(p) in ("sys", "user")]
+        if not sel:
+            return s and messagebox.showinfo("ADB Manager", t("proc.pick"))
+        pkgs = list(dict.fromkeys(p["pkg"] for p in sel))
+        self.task(lambda: core._pm(s, "-s", "-u"), lambda system: self.do("uninstall", pkgs, system), busy=t("tab.procs"))
 
     def stop_procs(self):
         s = self.need_serial()
@@ -2177,16 +2238,17 @@ class App:
         self.task(lambda: core.battery_details(s), done, busy=t("bat.title"))
 
     def reboot_menu(self):
-        """Overview "Reboot": pick Normal / Recovery / Bootloader, then the usual confirmation."""
+        """Overview "Reboot": a menu right under the button (Normal / Recovery / Bootloader), then the usual confirmation."""
         if not self.need_serial():
             return
-        w, f = self.modal(t("reboot.title"))
-        ttk.Label(f, text=t("reboot.choose")).pack(anchor="w", pady=(0, 8))
+        b = self.reboot_btn
+        m = tk.Menu(self.root, tearoff=0, bg=self.c["card"], fg=self.c["fg"], activebackground=self.c["acc"],
+                    activeforeground=WHITE, relief="flat", borderwidth=1)
         for mode in ("", "recovery", "bootloader"):
             text = t("reboot." + (mode or "normal"))
-            self.btn(f, text, lambda m=mode, x=text: (w.destroy(), self.reboot(m, x)),
-                     "Accent.TButton" if not mode else "TButton").pack(fill="x", pady=2)
-        self.btn(f, t("cancel"), w.destroy).pack(fill="x", pady=(8, 0))
+            m.add_command(label=text, command=lambda m=mode, x=text: self.reboot(m, x))
+        self.reboot_popup = m
+        m.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
 
     def reboot(self, mode, text):
         s = self.need_serial()

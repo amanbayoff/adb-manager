@@ -161,8 +161,11 @@ T = {
     "title.disable": ("Отключение", "Muzlatish"),
     "title.enable": ("Включение", "Yoqish"),
     "confirm.uninstall": ("Удалить выбранные приложения ({n})?", "Tanlangan ilovalar ({n}) o'chirilsinmi?"),
-    "undo.uninstall": ("Вернуть их можно так: вкладка «Удалённые», затем кнопка «Восстановить».",
-                       "Qaytarish: «O'chirilgan» vkladkasi, so'ng «Qaytarish» tugmasi."),
+    "undo.uninstall": ("Системные приложения не удаляются, а скрываются: вернуть их можно во вкладке «Удалённые» "
+                       "кнопкой «Восстановить».",
+                       "Tizim ilovalari o'chmaydi, yashiriladi: «O'chirilgan» vkladkasida «Qaytarish» tugmasi bilan qaytadi."),
+    "undo.full": ("Обычные приложения удаляются полностью, вместе с данными, и не восстанавливаются.",
+                  "Oddiy ilovalar ma'lumoti bilan to'liq o'chadi va qaytarilmaydi."),
     "confirm.disable": ("Отключить выбранные приложения ({n})?", "Tanlangan ilovalar ({n}) muzlatilsinmi?"),
     "undo.disable": ("Включить их обратно можно кнопкой «Включить».", "Qayta yoqish: «Yoqish» tugmasi."),
     "crit.mark": ("  ← ВАЖНОЕ", "  ← MUHIM"),
@@ -237,7 +240,6 @@ T = {
     "reboot.normal": ("Обычная", "Oddiy"),
     "reboot.recovery": ("Recovery", "Recovery"),
     "reboot.bootloader": ("Bootloader", "Bootloader"),
-    "reboot.choose": ("Выберите режим перезагрузки:", "Qayta yuklash rejimini tanlang:"),
     "reboot.title": ("Перезагрузка", "Qayta yuklash"),
     "reboot.ask": ("Перезагрузить телефон ({mode})?\n\nНесохранённые данные на телефоне могут пропасть. Связь прервётся.",
                    "Telefon qayta yuklansinmi ({mode})?\n\nTelefondagi saqlanmagan ma'lumotlar yo'qolishi mumkin. "
@@ -352,6 +354,19 @@ T = {
                     "sozlamalardagi qidiruv orqali toping."),
 
     # processes
+    "ssusp.btn": ("Подозрительные", "Shubhali ilovalar"),
+    "ssusp.title": ("Поиск подозрительных приложений", "Shubhali ilovalarni qidirish"),
+    "ssusp.help": ("Это только подсказки, не антивирус: приложение может быть безопасным. Ничего не удаляется само; "
+                   "отметьте нужные и нажмите «Удалить» (приложение удалится полностью).",
+                   "Bu faqat taxmin, antivirus emas: ilova xavfsiz bo'lishi mumkin. Hech narsa o'zi o'chmaydi; "
+                   "kerakligini belgilab «O'chirish» ni bosing (ilova to'liq o'chadi)."),
+    "ssusp.why": ("Причины", "Sabablari"),
+    "ssusp.store": ("не из магазина приложений", "do'kondan emas"),
+    "ssusp.acc": ("включена служба спецвозможностей", "maxsus imkoniyat xizmati yoqilgan"),
+    "ssusp.nl": ("читает уведомления", "bildirishnomalarni o'qiydi"),
+    "ssusp.name": ("странное имя пакета", "g'alati paket nomi"),
+    "ssusp.none": ("Подозрительных приложений не найдено.", "Shubhali ilova topilmadi."),
+    "ssusp.go": ("Удалить отмеченные", "Belgilanganlarni o'chirish"),
     "cols.btn": ("Колонки", "Ustunlar"),
     "leg.crit": ("Не удалять", "O'chirmang"),
     "leg.sys": ("Осторожно", "Ehtiyot bo'ling"),
