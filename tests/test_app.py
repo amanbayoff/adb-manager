@@ -196,6 +196,14 @@ def ask_log(monkeypatch, answer=True):
     return seen
 
 
+def test_normal_app_uninstalled_fully(gui):
+    gui.tree.selection_set("com.user.app")
+    gui.t["answers"][:] = [True]
+    gui.do("uninstall")
+    pump(gui)
+    assert ["-s", "S", "shell", "pm", "uninstall", "com.user.app"] in gui.t["calls"]
+
+
 def test_confirm_wording(gui, monkeypatch):
     seen = ask_log(monkeypatch, False)
     gui.tree.selection_set("com.user.app")
@@ -203,7 +211,7 @@ def test_confirm_wording(gui, monkeypatch):
     gui.do("disable")
     (t1, m1, _), (t2, m2, _) = seen
     assert "для пользователя" not in m1 + m2
-    assert m1.startswith("Удалить выбранные приложения (1)?") and "«Восстановить»" in m1 and "«Включить»" not in m1
+    assert m1.startswith("Удалить выбранные приложения (1)?") and "полностью" in m1 and "«Восстановить»" not in m1 and "«Включить»" not in m1
     assert m2.startswith("Отключить выбранные приложения (1)?") and "«Включить»" in m2 and "Восстановить" not in m2
     seen.clear()
     gui.kindv.set("all")
@@ -219,7 +227,7 @@ def test_confirm_wording(gui, monkeypatch):
 def test_action_failure_dialog_and_device_gone(gui, monkeypatch):
     ask_log(monkeypatch)
     t = gui.t
-    t["table"]["-s S shell pm uninstall -k --user 0 com.user.app"] = (True, "Failure [DELETE_FAILED_USER_RESTRICTED]")
+    t["table"]["-s S shell pm uninstall com.user.app"] = (True, "Failure [DELETE_FAILED_USER_RESTRICTED]")
     gui.tree.selection_set("com.user.app")
     gui.do("uninstall")
     pump(gui)
@@ -227,7 +235,7 @@ def test_action_failure_dialog_and_device_gone(gui, monkeypatch):
     assert kind == "error" and "DELETE_FAILED_USER_RESTRICTED" in msg and "Не удалось: 1." in msg
     assert "ОШИБКА: Failure [DELETE_FAILED_USER_RESTRICTED]" in gui.logbox.get("1.0", "end")
     # phone unplugged: error dialog, then the device list is refreshed
-    t["table"]["-s S shell pm uninstall -k --user 0 com.user.app"] = (False, "adb: device 'S' not found")
+    t["table"]["-s S shell pm uninstall com.user.app"] = (False, "adb: device 'S' not found")
     t["table"]["devices -l"] = (True, "List of devices attached\n\n")
     gui.tree.selection_set("com.user.app")
     gui.do("uninstall")

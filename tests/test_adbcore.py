@@ -65,6 +65,13 @@ def test_packages_flags(fake_run):
     assert not p["com.user.app"]["system"]
 
 
+def test_uninstall_full_for_normal_app(fake_run):
+    table, calls = fake_run
+    table["-s S shell pm uninstall com.x"] = (True, "Success")
+    assert core.uninstall("S", "com.x", full=True) == (True, "Success")  # no -k / --user: data goes too
+    assert calls[-1] == ["-s", "S", "shell", "pm", "uninstall", "com.x"]
+
+
 def test_uninstall_success_and_failure(fake_run):
     table, calls = fake_run
     cmd = "-s S shell pm uninstall -k --user 0 com.x"

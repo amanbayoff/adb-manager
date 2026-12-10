@@ -161,8 +161,11 @@ T = {
     "title.disable": ("Отключение", "Muzlatish"),
     "title.enable": ("Включение", "Yoqish"),
     "confirm.uninstall": ("Удалить выбранные приложения ({n})?", "Tanlangan ilovalar ({n}) o'chirilsinmi?"),
-    "undo.uninstall": ("Вернуть их можно так: вкладка «Удалённые», затем кнопка «Восстановить».",
-                       "Qaytarish: «O'chirilgan» vkladkasi, so'ng «Qaytarish» tugmasi."),
+    "undo.uninstall": ("Системные приложения не удаляются, а скрываются: вернуть их можно во вкладке «Удалённые» "
+                       "кнопкой «Восстановить».",
+                       "Tizim ilovalari o'chmaydi, yashiriladi: «O'chirilgan» vkladkasida «Qaytarish» tugmasi bilan qaytadi."),
+    "undo.full": ("Обычные приложения удаляются полностью, вместе с данными, и не восстанавливаются.",
+                  "Oddiy ilovalar ma'lumoti bilan to'liq o'chadi va qaytarilmaydi."),
     "confirm.disable": ("Отключить выбранные приложения ({n})?", "Tanlangan ilovalar ({n}) muzlatilsinmi?"),
     "undo.disable": ("Включить их обратно можно кнопкой «Включить».", "Qayta yoqish: «Yoqish» tugmasi."),
     "crit.mark": ("  ← ВАЖНОЕ", "  ← MUHIM"),

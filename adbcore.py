@@ -137,8 +137,9 @@ def _act(serial, *cmd, timeout=120):
     return ok and not FAIL_RE.search(out), out
 
 
-def uninstall(serial, pkg):
-    return _act(serial, "shell", "pm", "uninstall", "-k", "--user", "0", pkg)
+def uninstall(serial, pkg, full=False):
+    """full: a normal app, removed with its data for every user. Otherwise (system app) only hidden for user 0 (-k)."""
+    return _act(serial, "shell", "pm", "uninstall", *(() if full else ("-k", "--user", "0")), pkg)
 
 
 def restore(serial, pkg):

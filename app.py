@@ -1642,9 +1642,16 @@ class App:
         if not pkgs:
             return
         title, fn = t("title." + key), ACTIONS[key]
+        system = {p["name"] for p in self.pkgs if p["system"]}
+        if key == "uninstall":  # normal apps go for good, system ones are only hidden for user 0
+            fn = lambda s, p: core.uninstall(s, p, full=p not in system)
         crit_any = any(core.is_critical(p) for p in pkgs)
         if key in CONFIRM and (crit_any or not self.cfg.get("quiet")):  # quiet mode still warns on critical
             ask, undo = t("confirm." + key, n=len(pkgs)), t("undo." + key)
+            if key == "uninstall":
+                sysn = [p for p in pkgs if p in system]
+                undo = (t("undo.full") if len(sysn) < len(pkgs) else "") + (
+                    ("\n\n" if len(sysn) < len(pkgs) else "") + undo if sysn else "")
             nm = {p: f"{core.app_name(p)} ({p})" for p in pkgs}
             lst = "\n".join(nm[p] for p in pkgs[:15]) + (t("more", n=len(pkgs) - 15) if len(pkgs) > 15 else "")
             crit = [p for p in pkgs if core.is_critical(p)]
