@@ -16,7 +16,7 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -474,7 +474,8 @@ def odd_name(pkg):
 
 
 def suspicious(serial):
-    """[(pkg, [reason keys])] of normal (non-system) apps, most reasons first. Hints only: antivirus it is not."""
+    """[(pkg, [reason keys])] of normal (non-system) apps, most reasons first. Hints only: antivirus it is not.
+    shortcut: the `package:X  installer=Y` line format of `pm list packages -i` is not checked on a real phone (adb.md only says "-i: See the installer"), check it on real phones and vendors"""
     ok, out = run(["-s", serial, "shell", "pm", "list", "packages", "-3", "-i"])
     if not ok:
         raise RuntimeError(t("core.adb", e=short(out)))

@@ -3,15 +3,15 @@
 Uzoq ish shu yerda bosqichma-bosqich yoziladi. Yangi sessiya avval shu faylni o'qiydi va birinchi bajarilmagan qadamdan davom etadi.
 Har bir qadamdan keyin yangilanadi va commit qilinadi. To'xtab qolsa, sababi "To'xtash" bo'limiga yoziladi.
 
-## Joriy ish: v1.8.0 (2026-12-10) — egasi rejani tasdiqladi, release'gacha o'zim
-Branch: `claude/peaceful-cray-u1ny8l` (boshqa branch'ga push ruxsati yo'q: bosqichlar bitta branch'da alohida commit'lar, bitta PR).
-- [x] A. To'liq o'chirish: oddiy ilova `pm uninstall <pkg>` (ma'lumot bilan), tizim ilovasi `-k --user 0` (yashirish). Ogohlantirish matni ikkalasiga alohida.
-- [ ] B. Interfeys: Удалить/Восстановить/Отключить/Включить va Загрузить/Сохранить пресет tepaga; "Колонки" olib tashlanadi (Версия/Состояние doim ko'rinadi).
-- [ ] C. Shubhali ilovalar: `pm list packages -3 -i` (installer), launcher ikonkasi yo'q, xavfli ruxsatlar; ro'yxat + Мастер ichida; o'zi hech narsa o'chirmaydi.
-- [ ] D. Tekshiruvchi agent (o'chirish va shubhali), CHANGELOG, WHATS_NEW, loyiha-haqida, release.
-Manba: `ai/adb-docs/android-dev/adb.md` (pm list packages -i, -3, -u).
+## Oxirgi ish: v1.8.0 (2026-12-10)
+Branch `claude/peaceful-cray-u1ny8l` (boshqa branch'ga push ruxsati yo'q), bitta PR.
+- [x] A. To'liq o'chirish (oddiy: `pm uninstall`, tizim: `-k --user 0`). B. Interfeys (tugmalar tepada, "Колонки" yo'q, Процессы → Удалить). C. Подозрительные. Reboot menyusi. Batareya `; true`.
+- [x] Tekshiruv: 303 test o'tdi; tizim/oddiy ajratish (ro'yxat, Процессы, Подозрительные, presetlar) va critical himoya kodda ko'rib chiqildi.
+- [x] README, CHANGELOG, VERSION 1.8.0, WHATS_NEW.
+- Sinalmagan: haqiqiy telefon, Windows ko'rinishi, `pm uninstall` Samsung/Xiaomi'da, `installer=` formati va shubhali evristika.
+- Qarz: `suspicious()` formati va `odd_name` evristikasi (`shortcut:`).
 
-## Oxirgi ish: v1.7.0 (2026-12-09)
+## Oldingi ish: v1.7.0 (2026-12-09)
 ADB-docs bo'yicha tekshiruv: mavjud buyruqlar hujjatga mos; yetishmagani qo'shildi: `adb pair`, adb qayta ishga tushirish. 298 test. Sinalmagan: haqiqiy telefonda pair.
 
 ## Oldingi ish: v1.5.0 — CHIQDI (2026-12-09)

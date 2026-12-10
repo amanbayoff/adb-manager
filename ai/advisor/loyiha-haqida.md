@@ -1,7 +1,8 @@
-# adb-manager: loyiha haqida (holat: 2026-12-09, v1.7.0)
+# adb-manager: loyiha haqida (holat: 2026-12-10, v1.8.0)
 
 Repo: https://github.com/amanbayoff/adb-manager (ochiq)
 Ishda: yangi ТЗ yo'q.
+v1.8.0: oddiy ilova to'liq o'chadi (`pm uninstall`), tizim ilovasi yashiriladi (`-k --user 0`); Приложения'da amal/preset tugmalari tepada, "Колонки" olib tashlandi; Процессы → Удалить; Подозрительные (installer, maxsus imkoniyatlar, bildirishnoma o'qish, g'alati nom; faqat maslahat, `installer=` formati haqiqiy telefonda sinalmagan); qayta yuklash menyusi tugma tagida; batareya "Подробнее" xatosi tuzatildi.
 v1.7.0: Wi‑Fi `adb pair` (Сопряжение) va "Перезапустить adb" tugmasi (ADB-docs bo'yicha; haqiqiy telefonda sinalmagan).
 v1.6.1: batareya "Подробнее" sikl/ASOH endi dumpsys battery va uevent'dan ham o'qiladi (haqiqiy telefonda sinalmagan).
 v1.6.0: yumaloq dizayn (`ui.py`: Card, yumaloq tugmalar, faol band tabletkasi, robot/monitor rasmi), Трансляция экрана sahifasi (scrcpy holati, yo'riqnoma), Обзор'da tezkor tugma belgilari va bo'sh holat matni.
@@ -17,7 +18,7 @@ Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichi
 - v1.1.0 (chiqdi): chap yon panel + 5 bo'lim (Приложения, Инструменты, Консоль, Настройки, О программе), tungi mavzu birlamchi, aksent #f59e0b; Wi‑Fi ulanish (`adb connect`, tarix); ro'yxatda "Nom (paket)"; "Инструменты" (ma'lumot, skrinshot, ekran yozish, qayta yuklash, tugmalar, wm size, scrcpy); "Консоль" (Shell, LogCat, Fastboot, tezkor buyruqlar); "Настройки" (shrift 8–10, shaffoflik, tihiy rejim, adb manbai va b.), MIT LICENSE; delta yangilanish (`updater.py`, release'da `adb-manager.exe.json`) va "Что нового" (`updater.WHATS_NEW`, release'da shart). Jarayon: `ai/PROGRESS.md` (5 bosqich + "Что нового" + release).
 - Ulangan telefonni topadi va holatini ko'rsatadi (подключено / нет разрешения / не в сети).
 - Ilovalar ro'yxati: 5 ta filtr (foydalanuvchi, tizim, o'chirilgan, olib tashlangan, hammasi) va qidiruv.
-- Ilovani o'chiradi (`pm uninstall -k --user 0`) va qaytaradi (`cmd package install-existing`).
+- Ilovani o'chiradi (oddiy: `pm uninstall` to'liq; tizim: `pm uninstall -k --user 0` yashirish) va tizim ilovasini qaytaradi (`cmd package install-existing`).
 - Ilovani muzlatadi (`pm disable-user`) va yoqadi (`pm enable`).
 - APK o'rnatadi (bir nechta fayl yoki split APK bo'lsa, `install-multiple`) va APK nusxasini saqlaydi.
 - Xavfli amaldan oldin tasdiq so'raydi; muhim tizim ilovasida kuchli ogohlantirish (default "Нет"); hamma amallar logga yoziladi.
