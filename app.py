@@ -822,7 +822,8 @@ class App:
         acts = ttk.Frame(body)
         acts.pack(side="bottom", fill="x", pady=(3, 0))
         self.acache_btn = self.btn(acts, t("acache.btn"), self.clear_app_cache)
-        ws = [self.acache_btn, self.btn(acts, t("reload"), self.reload_apps), self.btn(acts, t("wiz.btn"), self.wizard)]
+        ws = [self.acache_btn, self.btn(acts, t("reload"), self.reload_apps), self.btn(acts, t("wiz.btn"), self.wizard),
+              self.btn(acts, t("ssusp.btn"), self.suspects)]
         acts.bind("<Configure>", lambda e: self.flow(acts, ws, e.width, 4))
 
         mid = ttk.Frame(body, padding=(0, 4, 0, 0))
@@ -1816,6 +1817,56 @@ class App:
         self.task(work, done, busy=title)
 
     # --- unwanted apps wizard ---
+    def suspects(self):
+        """Window with apps that look suspicious (reasons shown); the chosen ones are deleted for good."""
+        s = self.need_serial()
+        if not s:
+            return
+        w, f = self.modal(t("ssusp.title"))
+        w.geometry("640x420")
+        w.minsize(480, 320)
+        marks, found = set(), []
+        self.para(f, t("ssusp.help"), "Dim.TLabel", side="top", pady=(0, 6))
+        bar = ttk.Frame(f)
+        bar.pack(side="bottom", fill="x", pady=(8, 0))
+        count = ttk.Label(bar, text="", style="Dim.TLabel")
+        count.pack(side="left")
+        tree = ttk.Treeview(f, columns=("chk", "name", "why"), show="headings", selectmode="none")
+        for col, key, wd in (("chk", "", 30), ("name", "col.name", 200), ("why", "ssusp.why", 300)):
+            tree.heading(col, text=t(key) if key else "")
+            tree.column(col, width=wd, minwidth=30, stretch=col != "chk", anchor="center" if col == "chk" else "w")
+
+        def fill():
+            tree.delete(*tree.get_children())
+            for p, why in found:
+                tree.insert("", "end", iid=p, values=("☑" if p in marks else "☐", f"{core.app_name(p)} ({p})",
+                                                      ", ".join(t(k) for k in why)))
+            count.config(text=t("wiz.count", n=len(marks), total=len(found)) if found else t("ssusp.none"))
+
+        def go():
+            pkgs = [p for p, _ in found if p in marks]
+            if not pkgs:
+                return messagebox.showinfo(t("ssusp.title"), t("wiz.pick"), parent=w)
+            w.destroy()
+            self.do("uninstall", pkgs, system=set())  # normal apps only: asked, then removed for good
+
+        self.btn(bar, t("ssusp.go"), go, "Danger.TButton").pack(side="right")
+        self.btn(bar, t("close"), w.destroy).pack(side="right", padx=4)
+        tree.pack(fill="both", expand=True)
+
+        def toggle(e):
+            row = tree.identify_row(e.y)
+            if row:
+                marks.symmetric_difference_update({row})
+                fill()
+        tree.bind("<Button-1>", toggle)
+
+        def done(r):
+            if w.winfo_exists():
+                found[:] = r
+                fill()
+        self.task(lambda: core.suspicious(s), done, busy=t("ssusp.title"))
+
     def wizard(self):
         s = self.need_serial()
         if not s:
@@ -1835,6 +1886,7 @@ class App:
         go = self.btn(bar, t("wiz.go"), lambda: apply(), "Danger.TButton")
         go.pack(side="right")
         self.btn(bar, t("close"), w.destroy).pack(side="right", padx=4)
+        self.btn(bar, t("ssusp.btn"), lambda: (w.destroy(), self.suspects())).pack(side="right")
         count = ttk.Label(bar, text="", style="Dim.TLabel")
         count.pack(side="left")
         tree = ttk.Treeview(f, columns=("chk", "name", "pkg", "lvl"), show="headings", selectmode="none")

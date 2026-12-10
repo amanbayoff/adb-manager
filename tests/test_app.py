@@ -2131,3 +2131,15 @@ def test_recent_empty_state_hides_after_first_action(gui):
     assert gui.recent_empty.winfo_manager() == "place"
     gui.add_recent("2026-12-09 21:06:03  Разблокировать экран: OK")
     assert gui.recent_empty.winfo_manager() == ""
+
+
+def test_suspects_window_deletes_for_good(gui):
+    t = gui.t
+    t["table"]["-s S shell pm list packages -3 -i"] = (True, "package:com.user.app  installer=null")
+    gui.suspects()
+    pump(gui)
+    tree = next(w for w in gui.root.winfo_children()[-1].winfo_children()[0].winfo_children() if w.winfo_class() == "Treeview")
+    assert tree.get_children() == ("com.user.app",) and "не из магазина" in tree.set("com.user.app", "why")
+    tree.event_generate("<Button-1>", x=5, y=tree.bbox("com.user.app")[1] + 3)
+    pump(gui)
+    assert tree.set("com.user.app", "chk") == "☑"

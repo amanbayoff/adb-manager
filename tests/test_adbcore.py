@@ -2,6 +2,7 @@ import io
 import json
 import os
 import sys
+import subprocess
 
 import pytest
 
@@ -997,3 +998,28 @@ def test_run_setup_downloads_this_version_into_app_dir(monkeypatch, tmp_path):
 def test_commons_match_short_model_needs_brand():
     assert core.commons_match("Nokia 7", "", "Samsung Galaxy Note 7.jpg") is False  # "7" alone is not a model
     assert core.commons_match("Nokia 7", "", "Nokia_7.jpg") is True
+
+
+def test_suspicious_apps(fake_run):
+    table, _ = fake_run
+    table["-s S shell pm list packages -3 -i"] = (True, (
+        "package:com.good.app  installer=com.android.vending\n"
+        "package:com.side.loaded  installer=null\n"
+        "package:com.spy.tool  installer=com.android.vending\n"
+        "package:xkqzpwrt  installer=null\n"
+        "package:" + core.HELPER + "  installer=null"))
+    table["-s S shell settings get secure enabled_accessibility_services"] = (True, "com.spy.tool/com.spy.Svc:com.good.app/x.Y")
+    table["-s S shell settings get secure enabled_notification_listeners"] = (True, "null")
+    r = dict(core.suspicious("S"))
+    assert r["xkqzpwrt"] == ["ssusp.store", "ssusp.name"]
+    assert r["com.spy.tool"] == ["ssusp.acc"] and r["com.side.loaded"] == ["ssusp.store"]
+    assert "com.good.app" in r and "com.good.app" in dict(core.suspicious("S"))  # accessibility on: flagged
+    assert core.HELPER not in r
+    assert core.odd_name("com.example.photoeditor") is False and core.odd_name("com.a.x7k2q9m4z1") is True
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs sh")
+def test_battery_command_exit_code_zero_when_last_node_missing():
+    """Bug: the last sysfs node was empty, so `[ -n ... ] && echo` made the whole shell command (and adb) exit 1."""
+    r = subprocess.run(["sh", "-c", core.BAT_CMD], capture_output=True)
+    assert r.returncode == 0
