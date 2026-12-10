@@ -17,7 +17,7 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.8.1"
+VERSION = "1.8.2"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -813,10 +813,12 @@ def helper_apk():
     return os.path.join(base_dir(), "helper", "adb-helper.apk")
 
 
-def helper_install(serial):
-    """Put the helper on the phone if it is not there. Returns (ok, adb output or "missing": no APK on this PC)."""
-    # shortcut: an installed helper is never updated; compare versionCode once the contract changes
-    if HELPER in _pm(serial, HELPER):
+HELPER_VER = 2  # "helper" in index.json; an older helper on the phone is replaced by the bundled APK
+
+
+def helper_install(serial, force=False):
+    """Put the helper on the phone if it is not there (force: install over it). Returns (ok, adb output or "missing")."""
+    if not force and HELPER in _pm(serial, HELPER):
         return True, ""
     apk = helper_apk()
     if not os.path.isfile(apk):
@@ -830,7 +832,8 @@ def helper_install(serial):
 
 
 def _helper_once(serial, dest, wait):
-    """One helper run: (read_index(dest), "") or (None, why it gave nothing)."""
+    """One helper run: (read_index(dest), "") or (None, why it gave nothing). dest keeps the last good result."""
+    run(["-s", serial, "shell", "am", "force-stop", HELPER], timeout=15)  # an older run still working would mix files
     run(["-s", serial, "shell", "rm", "-f", HELPER_FILES + "/index.json"], timeout=15)
     ok, out = _act(serial, "shell", "am", "start", "-W", "-n", HELPER + "/.Dump", timeout=60)
     if not ok:
@@ -842,26 +845,43 @@ def _helper_once(serial, dest, wait):
         time.sleep(1)
     else:
         return None, "index.json"
-    shutil.rmtree(dest, ignore_errors=True)
+    new = dest + ".new"
+    shutil.rmtree(new, ignore_errors=True)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    ok, out = run(["-s", serial, "pull", HELPER_FILES, dest], timeout=300)  # dest missing: the folder becomes dest
-    if not ok:
-        return None, "pull: " + short(out)
-    res = read_index(dest)
-    return res, "" if res else "index.json?"
+    ok, out = run(["-s", serial, "pull", HELPER_FILES, new], timeout=300)  # new missing: the folder becomes new
+    if not ok or not read_index(new):
+        shutil.rmtree(new, ignore_errors=True)
+        return None, "pull: " + short(out) if not ok else "index.json?"
+    shutil.rmtree(dest, ignore_errors=True)
+    os.replace(new, dest)
+    return read_index(dest), ""
 
 
-def helper_dump(serial, dest, wait=60, tries=2):
+def helper_dump(serial, dest, wait=120, tries=2):
     """Run the helper, pull its files into dest. Returns read_index(dest), or None if it gave nothing.
-    A failed run is logged with its reason and tried again (the first run after the install is often too slow)."""
+    A failed run is logged with its reason and tried again with the bundled APK installed over it.
+    An old helper (no "helper" version in index.json) is replaced for the next run."""
     for n in range(tries):
         res, why = _helper_once(serial, dest, wait)
         if res:
+            if _helper_ver(dest) < HELPER_VER and os.path.isfile(helper_apk()):
+                helper_install(serial, force=True)
             return res
         log(t("helper.fail", n=n + 1, why=why))
         if n + 1 < tries:
+            if os.path.isfile(helper_apk()):
+                helper_install(serial, force=True)
             time.sleep(3)
     return None
+
+
+def _helper_ver(folder):
+    try:
+        with open(os.path.join(folder, "index.json"), encoding="utf-8") as f:
+            v = json.load(f).get("helper", 1)
+        return v if isinstance(v, int) else 1
+    except (OSError, ValueError, AttributeError):
+        return 1
 
 
 def read_index(folder):

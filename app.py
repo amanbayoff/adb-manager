@@ -150,7 +150,7 @@ class App:
         self.vers, self.sizes = {}, {}  # per phone: {serial: {pkg: version}}, {(serial, pkg): bytes}
         self.polling, self.wait_for, self.wait_job = False, None, None
         self.pics, self.helper = {}, {}  # per phone this session: picture result, helper (labels, icon paths)
-        self.helper_fail, self.helper_busy = {}, set()  # per phone: when the helper last gave nothing; run in progress
+        self.helper_fail, self.helper_busy, self.helper_ok = {}, set(), set()  # per phone: last helper start; run in progress; fresh result
         self.imgs, self.helper_warned = {}, False  # PhotoImages by file (Tk drops unreferenced ones)
         self.hint, self.page, self.sub, self.info_for, self.rec, self.logproc = "", "overview", "general", None, None, None
         root.title(f"ADB Manager {core.VERSION}")
@@ -576,8 +576,8 @@ class App:
                 img = tk.PhotoImage(file=path)
                 k = -(-max(img.width(), img.height()) // size)  # whole steps: Tk only shrinks by integers
                 self.imgs[(path, size)] = img.subsample(k) if k > 1 else img
-            except tk.TclError:  # deleted by "clear cache", or not an image
-                self.imgs[(path, size)] = None
+            except tk.TclError:  # deleted by "clear cache", or not an image: not kept, the helper may pull it again
+                return None
         return self.imgs[(path, size)]
 
     def open_terminal(self):
@@ -1495,17 +1495,22 @@ class App:
     def load_icons(self, s, force=False):
         """App labels and icons from the helper app, in the background. A phone that gave nothing is asked again
         (not before ICON_RETRY s pass, unless "Refresh data" forces it): one failed run must not last until restart."""
-        if s in self.helper_busy or s in self.helper and (self.helper[s] or not force and time.monotonic() - self.helper_fail.get(s, 0) < ICON_RETRY):
+        if s in self.helper_busy or s in self.helper_ok or not force and time.monotonic() - self.helper_fail.get(s, -ICON_RETRY) < ICON_RETRY:
             return
-        self.helper[s] = None
+        dest = os.path.join(core.cache_dir("icons"), re.sub(r"[^\w.-]", "_", s))
+        if not self.helper.get(s):  # last session's names and icons at once; the helper refreshes them
+            self.helper[s] = core.read_index(dest)
+            if self.helper[s] and s == self.serial():
+                self.fill()
         self.helper_fail[s] = time.monotonic()
         self.helper_busy.add(s)
-        self.wait_show(s)
+        if not self.helper[s]:
+            self.wait_show(s)
 
         def work():
             try:
                 ok, out = core.helper_install(s)
-                res = core.helper_dump(s, os.path.join(core.cache_dir("icons"), re.sub(r"[^\w.-]", "_", s))) if ok else None
+                res = core.helper_dump(s, dest) if ok else None
             except (RuntimeError, OSError) as e:
                 ok, out, res = False, str(e), None
             self.later(self.show_icons, s, ok, out, res)
@@ -1513,7 +1518,13 @@ class App:
 
     def show_icons(self, s, ok, out, res):
         self.helper_busy.discard(s)
-        self.helper[s] = res
+        if res:
+            self.helper[s] = res
+            self.helper_ok.add(s)
+            old = core.cache_dir("icons")  # new files under the same names: read them again
+            self.imgs = {k: v for k, v in self.imgs.items() if not (isinstance(k, tuple) and str(k[0]).startswith(old))}
+        elif not self.helper.get(s):
+            self.helper[s] = None
         self.wait_end(s)
         if res and s == self.serial():
             self.fill()

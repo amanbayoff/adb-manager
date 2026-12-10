@@ -25,6 +25,8 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.8.2": {"ru": "• Значки и названия приложений больше не пропадают: помощник на телефоне доделывает работу до конца, а последние значки сохраняются и показываются сразу при запуске.",
+              "uz": "• Ilova ikonkalari va nomlari endi yo'qolmaydi: telefondagi yordamchi ishni oxirigacha bajaradi, oxirgi ikonkalar saqlanib, dastur ochilganda darhol ko'rinadi."},
     "1.8.1": {"ru": "• «Процессы»: названия и значки приложений, как в списке «Приложения»; пакет показан отдельным столбцом. Пользовательские и системные — отдельными группами.\n"
                     "• Безопасность: проверка данных от телефона, подтверждение опасных команд в терминале, проверка установщика по SHA-256, закреплённые версии сборочных инструментов.",
               "uz": "• «Процессы»: ilova nomlari va ikonkalari «Приложения» dagidek; paket alohida ustunda. Foydalanuvchi va tizim ilovalari alohida guruhlarda.\n"

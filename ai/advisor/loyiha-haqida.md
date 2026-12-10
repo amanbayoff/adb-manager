@@ -1,14 +1,15 @@
-# adb-manager: loyiha haqida (holat: 2026-12-10, v1.8.0)
+# adb-manager: loyiha haqida (holat: 2026-12-10, v1.8.2)
 
 Repo: https://github.com/amanbayoff/adb-manager (ochiq)
 Ishda: yangi ТЗ yo'q.
+v1.8.2: ikonkalar goh yo'qolardi (yordamchi fonda muzlatilardi) — yordamchi v2 ish tugaguncha shaffof oynada turadi, eski yordamchi yangilanadi, oxirgi ikonkalar diskdan darhol ko'rsatiladi. v1.8.1: xavfsizlik yamoqlari, Процессы nomlari/ikonkalari.
 v1.8.0: oddiy ilova to'liq o'chadi (`pm uninstall`), tizim ilovasi yashiriladi (`-k --user 0`); Приложения'da amal/preset tugmalari tepada, "Колонки" olib tashlandi; Процессы → Удалить; Подозрительные (installer, maxsus imkoniyatlar, bildirishnoma o'qish, g'alati nom; faqat maslahat, `installer=` formati haqiqiy telefonda sinalmagan); qayta yuklash menyusi tugma tagida; batareya "Подробнее" xatosi tuzatildi.
 v1.7.0: Wi‑Fi `adb pair` (Сопряжение) va "Перезапустить adb" tugmasi (ADB-docs bo'yicha; haqiqiy telefonda sinalmagan).
 v1.6.1: batareya "Подробнее" sikl/ASOH endi dumpsys battery va uevent'dan ham o'qiladi (haqiqiy telefonda sinalmagan).
 v1.6.0: yumaloq dizayn (`ui.py`: Card, yumaloq tugmalar, faol band tabletkasi, robot/monitor rasmi), Трансляция экрана sahifasi (scrcpy holati, yo'riqnoma), Обзор'da tezkor tugma belgilari va bo'sh holat matni.
 v1.5.0: tijoriy nom (market nomi, Samsung jadvali), Обзор'da qayta yuklash menyusi va batareya "Подробнее", Приложения'da yirik ro'yxat (48 px), Процессы tugmasi, Колонки, legenda; Файлы'da Удалить (tasdiq, ildizlar bloklanadi), Терминал'da `adb ...` buyruqlari, Windows 11 sarlavha (DWM).
 v1.4.1: ikonkalar ba'zan chiqmasdi (yordamchi qayta uriniladi, muvaffaqiyatsiz natija qayta so'raladi, sabab jurnalda).
-Oxirgi release: v1.3.0 (2026-12-09): 14 yangi imkoniyat, yordamchi ilova, scrcpy birga. Oldingisi v1.2.0 (2026-12-08): yangi dizayn (8 bo'lim), rus+o'zbek tili, Fayllar, yangi ikonka; `adb-manager-setup.exe`, `adb-manager.exe`, `adb-manager.exe.json` va `adb-manager-windows.zip`.
+Oxirgi release: v1.8.2 (2026-12-10). Avvalgi: v1.3.0 (2026-12-09): 14 yangi imkoniyat, yordamchi ilova, scrcpy birga. Oldingisi v1.2.0 (2026-12-08): yangi dizayn (8 bo'lim), rus+o'zbek tili, Fayllar, yangi ikonka; `adb-manager-setup.exe`, `adb-manager.exe`, `adb-manager.exe.json` va `adb-manager-windows.zip`.
 Kod qoidasi: Ponytail skill (github.com/DietrichGebert/ponytail, MIT), repo ichida `ai/skills/ponytail/`.
 
 ## Dastur nima qiladi
