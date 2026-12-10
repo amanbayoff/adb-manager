@@ -2328,13 +2328,14 @@ class App:
             return self.run_adb(rest.strip())
         if mode == "fastboot":
             # any word: "-s SERIAL flash ..." or "--slot all erase ..." must also ask
-            if any(w.lower() in core.DANGER_FB for w in cmd.split()) and not messagebox.askyesno(
+            if core.fb_dangerous(cmd) and not messagebox.askyesno(
                     "Fastboot", t("fb.ask", cmd=cmd), icon="warning", default="no"):
                 return
             work = lambda: core.fastboot(cmd)
         else:
             s = self.need_serial()
-            if not s:
+            if not s or core.shell_dangerous(cmd) and not messagebox.askyesno(
+                    "adb", t("adb.ask", cmd="shell " + cmd), icon="warning", default="no"):
                 return
             work = lambda: core.shell(s, cmd)
         self.write_out(f"$ {cmd}")
@@ -2365,7 +2366,7 @@ class App:
         if core.adb_dangerous(args) and not messagebox.askyesno("adb", t("adb.ask", cmd=rest), icon="warning", default="no"):
             return
         self.write_out(f"$ adb {rest}")
-        core.log(t("console.log", mode="adb", cmd=rest))
+        core.log(t("console.log", mode="adb", cmd="pair ***" if sub == "pair" else rest))  # the pairing code is a secret
 
         def done(r):
             ok, out = r

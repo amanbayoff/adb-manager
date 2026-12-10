@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import os
@@ -222,10 +223,10 @@ def test_download_update_bat_in_parenthesized_dir(monkeypatch, tmp_path):
     monkeypatch.setattr(core.sys, "frozen", True, raising=False)
     monkeypatch.setattr(core.sys, "executable", exe)
     monkeypatch.setattr(core, "WIN", True)
-    monkeypatch.setattr(core.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"MZ"))
+    monkeypatch.setattr(core.updater, "_open", lambda url, timeout=60: io.BytesIO(b"MZ"))
     popen = []
     monkeypatch.setattr(core.subprocess, "Popen", lambda args, **kw: popen.append((args, kw)))
-    assert core.download_update("https://x/adb-manager.exe") is True
+    assert core.download_update(f"https://github.com/{core.REPO}/releases/download/v1/adb-manager.exe") is True
     args, kw = popen[0]
     assert args == ["cmd", "/c", "adb-manager-update.bat"] and kw["cwd"] == str(d)
     bat = (d / "adb-manager-update.bat").read_text(encoding="utf-8")
@@ -986,10 +987,12 @@ def test_run_setup_downloads_this_version_into_app_dir(monkeypatch, tmp_path):
 
     monkeypatch.setattr(core, "data_dir", lambda: str(tmp_path))
     monkeypatch.setattr(core, "base_dir", lambda: "C:\\Users\\Ivan Петров\\app")
-    monkeypatch.setattr(core.updater, "_open", lambda url, timeout=60: urls.append(url) or R(b"MZ"))
+    sha = hashlib.sha256(b"MZ").hexdigest()
+    monkeypatch.setattr(core.updater, "_open", lambda url, timeout=60: urls.append(url) or R(sha.encode() if url.endswith(".sha256") else b"MZ"))
     monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: started.append(args))
     core.run_setup("1.3.0")
-    assert urls == [f"https://github.com/{core.REPO}/releases/download/v1.3.0/adb-manager-setup.exe"]
+    u = f"https://github.com/{core.REPO}/releases/download/v1.3.0/adb-manager-setup.exe"
+    assert urls == [u + ".sha256", u]
     exe = tmp_path / "update-cache" / "adb-manager-setup.exe"
     assert exe.read_bytes() == b"MZ"
     assert started == [[str(exe), "/DIR=C:\\Users\\Ivan Петров\\app"]]
@@ -1023,3 +1026,88 @@ def test_battery_command_exit_code_zero_when_last_node_missing():
     """Bug: the last sysfs node was empty, so `[ -n ... ] && echo` made the whole shell command (and adb) exit 1."""
     r = subprocess.run(["sh", "-c", core.BAT_CMD], capture_output=True)
     assert r.returncode == 0
+
+
+# --- security patches (attacks that worked before) ---
+def test_pm_drops_hostile_package_names(fake_run):
+    table, _ = fake_run
+    table["-s S shell pm list packages"] = (True, "package:com.ok\npackage:..\\..\\Startup\\a\npackage:x;reboot\npackage:a.b\n ")
+    assert core._pm("S") == {"com.ok", "a.b"}
+
+
+def test_backup_refuses_path_parts_from_phone(fake_run, tmp_path):
+    table, calls = fake_run
+    assert core.backup("S", "..\\..\\Startup\\a", str(tmp_path))[0] is False
+    table["-s S shell pm path com.x"] = (True, "package:/data/app/x/..\\..\\evil.bat\npackage:/data/app/x/base.apk")
+    ok, _, saved = core.backup("S", "com.x", str(tmp_path))
+    assert not ok and saved == [os.path.join(str(tmp_path), "com.x.apk")]  # the odd name is skipped, no pull for it
+    assert [c for c in calls if "pull" in c] == [["-s", "S", "pull", "/data/app/x/base.apk", saved[0]]]
+
+
+def test_shell_dangerous_sees_quoted_and_chained_words():
+    for cmd in ("rm -rf /sdcard", "ls; rm -rf /sdcard/x", "pm clear com.a", "settings put global x 1", "am broadcast -a android.intent.action.FACTORY_RESET"):
+        assert core.shell_dangerous(cmd), cmd
+    assert not core.shell_dangerous("ls /sdcard") and not core.shell_dangerous("getprop ro.product.model")
+    assert core.adb_dangerous(["shell", "rm -rf /sdcard"])  # one quoted argument used to pass
+    assert not core.adb_dangerous(["shell", "ls", "/sdcard"])
+
+
+def test_fb_dangerous_equals_form_and_new_words():
+    assert core.fb_dangerous("--set-active=a") and core.fb_dangerous("wipe-super") and core.fb_dangerous("gsi wipe")
+    assert core.fb_dangerous("delete-logical-partition x") and not core.fb_dangerous("getvar all")
+
+
+def test_regexes_reject_trailing_newline_and_dash():
+    assert not core.PKG_RE.match("com.a\n") and core.PKG_RE.match("com.a")
+    assert not core.ADDR_RE.match("-x") and not core.ADDR_RE.match("1.2.3.4\n") and core.ADDR_RE.match("1.2.3.4:5555")
+
+
+def test_rm_blocks_storage_self_alias():
+    assert core.rm_blocked("/storage/self/primary") and not core.rm_blocked("/storage/self/primary/DCIM")
+
+
+def test_run_setup_rejects_wrong_hash(monkeypatch, tmp_path):
+    class R(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+    monkeypatch.setattr(core, "data_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(core.updater, "_open", lambda url, timeout=60: R(b"0" * 64 if url.endswith(".sha256") else b"MZ"))
+    monkeypatch.setattr(core.subprocess, "Popen", lambda *a, **k: pytest.fail("must not start"))
+    with pytest.raises(ValueError):
+        core.run_setup("1.3.0")
+    assert not (tmp_path / "update-cache" / "adb-manager-setup.exe").exists()
+
+
+def test_download_update_refuses_foreign_host(monkeypatch, tmp_path):
+    monkeypatch.setattr(core.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(core.sys, "executable", str(tmp_path / "adb-manager.exe"))
+    monkeypatch.setattr(core, "WIN", True)
+    with pytest.raises(ValueError):
+        core.download_update("https://evil.example/adb-manager.exe")
+    assert not list(tmp_path.iterdir())
+
+
+def test_log_restarts_when_big(monkeypatch, tmp_path):
+    monkeypatch.setattr(core, "data_dir", lambda: str(tmp_path))
+    (tmp_path / "adb-manager.log").write_text("x" * 1_000_001)
+    core.log("hi")
+    assert (tmp_path / "adb-manager.log").read_text().endswith("hi\n") and (tmp_path / "adb-manager.log").stat().st_size < 100
+
+
+def test_second_round_bypasses():
+    assert core.fb_dangerous('"flash" system x') and core.fb_dangerous("erase:userdata") and core.fb_dangerous("format:ext4 userdata")
+    assert core.shell_dangerous('r""m -rf /x') and core.shell_dangerous("r\\m -rf /x") and core.shell_dangerous("find /sdcard -delete")
+    assert core.adb_dangerous(["wait-for-device", "shell", "rm -rf /sdcard"]) and core.adb_dangerous(["cmd", "package", "uninstall", "x"])
+    assert core.rm_blocked("/mnt/media_rw/ABCD-1234")
+    assert core.backup("S", "NUL", "x")[0] is False
+
+
+def test_download_update_refuses_foreign_repo(monkeypatch, tmp_path):
+    monkeypatch.setattr(core.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(core.sys, "executable", str(tmp_path / "adb-manager.exe"))
+    monkeypatch.setattr(core, "WIN", True)
+    with pytest.raises(ValueError):
+        core.download_update("https://github.com/evil/repo/releases/download/v1/adb-manager.exe")

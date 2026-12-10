@@ -3,7 +3,10 @@
 Uzoq ish shu yerda bosqichma-bosqich yoziladi. Yangi sessiya avval shu faylni o'qiydi va birinchi bajarilmagan qadamdan davom etadi.
 Har bir qadamdan keyin yangilanadi va commit qilinadi. To'xtab qolsa, sababi "To'xtash" bo'limiga yoziladi.
 
-## Oxirgi ish: v1.8.0 (2026-12-10)
+## Oxirgi ish: xavfsizlik yamoqlari (2026-12-10, chiqmagan)
+Branch `claude/eloquent-lamport-hb667d`. Hujumchi audit (11 topilma) -> hammasi yamaldi, 3 agent tekshirdi, ikkinchi raund bypass'lar yopildi. Sinalmagan: Windows (NoDefaultCurrentDirectoryInExePath, .sha256 CI, pwsh), haqiqiy telefon. Qarz: `shell_dangerous` so'z ro'yxati (allowlist emas).
+
+## Oldingi ish: v1.8.0 (2026-12-10)
 Branch `claude/peaceful-cray-u1ny8l` (boshqa branch'ga push ruxsati yo'q), bitta PR.
 - [x] A. To'liq o'chirish (oddiy: `pm uninstall`, tizim: `-k --user 0`). B. Interfeys (tugmalar tepada, "Колонки" yo'q, Процессы → Удалить). C. Подозрительные. Reboot menyusi. Batareya `; true`.
 - [x] Tekshiruv: 303 test o'tdi; tizim/oddiy ajratish (ro'yxat, Процессы, Подозрительные, presetlar) va critical himoya kodda ko'rib chiqildi.
