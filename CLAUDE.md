@@ -2,18 +2,27 @@
 
 Windows uchun Android ADB dasturi (Python, Tkinter). Foydalanuvchi tilida javob ber.
 
-## Tuzilishi
-- `app.py` (oyna), `ui_*.py` (bo'limlar), `common.py` (konstantalar)
-- `adbcore.py`, `tools.py` (adb mantiqi), `i18n.py` (ru/uz matnlar), `updater.py`
-- `android-helper/` (Java), `tests/`
+## Kod xaritasi
+- Oyna, obzor, ilovalar, qurilmalar, o'rnatish/o'chirish: `app.py`
+- Fayllar: `ui_files.py`; terminal/jurnal: `ui_console.py`; jarayonlar: `ui_procs.py`; sozlamalar: `ui_settings.py`
+- Диагностика, DNS, ruxsatlar, tarix, QR, yo'riqnoma: `ui_extras.py`, mantiqi `tools.py`
+- adb, ikonka, batareya, rasm, versiya: `adbcore.py`
+- Matnlar (ru/uz): `i18n.py`; konstantalar: `common.py`; yangilanish: `updater.py`
+- Telefondagi yordamchi kod: `android-helper/`
 
 ## Test
-`xvfb-run -a python -m pytest -q` (tkinter, segno, tkinterdnd2 kerak)
+- Bosqichda faqat tegishli fayl: `xvfb-run -a python -m pytest -q tests/test_X.py`
+- Commit va release oldidan hammasi: `xvfb-run -a python -m pytest -q`
+- Chiqishdan faqat oxirgi qatorlarni o'qi (`| tail -5`).
+
+## Token tejash
+- Qisqa javob. Avval qidir, faylning faqat kerakli qatorlarini o'qi, qayta o'qima.
+- Subagent va veb-qidiruv faqat so'ralsa yoki zarur bo'lsa.
+- Katta ishdan oldin 3 qatorlik reja ber va ruxsat kut.
 
 ## Ish tartibi
 - «Boshla» demaguncha boshlama: avval maslahat va reja.
-- Savollar variantli bo'lsin, tavsiya qilinganida (Recommended).
-- Token tejash: qisqa javob, faqat kerakli fayllar, keraksiz subagent va qidiruv yo'q.
+- Noaniq yoki yangi ishda variantli savol ber va to'liq tushunmaguncha so'ra; tavsiya qilingan variantda (Recommended) yozuvi bo'lsin. Aniq oddiy buyruqda ortiqcha so'rama.
 - Har bosqich: test, commit, push, `PROGRESS.md`ni yangilash.
 - Har ishdan keyin 3 qator: Qilindi / Holat (masalan 2/5) / Keyingi qadam. Uzoq ishda jarayonni ham ayt.
 - O'chirish, pul, parol, akkaunt sozlamalari: avval ruxsat so'ra.
