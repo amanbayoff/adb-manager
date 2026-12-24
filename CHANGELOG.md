@@ -3,6 +3,9 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### Qo'shildi
+- "Устройства" sahifasida "Перейти на Wi‑Fi" tugmasi: USB-telefonni bir bosishda simsizga o'tkazadi — IP avtomatik o'qiladi, TCP/IP yoqiladi (`tcpip 5555`) va Wi‑Fi orqali ulanadi, so'ng kabelni uzsa bo'ladi.
+
 ### O'zgardi
 - Barcha qo'shimcha oynalar (batareya tafsiloti, xotira, ruxsatlar, tarix, QR, hisobotlar, "Muzlatish ustasi", presetlar va h.k.) endi alohida oyna emas — o'ngdan chiqadigan yagona panelda (drawer) ochiladi, kontent siqilmaydi. Bir vaqtda bitta panel; ✕ yoki Escape bilan yopiladi.
 - "Процессы" ro'yxatida ikki qizil tugma ("Остановить"/"Удалить") o'rniga "Действия ▾" menyusi (tanlangan jarayon turiga qarab yonadi: native/kritik jarayonlar uchun o'chadi) + o'ng-tugma menyu.

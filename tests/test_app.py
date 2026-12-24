@@ -417,6 +417,18 @@ def test_wifi_connect_history(gui):
     assert ["disconnect", "1.2.3.4:5555"] in t["calls"]
 
 
+def test_go_wireless_one_click(gui, monkeypatch):
+    t = gui.t
+    monkeypatch.setattr(core.time, "sleep", lambda *a: None)  # adbd restart wait: skip it in the test
+    t["table"]["-s S shell ip -f inet addr show wlan0"] = (True, "inet 192.168.1.9/24 scope global wlan0")
+    t["table"]["connect 192.168.1.9:5555"] = (True, "connected to 192.168.1.9:5555")
+    gui.go_wireless()
+    pump(gui)
+    assert ["-s", "S", "tcpip", "5555"] in t["calls"] and ["connect", "192.168.1.9:5555"] in t["calls"]
+    assert gui.cfg["history"][0] == "192.168.1.9:5555"  # added to the Wi‑Fi history
+    assert "192.168.1.9:5555" in t["infos"][-1][1]  # success message names the address
+
+
 def test_nav_switches_sections(gui):
     gui.nav["mirror"][2].event_generate("<Button-1>")  # click on the text
     pump(gui)

@@ -628,11 +628,17 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
     def build_devices(self, pg):
         wifi = ttk.Frame(pg)
         wifi.pack(side="bottom", fill="x", pady=(10, 0))
+        self.wifi_switch_btn = self.btn(wifi, t("wifi.switch"), self.go_wireless, "Accent.TButton")
+        self.wifi_switch_btn.pack(anchor="w", pady=(0, 2))
+        ttk.Label(wifi, text=t("wifi.switch_tip"), style="Dim.TLabel", wraplength=440, justify="left").pack(
+            anchor="w", pady=(0, 8))
         ttk.Label(wifi, text=t("wifi.label")).pack(anchor="w", pady=(0, 4))
-        self.addr = ttk.Combobox(wifi, values=self.cfg.get("history", []), width=10)
+        row = ttk.Frame(wifi)
+        row.pack(fill="x")
+        self.addr = ttk.Combobox(row, values=self.cfg.get("history", []), width=10)
         self.addr.bind("<Return>", lambda e: self.connect())
-        self.btn(wifi, t("disconnect"), self.disconnect).pack(side="right")
-        self.btn(wifi, t("connect"), self.connect, "Accent.TButton").pack(side="right", padx=(8, 4))
+        self.btn(row, t("disconnect"), self.disconnect).pack(side="right")
+        self.btn(row, t("connect"), self.connect, "Accent.TButton").pack(side="right", padx=(8, 4))
         self.addr.pack(side="left", fill="x", expand=True)
         extra = ttk.Frame(pg)  # own row: one row with 4 buttons does not fit 700 px
         extra.pack(side="bottom", fill="x", pady=(10, 0))
@@ -1974,6 +1980,33 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
                 messagebox.showerror("Wi‑Fi", t("wifi.fail", a=addr, e=core.short(out)))
             self.refresh()
         self.task(work, done, busy=t("log.connect", a=addr))
+
+    def go_wireless(self):
+        """One click USB → Wi‑Fi: read the phone's IP, switch adbd to TCP/IP, connect, so the cable can come out."""
+        s = self.need_serial()
+        if not s:
+            return
+        if ":" in s:  # already a Wi‑Fi device
+            messagebox.showinfo("Wi‑Fi", t("wifi.need_usb"))
+            return
+
+        def work():
+            ok, res = core.go_wireless(s)
+            self.result(t("log.wifi_switch"), ok, res)
+            return ok, res
+
+        def done(r):
+            ok, res = r
+            if ok:
+                if self.cfg.get("keep_history", True):
+                    self.cfg["history"] = [res] + [h for h in self.cfg.get("history", []) if h != res][:9]
+                    self.addr["values"] = self.cfg["history"]
+                    self.save_cfg()
+                messagebox.showinfo("Wi‑Fi", t("wifi.switched", a=res))
+            else:
+                messagebox.showerror("Wi‑Fi", t("wifi.switch_fail", e=core.short(res)))
+            self.refresh()
+        self.task(work, done, busy=t("log.wifi_switch"))
 
     def pair(self):
         w, f = self.modal(t("pair"))

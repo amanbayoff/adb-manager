@@ -295,6 +295,45 @@ def test_connect_rejects_bad_address(fake_run, addr):
     assert core.connect(addr)[0] is False and not fake_run[1]
 
 
+def test_device_ip_wlan0(fake_run):
+    table, _ = fake_run
+    table["-s S shell ip -f inet addr show wlan0"] = (
+        True, "35: wlan0: <UP>\n    inet 192.168.1.9/24 brd 192.168.1.255 scope global wlan0\n")
+    assert core.device_ip("S") == "192.168.1.9"
+
+
+def test_device_ip_route_fallback(fake_run):
+    table, _ = fake_run
+    table["-s S shell ip -f inet addr show wlan0"] = (True, "")  # no inet line
+    table["-s S shell ip route"] = (True, "192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.9")
+    assert core.device_ip("S") == "192.168.1.9"
+
+
+def test_device_ip_none(fake_run):
+    table, _ = fake_run
+    table["-s S shell ip -f inet addr show wlan0"] = (False, "")
+    table["-s S shell ip route"] = (False, "")
+    assert core.device_ip("S") is None
+
+
+def test_go_wireless(fake_run, monkeypatch):
+    monkeypatch.setattr(core.time, "sleep", lambda *a: None)
+    table, calls = fake_run
+    table["-s S shell ip -f inet addr show wlan0"] = (True, "inet 192.168.1.9/24 scope global wlan0")
+    table["connect 192.168.1.9:5555"] = (True, "connected to 192.168.1.9:5555")
+    ok, addr = core.go_wireless("S")
+    assert ok and addr == "192.168.1.9:5555" and ["-s", "S", "tcpip", "5555"] in calls
+
+
+def test_go_wireless_no_ip_skips_tcpip(fake_run, monkeypatch):
+    monkeypatch.setattr(core.time, "sleep", lambda *a: None)
+    table, calls = fake_run
+    table["-s S shell ip -f inet addr show wlan0"] = (False, "")
+    table["-s S shell ip route"] = (False, "")
+    ok, _ = core.go_wireless("S")
+    assert not ok and ["-s", "S", "tcpip", "5555"] not in calls
+
+
 def test_disconnect(fake_run):
     table, calls = fake_run
     table["disconnect 1.2.3.4:5555"] = (True, "disconnected 1.2.3.4:5555")

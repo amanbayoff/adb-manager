@@ -1200,6 +1200,32 @@ def connect(addr):
     return ok and "connected to" in out and "cannot" not in out, out
 
 
+def device_ip(serial):
+    """The phone's Wi‑Fi (wlan0) IPv4 address, or None. Tries the wlan0 interface, then the default route."""
+    ok, out = run(["-s", serial, "shell", "ip", "-f", "inet", "addr", "show", "wlan0"], timeout=10)
+    if ok:
+        m = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", out)
+        if m:
+            return m.group(1)
+    ok, out = run(["-s", serial, "shell", "ip", "route"], timeout=10)
+    m = re.search(r"src (\d+\.\d+\.\d+\.\d+)", out) if ok else None
+    return m.group(1) if m else None
+
+
+def go_wireless(serial, port=5555):
+    """Switch a USB device to TCP/IP mode and connect to it over Wi‑Fi. Returns (ok, "ip:port" or error text)."""
+    ip = device_ip(serial)
+    if not ip:
+        return False, t("core.no_ip")
+    ok, out = run(["-s", serial, "tcpip", str(port)], timeout=20)
+    if not ok or "error" in out.lower():
+        return False, out or t("core.no_ip")
+    time.sleep(1.5)  # adbd restarts in the new mode before it accepts a connection
+    addr = f"{ip}:{port}"
+    ok, out = connect(addr)
+    return (True, addr) if ok else (False, out)
+
+
 def pair(addr, code):
     """adb pair host:port (Android 11+ "Wireless debugging" > "Pair using pairing code"); the code goes to the prompt on stdin."""
     addr, code = addr.strip(), code.strip()
