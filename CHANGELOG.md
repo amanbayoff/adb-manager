@@ -3,6 +3,8 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
+### O'zgardi
+- Repodan AI bilan ishlashga oid fayllar olib tashlandi (`ai/`, `CLAUDE.md`, README bo'limi). Dasturga ta'sir qilmaydi.
 
 ## [1.8.2] - 2026-12-10
 ### Tuzatildi
