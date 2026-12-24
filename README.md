@@ -56,9 +56,18 @@ Qo'shimcha tugmalar:
 - **Мастер отключения** ("Поиск и отключение нежелательных приложений"): 4 daraja — **Базовый** (reklama, analitika), **Безопасный** (ishlab chiqaruvchining majburiy bo'lmagan ilovalari), **Средний** (o'rnatilgan brauzer, musiqa, video, o'yin markazlari), **Максимальный** (Google va ishlab chiqaruvchining ko'pchilikka kerak bo'lmaydigan ilovalari; hech narsa oldindan belgilanmaydi, qizil ogohlantirish). Faqat telefonda bor va yoqilgan ilovalar ko'rsatiladi; belgilarni o'zgartirib **Отключить отмеченные** bosiladi (muzlatish, `pm disable-user`, **Включить** bilan qaytadi). Muhim ilovalar (telefon, SystemUI, launcher, sozlamalar, klaviatura, SIM menyusi, Google Play xizmatlari, WebView va h.k.) hech qachon ro'yxatga tushmaydi: dastur buni telefonning joriy launcher va klaviaturasini ham aniqlab tekshiradi.
 - **Сохранить пресет** / **Загрузить пресет**: muzlatilgan va o'chirilgan ilovalar ro'yxatini JSON faylga saqlaydi va boshqa (yoki shu) telefonda qo'llaydi. Yuklashda fayl tekshiriladi, qisqa xulosa va **Применить** tugmasi chiqadi; telefonda yo'q va muhim ilovalar o'tkazib yuboriladi, oxirida hisobot chiqadi.
 
-**Ilova nomi va belgisi**: telefon ulanganda dastur unga kichik yordamchi ilovani (ADB Helper, `helper\adb-helper.apk`, [android-helper](android-helper/README.md)) o'zi o'rnatadi (imzo mos kelmasa, eskisini o'chirib qayta o'rnatadi), ishga tushiradi va ilovalarning haqiqiy nomi va belgisini oladi. Belgilar dastur keshida saqlanadi. APK topilmasa yoki o'rnatilmasa, bir marta qanday qilib qo'lda o'rnatish yozilgan oyna chiqadi; ro'yxat belgilarsiz ham ishlaydi.
+**Ilova nomi va belgisi**: telefon ulanganda dastur kichik yordamchi kodni ([android-helper](android-helper/README.md)) o'rnatmasdan ishga tushiradi va ilovalarning haqiqiy nomi va belgisini oladi. Bu ishlamasa, uni ilova (ADB Helper) sifatida o'rnatadi. Belgilar dastur keshida saqlanadi. APK topilmasa yoki o'rnatilmasa, bir marta qanday qilib qo'lda o'rnatish yozilgan oyna chiqadi; ro'yxat belgilarsiz ham ishlaydi.
 
 Amal bajarilayotganda pastda "Выполняется: …" yozuvi turadi. Biror ilova bo'yicha xato bo'lsa, qisqa sababi bilan oyna chiqadi.
+
+### 1.9.0 dagi vositalar
+
+- **Диагностика**: telefon tekshiruvi (ishlatilgan telefon uchun), tarmoq, sensorlar, ekran testi, hisobot, jonli monitor, animatsiya va DPI.
+- **Файлы**: xotira tahlili; rasm va videolarni kompyuterga (faqat yangilari).
+- **Инструменты → Дополнительно**: Private DNS (reklama), telefonga matn yoki havola.
+- **Приложения**: ruxsatlar, fon cheklovi, XAPK/APKS, papkadan yoki sudrab o'rnatish. To'liq o'chirishdan oldin APK nusxasi saqlanadi.
+- **Журнал → История действий**: amallarni qaytarish.
+- **Устройства**: QR bilan Wi‑Fi, ulash yo'riqnomasi. **Настройки → О программе**: diagnostika fayli.
 
 ### Wi‑Fi orqali ulanish
 

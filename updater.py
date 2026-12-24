@@ -25,6 +25,14 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.9.0": {"ru": "• Значки приложений берутся без установки помощника и без окна на телефоне; «Обновить данные» снова их запрашивает.\n"
+                    "• Если фото модели нет, в рамке телефона виден его экран (нажмите, чтобы обновить). Циклы батареи читаются из большего числа источников.\n"
+                    "• Новое: «Диагностика» (проверка телефона, монитор, ускорение, тест экрана, отчёт), анализ памяти, копия фото и видео, блокировка рекламы (DNS), текст на телефон.\n"
+                    "• Разрешения и фон приложений, история действий с отменой, копия APK перед удалением, XAPK/APKS, установка из папки и перетаскиванием, Wi‑Fi по QR.",
+              "uz": "• Ilova ikonkalari yordamchi o'rnatilmasdan va telefonda oyna ochilmasdan olinadi; «Ma'lumotlarni yangilash» ularni qayta so'raydi.\n"
+                    "• Model rasmi bo'lmasa, telefon ramkasida uning ekrani ko'rinadi (yangilash uchun bosing). Batareya sikli ko'proq manbadan o'qiladi.\n"
+                    "• Yangi: «Diagnostika» (telefon tekshiruvi, monitor, tezlashtirish, ekran testi, hisobot), xotira tahlili, rasm va video zaxirasi, reklamani bloklash (DNS), telefonga matn.\n"
+                    "• Ilova ruxsatlari va fon cheklovi, qaytariladigan amallar tarixi, o'chirishdan oldin APK nusxasi, XAPK/APKS, papkadan va sudrab o'rnatish, QR bilan Wi‑Fi."},
     "1.8.2": {"ru": "• Значки и названия приложений больше не пропадают: помощник на телефоне доделывает работу до конца, а последние значки сохраняются и показываются сразу при запуске.",
               "uz": "• Ilova ikonkalari va nomlari endi yo'qolmaydi: telefondagi yordamchi ishni oxirigacha bajaradi, oxirgi ikonkalar saqlanib, dastur ochilganda darhol ko'rinadi."},
     "1.8.1": {"ru": "• «Процессы»: названия и значки приложений, как в списке «Приложения»; пакет показан отдельным столбцом. Пользовательские и системные — отдельными группами.\n"

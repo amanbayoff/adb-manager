@@ -8,6 +8,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -17,7 +18,7 @@ import webbrowser
 from i18n import T, t
 import updater
 
-VERSION = "1.8.2"
+VERSION = "1.9.0"
 REPO = "amanbayoff/adb-manager"
 WIN = os.name == "nt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -126,9 +127,31 @@ def _pm(serial, *flags):
     return {p for p in (l[8:].strip() for l in out.splitlines() if l.startswith("package:")) if PKG_RE.match(p)}  # the phone wrote it
 
 
+_Thread = threading.Thread  # the real class, kept: a replaced threading.Thread must not change this helper
+
+
+def _together(*calls):
+    """Run the calls at the same time, return their results in order; the first error is raised."""
+    res = [None] * len(calls)
+
+    def one(i):
+        try:
+            res[i] = (True, calls[i]())
+        except Exception as e:
+            res[i] = (False, e)
+    threads = [_Thread(target=one, args=(i,), daemon=True) for i in range(len(calls))]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    for ok, value in res:
+        if not ok:
+            raise value
+    return [value for _, value in res]
+
+
 def packages(serial, kind="user"):
-    inst, every = _pm(serial), _pm(serial, "-u")
-    system, disabled = _pm(serial, "-s", "-u"), _pm(serial, "-d")
+    inst, every, system, disabled = _together(*(lambda f=f: _pm(serial, *f) for f in ((), ("-u",), ("-s", "-u"), ("-d",))))
     removed = every - inst
     names = {"user": inst - system, "system": inst & system, "disabled": disabled,
              "removed": removed, "all": every | inst}[kind]
@@ -235,9 +258,8 @@ def device_info(serial):
     return [(t("prop." + label), props.get(key) or (serial if key == "ro.serialno" else "—")) for label, key in PROPS]
 
 
-def screenshot(serial, dest):
+def screenshot(serial, dest, tmp="/sdcard/adbm_screen.png"):
     """screencap to the phone, pull, delete there (binary-safe without exec-out)."""
-    tmp = "/sdcard/adbm_screen.png"
     ok, out = _act(serial, "shell", "screencap", "-p", tmp, timeout=30)
     if ok:
         ok, out = run(["-s", serial, "pull", tmp, dest], timeout=60)
@@ -339,7 +361,27 @@ BAT_UEVENT = {"cycles": ("POWER_SUPPLY_CYCLE_COUNT", "POWER_SUPPLY_BATT_CYCLE", 
 BAT_DUMP = {"cycles": ("battery_cycle", "batt_cycle", "cycle_count", "cycle count", "cycles"),
             "asoh": ("mSavedBatteryAsoc", "batt_asoc", "asoc")}
 BAT_CMD = "dumpsys battery; echo ===; cat " + BAT_DIR + "uevent 2>/dev/null; for n in " + " ".join(n for v in BAT_NODES.values() for n in v) + \
-          "; do v=$(cat " + BAT_DIR + "$n 2>/dev/null); [ -n \"$v\" ] && echo \"$n=$v\"; done; true"  # last empty node must not make the exit code non-zero ("Ошибка ADB")
+          "; do v=$(cat " + BAT_DIR + "$n 2>/dev/null); [ -n \"$v\" ] && echo \"$n=$v\"; done; " \
+          "echo ===; dumpsys android.hardware.health.IHealth/default 2>/dev/null | grep -i cycle; " \
+          "dumpsys batteryproperties 2>/dev/null | grep -i cycle; true"  # last empty node must not make the exit code non-zero ("Ошибка ADB")
+
+
+def battery_cycles_extra(dump, health):
+    """Cycle count where no plain field has it: Samsung's usage counter (hundredths of a cycle), else the
+    Android 14 health service ("cycle count: N"). None if neither says."""
+    use = dump.get("mSavedBatteryUsage", "")
+    if re.fullmatch(r"\[?\d+\]?", use) and int(use.strip("[]")) >= 100:
+        return int(use.strip("[]")) // 100
+    m = re.search(r"cycle[ _]?count\s*[:=]\s*(\d+)", health, re.I)
+    return int(m.group(1)) if m and int(m.group(1)) > 0 else None
+
+
+def battery_raw(serial):
+    """Everything battery_details reads, as text: saved to a file when a figure is missing on some phone."""
+    ok, out = run(["-s", serial, "shell", BAT_CMD], timeout=30)
+    if not ok:
+        raise RuntimeError(t("core.adb", e=short(out)))
+    return out
 
 
 def battery_details(serial):
@@ -348,6 +390,7 @@ def battery_details(serial):
     if not ok:
         raise RuntimeError(t("core.adb", e=short(out)))
     dump, _, nodes = out.partition("===")
+    nodes, _, health = nodes.partition("===")
     d = dict(re.findall(r"^\s*([\w ]+?): (.*?)\s*$", dump, re.M))
     n = dict(re.findall(r"^(\w+)=(.*?)\s*$", nodes, re.M))
     n = {k.lower(): v for k, v in n.items()}  # sysfs files and uevent lines, one namespace
@@ -364,6 +407,9 @@ def battery_details(serial):
     if re.fullmatch(r"\d{8}", first):  # 20260212 -> 12.02.2026
         first = f"{first[6:]}.{first[4:6]}.{first[:4]}"
     cyc = num(node("cycles"))
+    if not cyc:  # nothing, or a phone that reports 0 in the plain field
+        extra = battery_cycles_extra(d, health)
+        cyc = extra if extra is not None else cyc
     return [("bat.level", f"{d['level']}%" if d.get("level", "").isdigit() else "?"),
             ("bat.tech", d.get("technology") or "?"),
             ("bat.volt", (dec(volt / 1000, ".3f") + " V") if volt is not None else "?"),
@@ -389,6 +435,12 @@ def storage(serial):
 def conn_type(serial):
     """"Wi‑Fi" for ip:port and mDNS (adb-XXXX._adb-tls-connect._tcp) serials, else "USB"."""
     return "Wi‑Fi" if ":" in serial or "._tcp" in serial else "USB"
+
+
+def screen_png(serial, dest):
+    """The phone's current screen as a PNG on the PC (shown in the phone frame when there is no picture)."""
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    return screenshot(serial, dest, "/sdcard/adbm_live.png")  # its own file: "Screenshot" may run meanwhile
 
 
 # --- factory reset (no root: only the phone's own reset screen) ---
@@ -573,7 +625,7 @@ def read_preset(path):
     return {"disabled": list(dict.fromkeys(data["disabled"])), "uninstalled": list(dict.fromkeys(data["uninstalled"]))}
 
 
-def apply_preset(serial, preset, step=None):
+def apply_preset(serial, preset, step=None, changed=None):
     """Freeze/remove each package. Returns {"ok", "missing", "critical", "failed": [(pkg, out)]}. step(i, n)."""
     known, extra = _pm(serial, "-u"), home_and_ime(serial)
     done = (_pm(serial, "-d"), known - _pm(serial))  # already frozen / already removed: nothing to do
@@ -593,6 +645,8 @@ def apply_preset(serial, preset, step=None):
             log(f"{t('preset.title')} {p}: " + ("OK" if ok else t("fail", e=short(out))))
             if ok:
                 res["ok"].append(p)
+                if changed:
+                    changed("disable" if fn is disable else "uninstall", p)
             else:
                 res["failed"].append((p, out))
     return res
@@ -634,12 +688,12 @@ def clear_own_cache():
 UA = f"adb-manager/{VERSION} (https://github.com/{REPO})"  # Wikimedia answers 429 to clients without a contact
 API = "https://{}/w/api.php?format=json&"
 WIKI = API.format("en.wikipedia.org") + "action=query&generator=search&gsrsearch={}&gsrlimit=1" \
-       "&prop=pageimages&piprop=thumbnail&pithumbsize=300"
+       "&prop=pageimages&piprop=thumbnail&pithumbsize=330"
 WD_FIND = API.format("www.wikidata.org") + "action=wbsearchentities&language=en&limit=3&search={}"
 WD_GET = API.format("www.wikidata.org") + "action=wbgetentities&props=claims&ids={}"
 COMMONS = API.format("commons.wikimedia.org") + "action=query&generator=search&gsrnamespace=6&gsrlimit=3" \
-          "&gsrsearch={}&prop=imageinfo&iiprop=url&iiurlwidth=300"
-FILEPATH = "https://commons.wikimedia.org/wiki/Special:FilePath/{}?width=300"  # redirects to upload.wikimedia.org
+          "&gsrsearch={}&prop=imageinfo&iiprop=url&iiurlwidth=330"
+FILEPATH = "https://commons.wikimedia.org/wiki/Special:FilePath/{}?width=330"  # redirects to upload.wikimedia.org
 IMG_HOSTS = ("upload.wikimedia.org", "commons.wikimedia.org")
 # shortcut: fixed variant words; "A5 (2017)" and other year/edition suffixes pass as the same model, extend when a wrong picture is reported
 VARIANTS = r"(5g|pro|plus|ultra|max|lite|mini|fe|s|e|x|\+|\d\w*)"  # "A52" is not "A52 5G" or "A52s"
@@ -756,6 +810,9 @@ def to_png(src, dst):
     return os.path.isfile(dst)
 
 
+NONE_TTL = 7 * 24 * 3600  # "no picture" is asked again after a week (Wikimedia grows)
+
+
 def device_image(serial):
     """("ok", png path) | ("none", None) | ("offline", None) | ("error", None). Asks Wikimedia once per model:
     a picture or a "none" marker stays in the images cache; no answer (offline, error) leaves no marker."""
@@ -766,7 +823,7 @@ def device_image(serial):
     base = os.path.join(d, re.sub(r"[^\w.-]+", "_", name.lower()))
     if os.path.isfile(base + ".png"):
         return "ok", base + ".png"
-    if os.path.isfile(base + ".none"):
+    if os.path.isfile(base + ".none2") and time.time() - os.path.getmtime(base + ".none2") < NONE_TTL:
         return "none", None
     img = ext = None
     try:
@@ -801,7 +858,7 @@ def device_image(serial):
             return "ok", base + ".png"
         if WIN:  # conversion broke here: try again next time
             return "error", None
-    open(base + ".none", "w").close()
+    open(base + ".none2", "w").close()  # ".none2": markers of older versions are ignored
     return "none", None
 
 
@@ -810,10 +867,12 @@ HELPER_FILES = f"/sdcard/Android/data/{HELPER}/files"
 
 
 def helper_apk():
-    return os.path.join(base_dir(), "helper", "adb-helper.apk")
+    """The copy built into the exe (an in-app update replaces only the exe), else the one in the program folder."""
+    inside = os.path.join(getattr(sys, "_MEIPASS", ""), "helper", "adb-helper.apk")
+    return inside if getattr(sys, "_MEIPASS", "") and os.path.isfile(inside) else os.path.join(base_dir(), "helper", "adb-helper.apk")
 
 
-HELPER_VER = 2  # "helper" in index.json; an older helper on the phone is replaced by the bundled APK
+HELPER_VER = 3  # "helper" in index.json; an older helper on the phone is replaced by the bundled APK
 
 
 def helper_install(serial, force=False):
@@ -845,16 +904,51 @@ def _helper_once(serial, dest, wait):
         time.sleep(1)
     else:
         return None, "index.json"
+    return _take(serial, HELPER_FILES, dest)
+
+
+DIRECT_APK = "/data/local/tmp/adbm-helper.apk"
+DIRECT_OUT = "/data/local/tmp/adbm_out"
+
+
+def _take(serial, src, dest):
+    """Pull a result folder of the helper; dest is replaced only by a readable one. Returns (read_index, why)."""
     new = dest + ".new"
     shutil.rmtree(new, ignore_errors=True)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    ok, out = run(["-s", serial, "pull", HELPER_FILES, new], timeout=300)  # new missing: the folder becomes new
+    ok, out = run(["-s", serial, "pull", src, new], timeout=300)  # new missing: the folder becomes new
     if not ok or not read_index(new):
         shutil.rmtree(new, ignore_errors=True)
         return None, "pull: " + short(out) if not ok else "index.json?"
     shutil.rmtree(dest, ignore_errors=True)
     os.replace(new, dest)
     return read_index(dest), ""
+
+
+def direct_dump(serial, dest):
+    """Names and icons with no install and no window: the helper APK runs through app_process as the adb shell user,
+    so a locked screen or a frozen background app cannot stop it. (result, "") or (None, why)."""
+    apk = helper_apk()
+    if not os.path.isfile(apk):
+        return None, "missing"
+    ok, out = run(["-s", serial, "push", apk, DIRECT_APK], timeout=120)
+    if not ok:
+        return None, "push: " + short(out)
+    cmd = (f"rm -rf {DIRECT_OUT}; CLASSPATH={DIRECT_APK} app_process /system/bin {HELPER}.Cli {DIRECT_OUT}")
+    ok, out = run(["-s", serial, "shell", cmd], timeout=240)
+    res, why = (None, "app_process: " + short(out)) if "ADBM_OK" not in out else _take(serial, DIRECT_OUT, dest)
+    run(["-s", serial, "shell", f"rm -rf {DIRECT_OUT} {DIRECT_APK}"], timeout=30)
+    return res, why
+
+
+def app_icons(serial, dest):
+    """(ok, error text, result): the windowless way first; the installed helper app only if that gave nothing."""
+    res, why = direct_dump(serial, dest)
+    if res:
+        return True, "", res
+    log(t("helper.direct_fail", why=why))
+    ok, out = helper_install(serial)
+    return ok, out, helper_dump(serial, dest) if ok else None
 
 
 def helper_dump(serial, dest, wait=120, tries=2):
@@ -1144,7 +1238,8 @@ def check_update(current=VERSION):
 def missing_parts(base=None):
     """Folders the installer ships but an exe-only update (1.2.0 updater) leaves out."""
     b = base or base_dir()
-    return [p for p in ("scrcpy", "helper") if not os.path.isdir(os.path.join(b, p))]
+    need = ("scrcpy",) if os.path.isfile(helper_apk()) else ("scrcpy", "helper")
+    return [p for p in need if not os.path.isdir(os.path.join(b, p))]
 
 
 def run_setup(version=VERSION):

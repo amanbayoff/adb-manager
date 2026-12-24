@@ -4,6 +4,19 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 
 ## [Chiqmagan]
 
+## [1.9.0] - 2026-12-24
+### Tuzatildi
+- Ilova ikonkalari: yordamchi kod telefonga o'rnatilmasdan va oyna ochilmasdan (`app_process`) ishlaydi, shuning uchun ekran qulfi va fon muzlatilishi xalaqit bermaydi. Ishlamasa, eski usul (yordamchi ilova) qo'llanadi. "Обновить данные" ikonkalarni endi haqiqatan qayta so'raydi; dastur keshi tozalangach ham qaytadi.
+- Telefon rasmi: model rasmi topilmasa, ramka ichida telefonning hozirgi ekrani (bosilsa yangilanadi). "Topilmadi" belgisi bir haftadan keyin eskiradi.
+- Batareya sikli: Samsung `mSavedBatteryUsage` va Android 14 health xizmatidan ham o'qiladi; "Подробнее" oynasida xom ma'lumotni saqlash tugmasi.
+### Qo'shildi
+- "Диагностика" bo'limi: telefon tekshiruvi (bootloader, root, Knox, Google akkaunt, batareya, yamoq), tarmoq, sensorlar, ekran testi, hisobot, jonli monitor, tezlashtirish (animatsiya, DPI).
+- Xotira tahlili; rasm va videolarni kompyuterga (faqat yangilari); Private DNS orqali reklamani bloklash; telefonga matn/havola.
+- Ilova ruxsatlari, fon cheklovi, amallar tarixi (qaytarish), to'liq o'chirishdan oldin APK nusxasi, XAPK/APKS/APKM, papkadan va sudrab-tashlab o'rnatish, QR bilan Wi‑Fi, birinchi ulanish yo'riqnomasi, diagnostika fayli.
+### O'zgardi
+- Ilovalar ro'yxati tezroq (4 ta so'rov bir vaqtda), ikonkalar 48 px. Kod bo'laklarga ajratildi. Yordamchi APK endi exe ichida.
+- Haqiqiy telefonda sinalmagan; ikonka, ruxsat, DNS, DPI va boshqa adb buyruqlarining bir qismi Android 14 emulyatorida tekshirildi.
+
 ## [1.8.2] - 2026-12-10
 ### Tuzatildi
 - "Приложения": ikonkalar va nomlar goh chiqib, goh chiqmasdi. Sabab: yordamchi ilova oynasini darhol yopardi, ish fonda qolardi va Android (14 da standart) fondagi jarayonni muzlatardi; uzoq ro'yxatda `index.json` yozilmay qolardi. Endi yordamchi ko'rinmas, bosilmaydigan oyna bilan ish tugaguncha ochiq turadi (versiya 2).

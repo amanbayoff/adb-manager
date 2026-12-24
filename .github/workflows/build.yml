@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest "pyinstaller>=6.9"  # PYINSTALLER_RESET_ENVIRONMENT (updater restart, selftest)
+      - run: pip install pytest "pyinstaller>=6.9" "segno==1.6.6" "tkinterdnd2==0.7.0"  # PYINSTALLER_RESET_ENVIRONMENT (updater restart, selftest)
       - run: pytest -q
       - name: Tag must match VERSION (else the updater offers the same release forever)
         if: env.TAG != ''
@@ -47,13 +47,14 @@ jobs:
       - name: Release notes from CHANGELOG.md (fails if the version has no section)
         if: env.TAG != ''
         run: python release_notes.py "$env:TAG"
-      - run: pyinstaller --onefile --windowed --name adb-manager --icon icon.ico --add-data "icon.png;." app.py
-      - name: Delta update manifest (chunks + SHA-256 of the exe)
-        run: python updater.py manifest dist/adb-manager.exe dist/adb-manager.exe.json
       - uses: actions/download-artifact@v4
         with:
           name: adb-helper
           path: helper-apk
+      # the helper is inside the exe: the in-app update replaces only the exe
+      - run: pyinstaller --onefile --windowed --name adb-manager --icon icon.ico --add-data "icon.png;." --add-data "helper-apk/adb-helper.apk;helper" --collect-all tkinterdnd2 --exclude-module unittest --exclude-module pydoc --exclude-module sqlite3 app.py
+      - name: Delta update manifest (chunks + SHA-256 of the exe)
+        run: python updater.py manifest dist/adb-manager.exe dist/adb-manager.exe.json
       - name: Package with platform-tools
         shell: pwsh
         run: |

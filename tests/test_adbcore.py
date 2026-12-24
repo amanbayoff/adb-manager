@@ -941,7 +941,7 @@ def test_helper_failure_keeps_last_result_and_updates_old_helper(monkeypatch, tm
     (tmp_path / "helper" / "adb-helper.apk").write_bytes(b"PK")
     dest = tmp_path / "icons" / "S"
     dest.mkdir(parents=True)
-    (dest / "index.json").write_text('{"version": 1, "helper": 2, "apps": {"old.app": "Old"}}')
+    (dest / "index.json").write_text('{"version": 1, "helper": 3, "apps": {"old.app": "Old"}}')
     runs, index = [], {"text": None}
 
     def fake(args, adb=None, timeout=120):
@@ -964,7 +964,7 @@ def test_helper_failure_keeps_last_result_and_updates_old_helper(monkeypatch, tm
     assert core.helper_dump("S", str(dest), wait=1) == ({"a.b": "AB"}, {})
     assert sum(r.startswith("install ") for r in runs) == 1  # old helper replaced for next time
     runs.clear()
-    index["text"] = '{"version": 1, "helper": 2, "apps": {"a.b": "AB"}}'
+    index["text"] = '{"version": 1, "helper": 3, "apps": {"a.b": "AB"}}'
     assert core.helper_dump("S", str(dest), wait=1) and not any(r.startswith("install ") for r in runs)
 
 
