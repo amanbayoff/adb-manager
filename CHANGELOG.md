@@ -7,7 +7,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - Tema sayqallandi: light rejim neytralroq, dark rejim chuqurroq va zamonaviyroq (GitHub-dark uslubi), standart accent `#2f6bff` (chuqurroq ko'k), status ranglari kontrastliroq, burchak radiusi biroz kattaroq (Win11 hissi). Mavjud maxsus dizayn (dumaloq kartalar, accent tizimi, DWM title bar) saqlandi.
 - "Barcha keshlarni tozalash" endi faqat ilova keshlarini (`pm trim-caches`) emas, tashqi ilova keshlarini (`/sdcard/Android/data/*/cache`), eskizlarni va vaqtinchalik fayllarni ham tozalaydi; log buferlari ham bo'shatiladi. Faqat kesh/vaqtinchalik fayllar — ilova ma'lumoti, akkauntlar va sozlamalar tegilmaydi. Root talab qilmaydi; Android 11+ da tashqi keshga ruxsat bo'lmasa, o'sha qadam o'tkazib yuboriladi.
 ### Tozalandi
-- Ishlatilmayotgan kod olib tashlandi: `app.py`da keraksiz importlar, `tools.py`da `dns_get`/`bg_restricted`, `adbcore.py`da `adb_command`.
+- Ishlatilmayotgan kod olib tashlandi: `tools.py`da `dns_get`/`bg_restricted`, `adbcore.py`da `adb_command`.
 
 ## [1.9.0] - 2026-12-24
 ### Tuzatildi
