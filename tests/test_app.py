@@ -12,6 +12,7 @@ REAL_THREAD = threading.Thread  # the fixture swaps threading.Thread for SyncThr
 tk = pytest.importorskip("tkinter")
 import adbcore as core  # noqa: E402
 import app  # noqa: E402
+import ui_console  # noqa: E402
 
 PM = "-s S shell pm list packages"
 TABLE = {
@@ -44,6 +45,7 @@ def gui(monkeypatch, tmp_path):
         return TABLE.get(" ".join(args), (True, "Success"))
     monkeypatch.setattr(core, "run", run)
     monkeypatch.setattr(core, "find_adb", lambda base=None: "/fake/adb")
+    monkeypatch.setattr(app.tools, "apk_copy", lambda s, p: (True, [], ""))  # the APK copy has its own tests
     monkeypatch.setattr(core, "check_update", lambda current=None: None)
     monkeypatch.setattr(core, "base_dir", lambda: str(tmp_path))
     monkeypatch.setattr(app, "SETTINGS", str(tmp_path / "settings.json"))
@@ -649,7 +651,7 @@ def test_console_logcat_stream_and_trim(gui, monkeypatch):
     gui.logproc = proc
     gui.run_cmd()  # running: the button stops it
     assert proc.killed and gui.logproc is None
-    monkeypatch.setattr(app, "MAX_LINES", 10)
+    monkeypatch.setattr(ui_console, "MAX_LINES", 10)
     for i in range(30):
         gui.write_out(f"x{i}")
     assert int(gui.out.index("end-1c").split(".")[0]) <= 11 and "x29" in gui.out.get("1.0", "end")
@@ -1110,7 +1112,8 @@ def test_apps_page_tabs_versions_size_select_menu(gui, monkeypatch):
     assert gui.tree.get_children() == ("com.vendor.bloat",)
     # ⋮ menu holds every action and APK saving
     labels = [gui.menu.entrycget(i, "label") for i in range(gui.menu.index("end") + 1) if gui.menu.type(i) == "command"]
-    assert labels == ["Удалить", "Восстановить", "Отключить", "Включить", "Сохранить APK"]
+    assert labels == ["Удалить", "Восстановить", "Отключить", "Включить", "Сохранить APK", "Разрешения",
+                      "Ограничить работу в фоне", "Разрешить работу в фоне"]
     # installing an APK asks the versions again
     monkeypatch.setattr(app.filedialog, "askopenfilenames", lambda **k: ("/x/a.apk",))
     gui.vers["S"] = {}
@@ -1797,7 +1800,7 @@ def test_presets_save_load_apply(gui, monkeypatch, tmp_path):
 def test_program_cache_in_settings(gui, monkeypatch, tmp_path):
     t = gui.t
     img = tmp_path / "cache" / "images"
-    img.mkdir(parents=True)
+    img.mkdir(parents=True, exist_ok=True)
     (img / "a.jpg").write_bytes(b"x" * 2_000_000)
     gui.show("settings")
     gui.show_sub("cache")

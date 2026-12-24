@@ -9,7 +9,7 @@ JAR=$SDK/platforms/android-34/android.jar
 
 rm -rf out && mkdir -p out/classes
 "$BT/aapt2" link -o out/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml
-javac --release 8 -Xlint:-options -classpath "$JAR" -d out/classes Dump.java
+javac --release 8 -Xlint:-options -classpath "$JAR" -d out/classes *.java
 "$BT/d8" --release --min-api 21 --lib "$JAR" --output out $(find out/classes -name '*.class')
 (cd out && zip -q unsigned.apk classes.dex)
 "$BT/zipalign" -f 4 out/unsigned.apk out/aligned.apk

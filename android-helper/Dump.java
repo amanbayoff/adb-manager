@@ -15,7 +15,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
-/** Writes app labels (index.json) and 96x96 icons (<package>.png) to the external files dir; see CONTRACT.md. */
+/** Writes app labels (index.json) and icons (<package>.png) to a folder; see CONTRACT.md. Also used by Cli (no window). */
 public class Dump extends Activity {
     @Override
     protected void onCreate(Bundle state) {
@@ -59,9 +59,14 @@ public class Dump extends Activity {
         }
     }
 
+    static final int SIZE = 48; // the PC shows icons at 48 px
+
     static void dump(Context c) throws Exception {
         File dir = c.getExternalFilesDir(null);
-        if (dir == null) return;
+        if (dir != null) dump(c, dir);
+    }
+
+    static void dump(Context c, File dir) throws Exception {
         File[] old = dir.listFiles();
         if (old != null) for (File f : old) if (f.getName().endsWith(".png")) f.delete();
 
@@ -76,8 +81,8 @@ public class Dump extends Activity {
             File png = new File(dir, ai.packageName + ".png");
             try {
                 Drawable d = pm.getApplicationIcon(ai);
-                Bitmap bm = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
-                d.setBounds(0, 0, 96, 96);
+                Bitmap bm = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+                d.setBounds(0, 0, SIZE, SIZE);
                 d.draw(new Canvas(bm));
                 OutputStream out = new FileOutputStream(png);
                 try {
@@ -91,7 +96,7 @@ public class Dump extends Activity {
             }
         }
 
-        String json = new JSONObject().put("version", 1).put("helper", 2).put("apps", apps).toString();
+        String json = new JSONObject().put("version", 1).put("helper", 3).put("apps", apps).toString();
         File tmp = new File(dir, "index.json.tmp");
         OutputStream out = new FileOutputStream(tmp);
         try {

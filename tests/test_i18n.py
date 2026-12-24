@@ -44,7 +44,8 @@ def russian_strings(name):
 
 def test_no_hardcoded_text():
     assert russian_strings("app.py") == [(r, '"х"') for r, s in russian_strings("app.py") if s == '"х"']  # keyboard input
-    assert russian_strings("adbcore.py") == []
+    for name in ("adbcore.py", "tools.py", "common.py", "ui_console.py", "ui_files.py", "ui_procs.py", "ui_settings.py"):
+        assert russian_strings(name) == [(r, s) for r, s in russian_strings(name) if s == '"х"'], name
     src = open(os.path.join(ROOT, "updater.py"), encoding="utf-8").read().splitlines()
     start = next(i for i, l in enumerate(src, 1) if l.startswith("WHATS_NEW = {"))
     end = next(i for i, l in enumerate(src, 1) if i > start and l == "}")
