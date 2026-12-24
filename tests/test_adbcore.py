@@ -625,6 +625,26 @@ def test_clear_app_cache(fake_run, monkeypatch):
     assert core.clear_app_cache("S", "x; reboot") == ("none", 0) and len(calls) == n  # never reaches the shell
 
 
+def test_clear_all_caches_runs_trim_and_junk(fake_run, monkeypatch):
+    table, calls = fake_run
+    monkeypatch.setattr(core, "storage", lambda s: None)  # no df numbers
+    ok, out, freed, before, after = core.clear_all_caches("S")
+    assert ok and freed is None and before is None and after is None
+    assert ["-s", "S", "shell", "pm", "trim-caches", "999G"] in calls
+    assert ["-s", "S", "logcat", "-b", "all", "-c"] in calls
+    junk = next(c for c in calls if c[:3] == ["-s", "S", "shell"] and "trim-caches" not in c and c[3].startswith("rm "))
+    assert "/sdcard/Android/data/*/cache/*" in junk[3] and junk[3].endswith("true")
+
+
+def test_clear_all_caches_skips_junk_when_trim_fails(fake_run, monkeypatch):
+    table, calls = fake_run
+    monkeypatch.setattr(core, "storage", lambda s: None)
+    table["-s S shell pm trim-caches 999G"] = (False, "error")
+    ok, out, freed, before, after = core.clear_all_caches("S")
+    assert not ok
+    assert not any(c[:3] == ["-s", "S", "logcat"] for c in calls)  # no junk step after a failed trim
+
+
 def test_processes(fake_run):
     table, _ = fake_run
     table["-s S shell ps -A -o USER,PID,RSS,NAME"] = (True, "USER  PID  RSS NAME\nroot 1 5000 init\n"

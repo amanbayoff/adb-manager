@@ -306,11 +306,29 @@ def clear_cache(serial):
     return _act(serial, "shell", "pm", "trim-caches", "999G", timeout=120)
 
 
+# Best-effort, non-root junk beyond trim-caches. Cache/temp only: app data, databases and settings are untouched.
+# Each step may fail (scoped storage blocks /sdcard/Android/data on Android 11+); failures are ignored on purpose.
+JUNK_CMDS = (
+    "rm -rf /sdcard/Android/data/*/cache/* 2>/dev/null",      # every app's external cache
+    "rm -rf /sdcard/DCIM/.thumbnails/* /sdcard/.thumbnails/* 2>/dev/null",  # thumbnails regenerate when needed
+    "rm -rf /data/local/tmp/adbm-* 2>/dev/null",              # this program's own leftovers
+    "true",  # the chain always ends 0, so a missing path never looks like an adb failure
+)
+
+
+def clear_junk(serial):
+    """Delete cache/temp files pm trim-caches does not reach. Best effort; never raises. Returns nothing."""
+    run(["-s", serial, "shell", " ; ".join(JUNK_CMDS)], timeout=120)
+    run(["-s", serial, "logcat", "-b", "all", "-c"], timeout=30)  # empty the log buffers
+
+
 def clear_all_caches(serial):
-    """clear_cache plus df before and after: (ok, out, freed bytes, used before, used after). Freed is never negative
-    (other writes can fill the disk meanwhile); no df answer: None for the sizes."""
+    """clear_cache and clear_junk, with df before and after: (ok, out, freed bytes, used before, used after).
+    Freed is never negative (other writes can fill the disk meanwhile); no df answer: None for the sizes."""
     before = storage(serial)
     ok, out = clear_cache(serial)
+    if ok:
+        clear_junk(serial)
     after = storage(serial) if ok else before
     if not before or not after:
         return ok, out, None, before and before[0], after and after[0]
@@ -1119,11 +1137,6 @@ def adb_args(serial, cmd):
     if not serial:
         raise LookupError(sub)
     return ["-s", serial, *args]
-
-
-def adb_command(serial, cmd):
-    """(ok, output) of `adb <cmd>`; same refusals as adb_args."""
-    return run(adb_args(serial, cmd), timeout=120)
 
 
 def shell(serial, cmd):

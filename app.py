@@ -20,7 +20,7 @@ import i18n
 import tools
 import updater
 from i18n import t
-from common import (ACCENTS, THEMES, WHITE, ICONS, SECTIONS, SUBS, KINDS, ROOT, URL, DEFAULTS, CHOICES, LIMITS, QUICK, NAV_KEYS, ICON_RETRY, PIC, ICON, OPT_COLS, MAX_LINES, ACTIONS, CONFIRM, RESET_WORD, RUN_KEY, human, autostart, res)
+from common import (THEMES, WHITE, ICONS, SECTIONS, KINDS, ROOT, DEFAULTS, CHOICES, LIMITS, ICON_RETRY, PIC, ICON, OPT_COLS, ACTIONS, CONFIRM, RESET_WORD, human, res)
 from ui_console import ConsolePage
 from ui_extras import ADS_HOSTS, ExtrasPage
 from ui_files import FilesPage

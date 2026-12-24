@@ -124,12 +124,6 @@ def media_copy(serial, path, dest):
 DNS = {"adguard": "dns.adguard-dns.com", "mullvad": "adblock.dns.mullvad.net"}
 
 
-def dns_get(serial):
-    """"" (off / automatic) or the private DNS host name the phone uses."""
-    out = _lines(_sh(serial, "settings get global private_dns_mode; settings get global private_dns_specifier"))
-    return out[1].strip() if len(out) > 1 and out[0].strip() == "hostname" else ""
-
-
 HOST_RE = re.compile(r"^(?=.{4,253}$)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
 
 
@@ -201,10 +195,6 @@ def set_permission(serial, pkg, perm, grant):
 
 
 # --- background restriction ---
-def bg_restricted(serial, pkg):
-    return "RUN_ANY_IN_BACKGROUND: ignore" in _sh(serial, f"cmd appops get {shlex.quote(pkg)} RUN_ANY_IN_BACKGROUND")
-
-
 def bg_restrict(serial, pkg, on):
     return core._act(serial, "shell", "cmd", "appops", "set", pkg, "RUN_ANY_IN_BACKGROUND", "ignore" if on else "allow")
 
