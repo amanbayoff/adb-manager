@@ -1,6 +1,6 @@
 # Holat
 
-Versiya 1.10.0 kodda tayyor, main'ga birlashtirildi (362 test). Teg/reliz foydalanuvchi ruxsatini kutmoqda. Tarix: `CHANGELOG.md`.
+Versiya 1.10.0 RELIZ QILINDI (2026-12-24): CI yashil (362 test), reliz fayllari (exe, manifest, o'rnatgich, zip) yuklandi, update tekshirildi (SHA-256 mos, 1489 chunk). Tarix: `CHANGELOG.md`.
 
 ## 1.10.0 rejasi (bosqichma-bosqich, `[Chiqmagan]`ga yig'ilyapti)
 1. [x] **1-bosqich — ichki:** kod tozalash + "Barcha keshlarni tozalash" kengaytirildi (trim-caches + tashqi kesh + eskiz + log buferi).
