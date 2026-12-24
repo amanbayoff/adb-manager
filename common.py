@@ -7,14 +7,14 @@ import i18n
 from i18n import t
 
 # --- design system (colors measured from docs/design/design.png) ---
-ACCENTS = ["#1773ee", "#9660ec", "#247eca", "#27a565", "#fe9a2c", "#f6595b", "#667093"]
+ACCENTS = ["#2f6bff", "#9660ec", "#247eca", "#27a565", "#fe9a2c", "#f6595b", "#667093"]
 THEMES = {
-    "light": dict(bg="#f6f8fe", side="#f3f6fd", card="#ffffff", border="#e3e8f2", fg="#111827", dim="#6b7280",
-                  field="#ffffff", head="#f3f6fb", ok="#15803d", okbg="#dcfce7", warn="#b45309", warnbg="#fef3c7",
+    "light": dict(bg="#f2f4f7", side="#eef1f6", card="#ffffff", border="#e4e8ef", fg="#1b2230", dim="#64748b",
+                  field="#ffffff", head="#f5f7fa", ok="#15803d", okbg="#dcfce7", warn="#b45309", warnbg="#fef3c7",
                   err="#dc2626", errbg="#fee2e2", info="#1d4ed8", infobg="#dbeafe"),
-    "dark": dict(bg="#0f1623", side="#141c2b", card="#1a2333", border="#2a3548", fg="#e5e9f0", dim="#8b95a7",
-                 field="#1f2a3c", head="#202b3e", ok="#4ade80", okbg="#14361f", warn="#fbbf24", warnbg="#3b2f0c",
-                 err="#f87171", errbg="#3f1d1d", info="#93c5fd", infobg="#1e3a5f"),
+    "dark": dict(bg="#0d1117", side="#131a24", card="#182230", border="#283546", fg="#e6edf3", dim="#8b949e",
+                 field="#1f2a39", head="#1c2635", ok="#56d364", okbg="#12341d", warn="#e3b341", warnbg="#3a2d0a",
+                 err="#f85149", errbg="#3c1618", info="#79c0ff", infobg="#163252"),
 }
 WHITE = "#ffffff"
 # Segoe MDL2 Assets glyphs (Windows 10/11); elsewhere plain Unicode

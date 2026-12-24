@@ -3,8 +3,8 @@ import math
 import tkinter as tk
 from tkinter import ttk
 
-R = 10  # px: card and pill corner radius
-BR = 7  # px: button corner radius
+R = 12  # px: card and pill corner radius
+BR = 8  # px: button corner radius
 
 
 def blend(a, b, k):
