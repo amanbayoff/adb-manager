@@ -25,6 +25,16 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "1.10.0": {"ru": "• Новое: «Перейти на Wi‑Fi» одной кнопкой (USB → беспроводное подключение, кабель можно отсоединить).\n"
+                     "• «Неиспользуемые приложения»: находит давно не открывавшиеся приложения — их можно удалить.\n"
+                     "• «Трансляция экрана»: настройки scrcpy (разрешение, кадры/с, битрейт, гашение экрана и др.).\n"
+                     "• «Сброс» теперь пошаговый с защитой FRP: сначала удаление Google-аккаунтов, затем сброс — чтобы после сброса телефон не заблокировался.\n"
+                     "• Обновлён вид: тёмная/светлая тема, боковая панель вместо отдельных окон, меню «Действия»/«Ещё» в списках приложений и процессов. «Очистить все кэши» убирает больше мусора.",
+               "uz": "• Yangi: «Перейти на Wi‑Fi» bir tugma bilan (USB → simsiz ulanish, kabelni uzsa bo'ladi).\n"
+                     "• «Неиспользуемые приложения»: ancha ochilmagan ilovalarni topadi — ularni o'chirsa bo'ladi.\n"
+                     "• «Трансляция экрана»: scrcpy sozlamalari (o'lcham, kadr/s, bitreyt, ekranni o'chirish va h.k.).\n"
+                     "• «Сброс» endi bosqichli, FRP himoyasi bilan: avval Google akkauntlarni o'chirish, keyin reset — tiklashdan keyin telefon bloklanmasligi uchun.\n"
+                     "• Yangi ko'rinish: tema, alohida oynalar o'rniga yon panel, ilova/jarayon ro'yxatlarida «Действия»/«Ещё» menyulari. «Barcha keshlarni tozalash» ko'proq keraksizni tozalaydi."},
     "1.9.0": {"ru": "• Значки приложений берутся без установки помощника и без окна на телефоне; «Обновить данные» снова их запрашивает.\n"
                     "• Если фото модели нет, в рамке телефона виден его экран (нажмите, чтобы обновить). Циклы батареи читаются из большего числа источников.\n"
                     "• Новое: «Диагностика» (проверка телефона, монитор, ускорение, тест экрана, отчёт), анализ памяти, копия фото и видео, блокировка рекламы (DNS), текст на телефон.\n"

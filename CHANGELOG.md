@@ -2,7 +2,7 @@
 
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
-## [Chiqmagan]
+## [1.10.0] - 2026-12-24
 ### Qo'shildi
 - "Сброс до заводских настроек" oynasi bosqichli bo'ldi (FRP himoyasi): 1-qadam — Google akkauntlari avto-aniqlanadi; bo'lsa, FRP ogohlantirishi va "akkaunt sozlamalarini ochish" + "qayta tekshirish". Akkaunt qolguncha reset bosqichi bloklanadi. 2-qadam — akkaunt 0 bo'lgachgina so'z-tasdiq va reset ekranini ochish ishlaydi. Shu tartibda reset'dan keyin FRP bloki chiqmaydi. (Root yo'q — avto-bosish yo'q, dastur faqat kerakli ekranlarni ochadi.)
 - "Трансляция экрана" sahifasida "Настройки трансляции" tugmasi (panelда ochiladi): maksimal o'lcham, kadr/s, bitreyt, ekranni o'chirish, uxlamaslik, teginishlarni ko'rsatish. Sozlamalar saqlanadi va scrcpy keyingi ishga tushganда qo'llanadi (scrcpy 1.x/2.x bitreyt bayrog'i avtomatik tanlanadi).
