@@ -1,6 +1,6 @@
 # Holat
 
-Versiya 1.9.0 release qilingan (2026-12-24). Tarix: `CHANGELOG.md`.
+Versiya 1.10.0 kodda tayyor, main'ga birlashtirildi (362 test). Teg/reliz foydalanuvchi ruxsatini kutmoqda. Tarix: `CHANGELOG.md`.
 
 ## 1.10.0 rejasi (bosqichma-bosqich, `[Chiqmagan]`ga yig'ilyapti)
 1. [x] **1-bosqich — ichki:** kod tozalash + "Barcha keshlarni tozalash" kengaytirildi (trim-caches + tashqi kesh + eskiz + log buferi).
