@@ -3,8 +3,6 @@
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
 ## [Chiqmagan]
-### O'zgardi
-- Repodan AI bilan ishlashga oid fayllar olib tashlandi (`ai/`, `CLAUDE.md`, README bo'limi). Dasturga ta'sir qilmaydi.
 
 ## [1.8.2] - 2026-12-10
 ### Tuzatildi
@@ -38,9 +36,8 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 
 ## [1.7.0] - 2026-12-09
 ### Qo'shildi
-- "Устройства": **Сопряжение** — `adb pair IP:port` (Android 11+ «Отладка по Wi‑Fi», kod stdin orqali). Manba: `ai/adb-docs/android-dev/adb.md` (Wireless debugging).
+- "Устройства": **Сопряжение** — `adb pair IP:port` (Android 11+ «Отладка по Wi‑Fi», kod stdin orqali).
 - "Устройства": **Перезапустить adb** (`kill-server` + `start-server`) — qotib qolgan "offline" holati uchun.
-- Ichki hujjat: `ai/adb-docs/` (ADB, logcat, dumpsys, bmgr, dev-options, platform-tools va fastboot rasmiy hujjatlarining to'liq nusxasi). Dasturga ta'sir qilmaydi; agent yangi vazifadan oldin shu yerni o'qiydi.
 
 ## [1.6.1] - 2026-12-09
 ### Tuzatildi
@@ -138,13 +135,6 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - "О программе": versiya, MIT litsenziya (`LICENSE` fayli), GitHub havolasi.
 - Delta yangilanish: faqat o'zgargan bo'laklar yuklanadi (release'da `adb-manager.exe.json` manifesti, SHA-256 tekshiruvi, uzilsa davom etadi, yangi versiya ishga tushmasa eski versiya qaytariladi, progress bar). Manifest bo'lmasa butun fayl yuklanadi. Manifest qiymatlari tekshiriladi; dastur papkasiga yozib bo'lmasa (masalan, Program Files) tushunarli xato chiqadi va joriy versiya buzilmaydi; o'chirishda yangilanish keshi va `.old` fayli ham o'chiriladi.
 - Yangilangandan keyin bir marta ruscha "Что нового" oynasi chiqadi.
-- `ai/PROGRESS.md`: uzoq ishning jarayoni yoziladi, yangi sessiya shu yerdan davom etadi.
-### O'zgardi
-- Maslahatchi jurnalni o'zi yozadi (ko'rsatma versiyasi 3); faylni qo'lda almashtirish shart emas.
-- Yangilash eslatmasi: Claude Code har bir merge'dan keyin, maslahatchi esa repoda yangi ko'rsatma versiyasini ko'rganda `yangilan` deb yozishni eslatadi.
-- Claude Project maslahatchisi uchun materiallar (`ai/advisor/`, `ai/PROMPT.md`) va prompt engineering skill'i (MIT) qo'shildi; Claude Code maslahatchi yozgan promptni tekshirib, kamchiliklarini aytadi.
-- Kod yozish qoidasi sifatida asl Ponytail skill'i (MIT) `ai/skills/ponytail/`ga qo'shildi; agentlar shu bo'yicha ishlaydi.
-- AI uchun barcha qoidalar, agentlar va vositalar `ai/` papkasiga jamlandi; README'ga "AI bilan ishlash" bo'limi qo'shildi.
 
 ### Tuzatildi
 - Tor oynada log panelining aylantirish chizig'i ko'rinmay qolardi.
