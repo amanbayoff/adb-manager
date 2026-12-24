@@ -2194,3 +2194,90 @@ def test_unreadable_icon_is_read_again_later(gui, tmp_path):
     assert gui.image(p, 48) is None
     tk.PhotoImage(width=4, height=4).write(p, format="png")
     assert gui.image(p, 48) is not None  # a missing file is not remembered as "no image"
+
+
+def test_new_windows_open_and_work(gui, monkeypatch):
+    """Every new page and window is built and filled with a fake phone; any Tk or code error fails here."""
+    t = gui.t
+    errors = []
+    gui.root.report_callback_exception = lambda *a: errors.append(a)
+    t["table"]["-s S shell pm list packages -3"] = (True, "package:com.user.app\n")
+    gui.show("diag")
+    gui.run_check()
+    pump(gui)
+    assert gui.chk.get_children()
+    gui.run_network()
+    gui.run_sensors()
+    gui.read_speed()
+    gui.apply_animation("0.5")
+    gui.toggle_monitor()
+    pump(gui)
+    assert gui.mon_on
+    gui.toggle_monitor()
+    assert not gui.mon_on and gui.mon_job is None
+    gui.run_report()
+    gui.storage_window()
+    gui.permissions_window()
+    gui.permissions_window("com.user.app")
+    gui.history_window()
+    gui.guide()
+    pytest.importorskip("segno")
+    monkeypatch.setattr(app.tools, "qr_pair", lambda *a, **k: (False, "x"))
+    gui.qr_window()
+    pump(gui)
+    assert not errors and len([w for w in gui.root.winfo_children() if isinstance(w, app.tk.Toplevel)]) >= 7
+
+
+def test_full_uninstall_keeps_apk_copy_and_history(gui, monkeypatch):
+    t = gui.t
+    monkeypatch.setattr(app.tools, "apk_copy", lambda s, p: (False, [], "no space"))
+    gui.tree.selection_set("com.user.app")
+    t["answers"][:] = [True]
+    gui.do("uninstall")
+    pump(gui)
+    assert not any("uninstall" in c for c in t["calls"]) and t["infos"][-1][0] == "error"  # no copy: not deleted
+    monkeypatch.setattr(app.tools, "apk_copy", lambda s, p: (True, ["x.apk"], ""))
+    gui.tree.selection_set("com.user.app")
+    t["answers"][:] = [True]
+    gui.do("uninstall")
+    pump(gui)
+    assert ["-s", "S", "shell", "pm", "uninstall", "com.user.app"] in t["calls"]
+    assert [(e["action"], e["pkg"], e["apk"]) for e in app.tools.history()] == [("full", "com.user.app", ["x.apk"])]
+
+
+def test_picture_falls_back_to_the_phone_screen(gui, monkeypatch):
+    def shot(serial, dest):
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        img = app.tk.PhotoImage(width=108, height=240)
+        img.put("#ff0000", to=(0, 0, 108, 240))
+        img.write(dest, format="png")
+        return True, ""
+    monkeypatch.setattr(core, "device_image", lambda s: ("none", None))
+    monkeypatch.setattr(core, "screen_png", shot)
+    gui.pics.clear()
+    gui.load_picture("S")
+    pump(gui)
+    assert gui.pics["S"][0] == "live" and gui.ov["pic"].cget("image") and gui.ov["pic"].cget("text") == "Экран телефона"
+    gui.refresh_screen()
+    pump(gui)
+    assert gui.ov["pic"].cget("image")
+
+
+@pytest.mark.parametrize("lang", ["ru", "uz"])
+def test_diag_and_files_fit_at_min_size(gui, lang):
+    gui.cfg.update(lang=lang, font_size=app.LIMITS["font_size"][1])
+    gui.apply_settings()
+    gui.rebuild()
+    gui.root.geometry("700x480")
+    for page, tabs in (("diag", 3), ("files", 1), ("devices", 1), ("journal", 1), ("apps", 1), ("tools", 4)):
+        gui.show(page)
+        for i in range(tabs):
+            nb = {"diag": gui.diag_nb, "tools": gui.tools_nb}.get(page)
+            if nb:
+                nb.select(i)
+            pump(gui)
+            for b in gui.btns:
+                if b.winfo_viewable():
+                    bottom = b.winfo_rooty() + b.winfo_height() - gui.root.winfo_rooty()
+                    right = b.winfo_rootx() + b.winfo_width() - gui.root.winfo_rootx()
+                    assert b.winfo_width() >= b.winfo_reqwidth() and bottom <= 480 and right <= 700, (page, i, b.cget("text"))

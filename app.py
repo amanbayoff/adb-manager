@@ -125,6 +125,8 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
             self.root.after(POLL, self.poll)
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.enable_drop()
+        if not used and core.WIN and getattr(sys, "frozen", False):  # first start: how to connect a phone
+            root.after(1200, self.guide)
         for seq in ("<Control-k>", "<Control-K>", "<Control-Cyrillic_el>", "<Control-Cyrillic_EL>"):  # К on the Russian layout
             root.bind(seq, lambda e: self.search.focus_set())
         if self.cfg.get("auto_update", True):
@@ -397,7 +399,7 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
             self.ov["i." + key] = ttk.Label(info, text="—", wraplength=200)  # long ROM names wrap
             self.ov["i." + key].grid(row=r, column=1, sticky="w")
         info.columnconfigure(1, weight=1)
-        self.ov["pic"] = ttk.Label(info, style="Dim.TLabel", wraplength=PIC, justify="center", anchor="center")
+        self.ov["pic"] = ttk.Label(info, style="Dim.TLabel", wraplength=90, justify="center", anchor="center")
         self.ov["pic"].grid(row=0, column=2, rowspan=6, sticky="ne", padx=(8, 0))
         self.ov["pic"].bind("<Button-1>", self.refresh_screen)
         quick = self.ov_quick = ui.Card(mid, padding=(12, 8))
@@ -511,7 +513,7 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
         """The screen picture inside a plain phone outline."""
         key = ("frame", path, self.c["dim"])
         if key not in self.imgs:
-            shot = self.image(path, PIC * 2)
+            shot = self.image(path, PIC + 30)
             if not shot:
                 return None
             w, h = shot.width(), shot.height()
@@ -850,7 +852,7 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
         for key, host in ADS_HOSTS:
             self.btn(f, t(key), lambda h=host: self.set_dns(h)).pack(side="left", padx=(0, 4))
         f = box(more, "text.row")
-        self.text_in = ttk.Entry(f, width=24)
+        self.text_in = ttk.Entry(f, width=16)
         self.text_in.pack(side="left", padx=(0, 4))
         self.text_in.bind("<Return>", lambda e: self.send_text())
         self.btn(f, t("text.send"), self.send_text).pack(side="left")
