@@ -347,14 +347,42 @@ def log_dump(serial, path):
     return ok, out[-300:] if not ok else path
 
 
-def scrcpy(serial):
-    """Start scrcpy if it is present; returns error text or None."""
+def scrcpy_major(exe):
+    """Major version of scrcpy, for flags that were renamed in 2.0. Unknown -> 2 (assume modern)."""
+    try:
+        out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return 2
+    m = re.search(r"scrcpy\s+(\d+)", out)
+    return int(m.group(1)) if m else 2
+
+
+def scrcpy_args(exe, opts):
+    """Command‑line flags from the saved options (0/False means "leave scrcpy's default")."""
+    a = []
+    if opts.get("scrcpy_size"):
+        a += ["--max-size", str(opts["scrcpy_size"])]
+    if opts.get("scrcpy_fps"):
+        a += ["--max-fps", str(opts["scrcpy_fps"])]
+    if opts.get("scrcpy_bitrate"):
+        a += ["--video-bit-rate" if scrcpy_major(exe) >= 2 else "--bit-rate", f"{opts['scrcpy_bitrate']}M"]
+    if opts.get("scrcpy_off"):
+        a += ["--turn-screen-off"]
+    if opts.get("scrcpy_awake"):
+        a += ["--stay-awake"]
+    if opts.get("scrcpy_touches"):
+        a += ["--show-touches"]
+    return a
+
+
+def scrcpy(serial, opts=None):
+    """Start scrcpy if it is present; returns error text or None. opts: the saved mirroring options (or None)."""
     exe = find_tool("scrcpy")
     if not exe:
         return t("core.no_scrcpy")
     try:
-        subprocess.Popen([exe, "-s", serial], close_fds=True,  # own console on purpose: scrcpy prints its errors there
-                         env=dict(os.environ, ADB=ADB or find_adb() or "adb"))
+        subprocess.Popen([exe, "-s", serial] + scrcpy_args(exe, opts or {}), close_fds=True,
+                         env=dict(os.environ, ADB=ADB or find_adb() or "adb"))  # own console: scrcpy prints errors there
     except OSError as e:
         return t("core.scrcpy_fail", e=e)
     return None

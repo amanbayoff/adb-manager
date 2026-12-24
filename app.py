@@ -912,9 +912,43 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
             self.btns.remove(self.scr_btn)
             self.scr_btn.state(["disabled"])
             self.scr_note = self.para(box, t("mirror.none"), "Err.TLabel", pady=(10, 0))
+        self.btn(row, t("scrset.title"), self.scrcpy_settings).pack(side="left", padx=(8, 0))
         ttk.Label(box, text=t("mirror.keys"), font=self.fonts["bold"]).pack(anchor="w", pady=(14, 4))
         for k in ("mirror.k1", "mirror.k2"):
             self.para(box, "•  " + t(k), "Dim.TLabel")
+
+    def scrcpy_settings(self):
+        """Mirroring options in the side panel; each change is saved at once and used on the next scrcpy start."""
+        w, f = self.modal(t("scrset.title"))
+        self.para(f, t("scrset.help"), "Dim.TLabel", pady=(0, 10))
+        grid = ttk.Frame(f)
+        grid.pack(fill="x")
+        self.scr_vars = {}
+        auto = t("scrset.auto")
+        for r, (key, ck, vals) in enumerate((
+                ("scrset.size", "scrcpy_size", ("1024", "1280", "1600", "1920")),
+                ("scrset.fps", "scrcpy_fps", ("30", "60", "90", "120")),
+                ("scrset.bitrate", "scrcpy_bitrate", ("2", "4", "8", "12", "16", "24")))):
+            ttk.Label(grid, text=t(key)).grid(row=r, column=0, sticky="w", pady=4, padx=(0, 8))
+            cur = self.cfg.get(ck, 0)
+            var = tk.StringVar(value=str(cur) if cur else auto)
+            self.scr_vars[ck] = var
+            cb = ttk.Combobox(grid, values=(auto,) + vals, textvariable=var, width=8, state="readonly")
+            cb.grid(row=r, column=1, sticky="w", pady=4)
+            cb.bind("<<ComboboxSelected>>", lambda e, k=ck, v=var: self._set_scr(k, v.get()))
+        for key, ck in (("scrset.off", "scrcpy_off"), ("scrset.awake", "scrcpy_awake"), ("scrset.touches", "scrcpy_touches")):
+            var = tk.BooleanVar(value=bool(self.cfg.get(ck, False)))
+            self.scr_vars[ck] = var
+            ttk.Checkbutton(f, text=t(key), variable=var,
+                            command=lambda k=ck, v=var: self._set_scr(k, v.get())).pack(anchor="w", pady=4)
+
+    def _set_scr(self, key, val):
+        """Save one mirroring option; the "auto" choice and any non-number store 0 (or False for a checkbox)."""
+        if isinstance(val, bool):
+            self.cfg[key] = val
+        else:
+            self.cfg[key] = int(val) if str(val).isdigit() else 0
+        self.save_cfg()
 
     def build_tools(self, pg):
         nb = self.tools_nb = ttk.Notebook(pg)
@@ -1919,7 +1953,7 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
 
     def scrcpy(self):
         s = self.need_serial()
-        err = s and core.scrcpy(s)
+        err = s and core.scrcpy(s, self.cfg)
         if err:
             messagebox.showerror("scrcpy", err)
         elif s:

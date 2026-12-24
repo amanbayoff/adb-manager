@@ -29,7 +29,8 @@ KINDS = ["user", "system", "disabled", "removed", "all"]
 ROOT = "/sdcard"  # Files page start folder
 URL = f"https://github.com/{core.REPO}"
 DEFAULTS = dict(auto_update=True, theme="system", lang="ru", accent=ACCENTS[0], font_size=9, alpha=100, quiet=False,
-                adb="folder", kill_adb=False, keep_history=True, backup_apk=True)
+                adb="folder", kill_adb=False, keep_history=True, backup_apk=True,
+                scrcpy_size=0, scrcpy_fps=0, scrcpy_bitrate=0, scrcpy_off=False, scrcpy_awake=False, scrcpy_touches=False)
 
 
 CHOICES = dict(theme=("light", "dark", "system"), lang=tuple(i18n.LANGS), accent=tuple(ACCENTS))

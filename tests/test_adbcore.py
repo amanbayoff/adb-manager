@@ -1063,6 +1063,47 @@ def test_find_tool_bundled_scrcpy(tmp_path, monkeypatch):
     assert core.scrcpy("S") is None and started == [([str(exe), "-s", "S"], "/our/adb")]
 
 
+def test_scrcpy_args_maps_options(monkeypatch):
+    monkeypatch.setattr(core, "scrcpy_major", lambda exe: 2)
+    opts = dict(scrcpy_size=1280, scrcpy_fps=60, scrcpy_bitrate=8, scrcpy_off=True, scrcpy_awake=True, scrcpy_touches=True)
+    assert core.scrcpy_args("/x/scrcpy", opts) == [
+        "--max-size", "1280", "--max-fps", "60", "--video-bit-rate", "8M",
+        "--turn-screen-off", "--stay-awake", "--show-touches"]
+
+
+def test_scrcpy_args_old_version_uses_bit_rate(monkeypatch):
+    monkeypatch.setattr(core, "scrcpy_major", lambda exe: 1)
+    assert core.scrcpy_args("/x/scrcpy", {"scrcpy_bitrate": 4}) == ["--bit-rate", "4M"]
+
+
+def test_scrcpy_args_defaults_are_empty(monkeypatch):
+    def nope(exe):
+        raise AssertionError("version must not be queried when bitrate is 0")
+    monkeypatch.setattr(core, "scrcpy_major", nope)
+    assert core.scrcpy_args("/x/scrcpy", dict(scrcpy_size=0, scrcpy_fps=0, scrcpy_bitrate=0,
+                                              scrcpy_off=False, scrcpy_awake=False, scrcpy_touches=False)) == []
+
+
+def test_scrcpy_major(monkeypatch):
+    monkeypatch.setattr(core.subprocess, "run",
+                        lambda *a, **k: type("R", (), {"stdout": "scrcpy 2.4 <https://github.com/x>\n"})())
+    assert core.scrcpy_major("/x/scrcpy") == 2
+    def boom(*a, **k):
+        raise OSError("no exe")
+    monkeypatch.setattr(core.subprocess, "run", boom)
+    assert core.scrcpy_major("/x/scrcpy") == 2  # unknown -> assume modern
+
+
+def test_scrcpy_passes_options(monkeypatch):
+    monkeypatch.setattr(core, "find_tool", lambda n, base=None: "/x/scrcpy")
+    monkeypatch.setattr(core, "scrcpy_major", lambda exe: 2)
+    monkeypatch.setattr(core, "ADB", "/our/adb")
+    started = []
+    monkeypatch.setattr(core.subprocess, "Popen", lambda args, **k: started.append(args))
+    assert core.scrcpy("S", {"scrcpy_size": 1024, "scrcpy_off": True}) is None
+    assert started == [["/x/scrcpy", "-s", "S", "--max-size", "1024", "--turn-screen-off"]]
+
+
 def test_missing_parts(tmp_path):
     assert core.missing_parts(str(tmp_path)) == ["scrcpy", "helper"]
     (tmp_path / "scrcpy").mkdir()

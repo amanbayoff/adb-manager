@@ -429,6 +429,25 @@ def test_go_wireless_one_click(gui, monkeypatch):
     assert "192.168.1.9:5555" in t["infos"][-1][1]  # success message names the address
 
 
+def test_mirror_settings_saved_and_passed_to_scrcpy(gui, monkeypatch):
+    gui.show("mirror")
+    pump(gui)
+    gui.scrcpy_settings()  # opens the side panel with the controls
+    pump(gui)
+    assert "scrcpy_size" in gui.scr_vars
+    gui._set_scr("scrcpy_size", "1280")
+    gui._set_scr("scrcpy_off", True)
+    assert gui.cfg["scrcpy_size"] == 1280 and gui.cfg["scrcpy_off"] is True
+    assert json.load(open(app.SETTINGS))["scrcpy_size"] == 1280  # persisted
+    gui._set_scr("scrcpy_size", "Авто")  # "Авто" / non-number -> 0 (scrcpy default)
+    assert gui.cfg["scrcpy_size"] == 0
+    seen = {}
+    monkeypatch.setattr(core, "scrcpy", lambda s, opts=None: seen.update(s=s, opts=opts))
+    gui._set_scr("scrcpy_fps", "60")
+    gui.scrcpy()
+    assert seen["opts"]["scrcpy_fps"] == 60 and seen["opts"]["scrcpy_off"] is True
+
+
 def test_nav_switches_sections(gui):
     gui.nav["mirror"][2].event_generate("<Button-1>")  # click on the text
     pump(gui)

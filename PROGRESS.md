@@ -14,7 +14,7 @@ Versiya 1.9.0 release qilingan (2026-12-24). Tarix: `CHANGELOG.md`.
 3. [ ] **3-bosqich — funksiyalar:**
    - [x] Bir bosishda Wi-Fi'ga o'tish ("Перейти на Wi‑Fi").
    - [x] Ishlatilmayotgan ilovalar (App Standby savatlari).
-   - [ ] scrcpy sozlamalari.
+   - [x] scrcpy sozlamalari.
 4. [ ] **4-bosqich — reset:** akkauntlarni aniqlash + to'g'ri ekranlarga olib borish (yarim-avto) + ixtiyoriy uiautomator avto-urinish. Root'siz FRP "sehr" bilan ochilmaydi; akkaunt reset'dan oldin o'chirilgani uchun FRP chiqmaydi.
    Helper'ga tegilmaydi.
 
@@ -26,6 +26,7 @@ Versiya 1.9.0 release qilingan (2026-12-24). Tarix: `CHANGELOG.md`.
 - [ ] Ruxsatlar, xotira tahlili, rasm zaxirasi, matn yuborish, Диагностика
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: scrcpy sozlamalari (o'lcham/fps/bitreyt/ekran o'chirish/uxlamaslik/teginish; cfg'ga saqlanadi; scrcpy 1.x/2.x bayrog'i avto). 9 yangi test. 3-bosqich tugadi (3/3). Keyingi: 4-bosqich reset ERTALABGA qoldirildi (akkaunt). Reliz tayyorgarligi.
 - Qilindi: "Неиспользуемые приложения" (App Standby rare/restricted/never, bitta shell skan; Android 9+). Ещё ▾ menyusida. 5 yangi test, jami 351. Holat: 3-bosqich 2/3. Keyingi: scrcpy sozlamalari.
 - Qilindi: Bir bosishli "Перейти на Wi‑Fi" (USB->Wi‑Fi: IP o'qish + tcpip + connect). 6 yangi test, jami 346. Holat: 3-bosqich 1/3. Keyingi: ishlatilmayotgan ilovalar.
 - Qilindi: Процессы tugmalari "Действия ▾" (kontekstli) + o'ng-tugma menyuga yig'ildi; Инструменты/Обзор allaqachon toza (tegilmadi). 2-bosqich tugadi (4/4). 340 test. Keyingi: 3-bosqich (Wi-Fi, ishlatilmayotgan ilovalar, scrcpy).
