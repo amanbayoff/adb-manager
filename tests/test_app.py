@@ -2088,7 +2088,8 @@ def test_overlay_time_limit_and_skip_button(gui, monkeypatch):
     gui.load_icons("S")
     gui.root.update()
     assert gui.wait_box.winfo_ismapped()
-    spin(gui, 3000, lambda: gui.wait_for is None)  # helper never answers: the overlay closes by itself
+    # the overlay times out and logs it; core.log reaches loglines via self.later(), so wait for the line too
+    spin(gui, 3000, lambda: gui.wait_for is None and any(app.t("wait.timeout", n=0.8) in l for l in gui.loglines))
     assert gui.wait_for is None and not gui.wait_box.winfo_ismapped()
     assert any(app.t("wait.timeout", n=0.8) in l for l in gui.loglines)
     monkeypatch.setattr(app, "ICON_WAIT", 60)  # skip button
