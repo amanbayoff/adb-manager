@@ -1597,29 +1597,84 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
             self.panel = None
 
     def factory_reset(self):
-        """No root: adb cannot reset. Strong warning, typed word, then the phone's own reset screen."""
+        """No root: adb cannot reset. Guided: step 1 remove Google accounts (FRP), step 2 open the reset screen.
+        The reset step stays locked until the phone has no Google account, so a reset never triggers an FRP lock."""
         s = self.need_serial()
         if not s:
             return
         w, f = self.modal(t("freset.title"))
         ttk.Label(f, text=t("freset.title"), font=self.fonts["h2"], foreground=self.c["err"]).pack(anchor="w")
-        ttk.Label(f, text=t("freset.text"), wraplength=440, justify="left").pack(anchor="w", pady=(6, 8))
-        ttk.Label(f, text=t("freset.type", word=RESET_WORD), wraplength=440, justify="left").pack(anchor="w")
-        word = tk.StringVar()
-        e = ttk.Entry(f, textvariable=word, width=16)
-        e.pack(anchor="w", pady=(4, 10))
-        e.focus_set()
+        ttk.Label(f, text=t("freset.text"), wraplength=440, justify="left").pack(anchor="w", pady=(6, 10))
+
+        ttk.Label(f, text=t("frp.step1"), font=self.fonts["bold"]).pack(anchor="w")
+        self.frp_lbl = ttk.Label(f, text=t("frp.checking"), wraplength=440, justify="left", style="Dim.TLabel")
+        self.frp_lbl.pack(anchor="w", pady=(2, 6))
+        arow = ttk.Frame(f)
+        arow.pack(anchor="w", pady=(0, 12))
+        self.frp_open_btn = self.btn(arow, t("frp.open"), lambda: self._frp_open(s))
+        self.frp_open_btn.pack(side="left", padx=(0, 4))
+        self.btn(arow, t("frp.recheck"), lambda: self._frp_check(s, w)).pack(side="left")
+
+        ttk.Label(f, text=t("frp.step2"), font=self.fonts["bold"]).pack(anchor="w")
+        ttk.Label(f, text=t("freset.type", word=RESET_WORD), wraplength=440, justify="left").pack(anchor="w", pady=(2, 0))
+        self.frp_word = tk.StringVar()
+        self.frp_entry = ttk.Entry(f, textvariable=self.frp_word, width=16)
+        self.frp_entry.pack(anchor="w", pady=(4, 10))
         bar = ttk.Frame(f)
         bar.pack(fill="x")
-        go = self.btn(bar, t("freset.go"), lambda: self.do_reset(w, s), "Danger.TButton")
-        go.pack(side="right")
-        go.state(["disabled"])
-        self.btns.remove(go)  # only the typed word turns it on
+        self.frp_go = self.btn(bar, t("freset.go"), lambda: self.do_reset(w, s), "Danger.TButton")
+        self.frp_go.pack(side="right")
+        self.frp_go.state(["disabled"])
+        self.btns.remove(self.frp_go)  # only cleared accounts + the typed word turn it on
         self.btn(bar, t("cancel"), w.destroy).pack(side="right", padx=4)
-        word.trace_add("write", lambda *a: go.state(["!disabled" if word.get().strip().upper() == RESET_WORD else "disabled"]))
+        self.frp_clear = False
+        self.frp_word.trace_add("write", lambda *a: self._frp_update())
+        self._frp_check(s, w)
         core.log(t("freset.opened"))
 
+    def _frp_update(self):
+        """The reset button turns on only when accounts are clear AND the confirm word is typed."""
+        ok = self.frp_clear and self.frp_word.get().strip().upper() == RESET_WORD
+        self.frp_go.state(["!disabled" if ok else "disabled"])
+
+    def _frp_check(self, s, w):
+        """Look for Google accounts; show them, and lock or unlock the reset step accordingly."""
+        self.frp_lbl.config(text=t("frp.checking"), style="Dim.TLabel")
+
+        def done(accounts):
+            if not w.winfo_exists():
+                return
+            if accounts is None:
+                self.frp_clear = False
+                self.frp_lbl.config(text=t("frp.unknown"), style="Err.TLabel")
+            elif accounts:
+                self.frp_clear = False
+                self.frp_lbl.config(text=t("frp.has") + "\n•  " + "\n•  ".join(accounts), style="Err.TLabel")
+            else:
+                self.frp_clear = True
+                self.frp_lbl.config(text=t("frp.none"), style="Ok.TLabel")
+            self.frp_open_btn.state(["!disabled" if accounts else "disabled"])
+            self._frp_update()
+        self.task(lambda: core.google_accounts(s), done, busy=t("frp.checking"))
+
+    def _frp_open(self, s):
+        """Open the Accounts settings screen so the user can remove each Google account."""
+        def work():
+            ok, out = core.open_accounts(s)
+            self.result(t("frp.open"), ok, out)
+            return ok, out
+
+        def done(r):
+            if r[0]:
+                messagebox.showinfo(t("freset.title"), t("frp.opened"))
+            else:
+                messagebox.showerror(t("freset.title"),
+                                     t("phone.gone") if "not found" in r[1] else t("fail.short", e=core.short(r[1])))
+        self.task(work, done, busy=t("frp.open"))
+
     def do_reset(self, w, s):
+        if not getattr(self, "frp_clear", False):  # belt and suspenders: the button is already locked
+            return messagebox.showinfo(t("freset.title"), t("frp.locked"), parent=w)
         w.destroy()
         title = t("freset.title")
 

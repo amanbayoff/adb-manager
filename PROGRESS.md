@@ -15,7 +15,7 @@ Versiya 1.9.0 release qilingan (2026-12-24). Tarix: `CHANGELOG.md`.
    - [x] Bir bosishda Wi-Fi'ga o'tish ("Перейти на Wi‑Fi").
    - [x] Ishlatilmayotgan ilovalar (App Standby savatlari).
    - [x] scrcpy sozlamalari.
-4. [ ] **4-bosqich — reset:** akkauntlarni aniqlash + to'g'ri ekranlarga olib borish (yarim-avto) + ixtiyoriy uiautomator avto-urinish. Root'siz FRP "sehr" bilan ochilmaydi; akkaunt reset'dan oldin o'chirilgani uchun FRP chiqmaydi.
+4. [x] **4-bosqich — reset:** akkauntlarni aniqlash + to'g'ri ekranlarga olib borish (yarim-avto) + ixtiyoriy uiautomator avto-urinish. Root'siz FRP "sehr" bilan ochilmaydi; akkaunt reset'dan oldin o'chirilgani uchun FRP chiqmaydi.
    Helper'ga tegilmaydi.
 
 ## Qoldi: haqiqiy telefon va Windows'da sinash
@@ -26,6 +26,7 @@ Versiya 1.9.0 release qilingan (2026-12-24). Tarix: `CHANGELOG.md`.
 - [ ] Ruxsatlar, xotira tahlili, rasm zaxirasi, matn yuborish, Диагностика
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: 4-bosqich — "Сброс" oynasi bosqichli (FRP): Google akkaunt aniqlash + o'chirish ekranini ochish; akkaunt qolguncha reset bloklangan; keyin so'z-tasdiq + reset ekrani. uiautomator yo'q (faqat ekran ochish). 7 yangi test. BARCHA 4 BOSQICH TUGADI. Keyingi: to'liq test + reliz (1.10.0) ruxsati.
 - Qilindi: scrcpy sozlamalari (o'lcham/fps/bitreyt/ekran o'chirish/uxlamaslik/teginish; cfg'ga saqlanadi; scrcpy 1.x/2.x bayrog'i avto). 9 yangi test. 3-bosqich tugadi (3/3). Keyingi: 4-bosqich reset ERTALABGA qoldirildi (akkaunt). Reliz tayyorgarligi.
 - Qilindi: "Неиспользуемые приложения" (App Standby rare/restricted/never, bitta shell skan; Android 9+). Ещё ▾ menyusida. 5 yangi test, jami 351. Holat: 3-bosqich 2/3. Keyingi: scrcpy sozlamalari.
 - Qilindi: Bir bosishli "Перейти на Wi‑Fi" (USB->Wi‑Fi: IP o'qish + tcpip + connect). 6 yangi test, jami 346. Holat: 3-bosqich 1/3. Keyingi: ishlatilmayotgan ilovalar.

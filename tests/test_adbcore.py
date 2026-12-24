@@ -585,6 +585,35 @@ def test_no_screen_size_and_no_pm_clear_in_code():
         assert "wm size" not in src and '"wm", "size"' not in src, name
 
 
+def test_google_accounts(fake_run):
+    table, _ = fake_run
+    table["-s S shell dumpsys account"] = (
+        True, "Accounts: 3\n  Account {name=user@gmail.com, type=com.google}\n"
+        "  Account {name=work@gmail.com, type=com.google}\n  Account {name=u@x, type=com.whatsapp}\n")
+    assert core.google_accounts("S") == ["user@gmail.com", "work@gmail.com"]  # Google only, sorted, de-duped
+
+
+def test_google_accounts_none_and_fail(fake_run):
+    table, _ = fake_run
+    table["-s S shell dumpsys account"] = (True, "Accounts: 0\n")
+    assert core.google_accounts("S") == []
+    table["-s S shell dumpsys account"] = (False, "error: device 'S' not found")
+    assert core.google_accounts("S") is None
+
+
+def test_open_accounts(fake_run):
+    table, calls = fake_run
+    assert core.open_accounts("S") == (True, "accounts")  # SYNC_SETTINGS opens
+    assert ["-s", "S", "shell", "am", "start", "-a", "android.settings.SYNC_SETTINGS"] in calls
+
+
+def test_open_accounts_falls_back_to_settings(fake_run):
+    table, calls = fake_run
+    table["-s S shell am start -a android.settings.SYNC_SETTINGS"] = (True, "Error: Activity class {x} does not exist.")
+    assert core.open_accounts("S") == (True, "settings")
+    assert calls[-1] == ["-s", "S", "shell", "am", "start", "-a", "android.settings.SETTINGS"]
+
+
 def test_open_reset_tries_screens_then_settings(fake_run):
     table, calls = fake_run
     bad = "Error type 3\nError: Activity class {x} does not exist."

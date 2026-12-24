@@ -1687,6 +1687,35 @@ def test_factory_reset_needs_typed_word(gui):
     assert "Открыто окно сброса" in log and "Сброс до заводских: экран на телефоне (reset): OK" in log
 
 
+def test_factory_reset_blocks_until_google_accounts_removed(gui):
+    t = gui.t
+    t["table"]["-s S shell dumpsys account"] = (True, "  Account {name=seller@gmail.com, type=com.google}\n")
+    gui.factory_reset()
+    pump(gui)
+    w = gui.panel._body
+    btns = {b.cget("text"): b for b in walk(w) if b.winfo_class() == "TButton"}
+    go = btns["Открыть экран сброса"]
+    entry = next(e for e in walk(w) if e.winfo_class() == "TEntry")
+    labels = " ".join(x.cget("text") for x in walk(w) if x.winfo_class() == "TLabel")
+    assert "seller@gmail.com" in labels and go.instate(["disabled"])  # account present -> reset locked
+    assert btns["Открыть аккаунты на телефоне"].instate(["!disabled"])
+    entry.insert(0, "СБРОС")  # the word alone is not enough while an account remains
+    assert go.instate(["disabled"])
+    btns["Открыть аккаунты на телефоне"].invoke()
+    pump(gui)
+    assert ["-s", "S", "shell", "am", "start", "-a", "android.settings.SYNC_SETTINGS"] in t["calls"]
+    assert "аккаунт" in t["infos"][-1][1].lower()
+    t["table"]["-s S shell dumpsys account"] = (True, "Accounts: 0\n")  # user removed it on the phone
+    btns["Проверить снова"].invoke()
+    pump(gui)
+    assert go.instate(["!disabled"])  # cleared + word typed -> unlocked
+    for c in core.RESET_SCREENS[:2]:
+        t["table"]["-s S shell am start -n '" + c + "'"] = (True, "Error: Activity class {x} does not exist.")
+    go.invoke()
+    pump(gui)
+    assert not w.winfo_exists() and ["-s", "S", "shell", "am start -n '" + core.RESET_SCREENS[2] + "'"] in t["calls"]
+
+
 def test_wizard_levels_marks_and_disable(gui):
     t = gui.t
     t["table"]["-s S shell pm list packages -e"] = (True, "package:com.miui.analytics\npackage:com.miui.weather2\n"

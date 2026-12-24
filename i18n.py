@@ -349,6 +349,23 @@ T = {
                     "tasdiqlashni esa telefonning o'zida qilasiz."),
     "freset.type": ("Чтобы продолжить, введите слово {word}:", "Davom etish uchun {word} so'zini kiriting:"),
     "freset.go": ("Открыть экран сброса", "Tiklash ekranini ochish"),
+    "frp.step1": ("Шаг 1. Аккаунты Google (защита FRP)", "1-qadam. Google akkauntlari (FRP himoyasi)"),
+    "frp.step2": ("Шаг 2. Сброс до заводских настроек", "2-qadam. Zavod sozlamalariga qaytarish"),
+    "frp.checking": ("Проверка аккаунтов…", "Akkauntlar tekshirilmoqda…"),
+    "frp.has": ("Найдены аккаунты Google. Если сбросить телефон сейчас, после сброса он потребует ЭТОТ аккаунт и "
+                "пароль (блокировка FRP). Сначала удалите аккаунты на телефоне, потом сбрасывайте:",
+                "Google akkauntlari topildi. Hozir tiklasangiz, tiklashdan keyin telefon SHU akkaunt va parolni "
+                "so'raydi (FRP bloki). Avval telefonda akkauntlarni o'chiring, keyin tiklang:"),
+    "frp.none": ("Аккаунтов Google нет — можно безопасно сбрасывать (FRP не сработает).",
+                 "Google akkaunti yo'q — xavfsiz tiklash mumkin (FRP ishlamaydi)."),
+    "frp.unknown": ("Не удалось проверить аккаунты (телефон не отвечает).", "Akkauntlarni tekshirib bo'lmadi (telefon javob bermayapti)."),
+    "frp.open": ("Открыть аккаунты на телефоне", "Telefonda akkauntlarni ochish"),
+    "frp.recheck": ("Проверить снова", "Qayta tekshirish"),
+    "frp.opened": ("На телефоне открыты настройки аккаунтов. Удалите там каждый аккаунт Google (аккаунт → «Удалить "
+                   "аккаунт»), затем нажмите «Проверить снова».",
+                   "Telefonda akkaunt sozlamalari ochildi. U yerda har bir Google akkauntini o'chiring (akkaunt → "
+                   "«Akkauntni o'chirish»), so'ng «Qayta tekshirish»ni bosing."),
+    "frp.locked": ("Сначала удалите аккаунты Google (шаг 1).", "Avval Google akkauntlarini o'chiring (1-qadam)."),
     "freset.opened": ("Открыто окно сброса до заводских настроек.", "Zavod sozlamalariga qaytarish oynasi ochildi."),
     "freset.log": ("Сброс до заводских: экран на телефоне ({how})", "Zavod sozlamalari: telefondagi ekran ({how})"),
     "freset.where": ("На телефоне открыты настройки. Дальше на самом телефоне: «Настройки» → «Система» → «Сброс» → "

@@ -508,6 +508,29 @@ def open_reset(serial):
     return ok, "settings" if ok else out
 
 
+GOOGLE_ACCOUNT_RE = re.compile(r"Account \{name=([^,]+), type=com\.google\}")
+
+
+def google_accounts(serial):
+    """Sorted list of the Google account names on the phone (these trigger FRP after a reset). None if adb failed."""
+    ok, out = run(["-s", serial, "shell", "dumpsys", "account"], timeout=20)
+    if not ok:
+        return None
+    return sorted(set(GOOGLE_ACCOUNT_RE.findall(out)))
+
+
+def open_accounts(serial):
+    """Open the Accounts settings screen (to remove a Google account), else the main Settings.
+    Returns (ok, "accounts" | "settings" | adb output)."""
+    ok, out = _act(serial, "shell", "am", "start", "-a", "android.settings.SYNC_SETTINGS", timeout=15)
+    if ok and "does not exist" not in out:
+        return True, "accounts"
+    if "not found" in out or "offline" in out:
+        return False, out
+    ok, out = _act(serial, "shell", "am", "start", "-a", "android.settings.SETTINGS", timeout=15)
+    return ok, "settings" if ok else out
+
+
 # --- protected packages (never offered by the wizard, presets or the process manager) ---
 HELPER = "io.github.amanbayoff.adbhelper"
 PROTECT_WORDS = ("launcher", "inputmethod", "keyboard", "systemui", "telephony", "telecom", "dialer", "incallui",
