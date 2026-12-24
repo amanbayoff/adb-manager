@@ -258,9 +258,8 @@ def device_info(serial):
     return [(t("prop." + label), props.get(key) or (serial if key == "ro.serialno" else "—")) for label, key in PROPS]
 
 
-def screenshot(serial, dest):
+def screenshot(serial, dest, tmp="/sdcard/adbm_screen.png"):
     """screencap to the phone, pull, delete there (binary-safe without exec-out)."""
-    tmp = "/sdcard/adbm_screen.png"
     ok, out = _act(serial, "shell", "screencap", "-p", tmp, timeout=30)
     if ok:
         ok, out = run(["-s", serial, "pull", tmp, dest], timeout=60)
@@ -441,7 +440,7 @@ def conn_type(serial):
 def screen_png(serial, dest):
     """The phone's current screen as a PNG on the PC (shown in the phone frame when there is no picture)."""
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    return screenshot(serial, dest)
+    return screenshot(serial, dest, "/sdcard/adbm_live.png")  # its own file: "Screenshot" may run meanwhile
 
 
 # --- factory reset (no root: only the phone's own reset screen) ---
