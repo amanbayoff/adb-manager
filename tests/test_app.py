@@ -1721,10 +1721,10 @@ def test_process_manager(gui, monkeypatch):
     assert "native" in gui.ptree.item("1", "tags") and "crit" in gui.ptree.item("2001", "tags")
     gui.ptree.selection_set("1")  # native: cannot be stopped
     pump(gui)
-    assert gui.stop_btn.instate(["disabled"]) and "root" in gui.proc_note.cget("text")
+    assert gui.pmenu.entrycget(gui.pact_i["stop"], "state") == "disabled" and "root" in gui.proc_note.cget("text")
     gui.ptree.selection_set(("2001", "2000"))  # critical one skipped with a message, the user app asked normally
     pump(gui)
-    assert gui.stop_btn.instate(["!disabled"])
+    assert gui.pmenu.entrycget(gui.pact_i["stop"], "state") == "normal"
     t["answers"][:] = [True]
     gui.stop_procs()
     pump(gui)
@@ -1739,7 +1739,7 @@ def test_process_manager(gui, monkeypatch):
     assert "ВНИМАНИЕ" in t["asks"][-1] and len(t["calls"]) == n
     gui.ptree.selection_set("2000")  # "Удалить" in the process list: a normal app goes for good (no --user 0)
     pump(gui)
-    assert gui.del_btn.instate(["!disabled"])
+    assert gui.pmenu.entrycget(gui.pact_i["del"], "state") == "normal"
     t["table"]["-s S shell pm list packages -s -u"] = (True, "package:com.android.systemui")
     t["answers"][:] = [True]
     gui.uninstall_procs()

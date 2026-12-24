@@ -1464,9 +1464,9 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
         if hasattr(self, "act_btn"):
             self.act_btn.state(["!disabled" if self.tree.selection() else "disabled"])
             self.update_act_menu()
-        stop = [p for p in self.sel_procs() if self.proc_kind(p) in ("sys", "user")]
-        self.stop_btn.state(["!disabled" if stop else "disabled"])
-        self.del_btn.state(["!disabled" if stop else "disabled"])
+        if hasattr(self, "pact_btn"):
+            self.pact_btn.state(["!disabled" if self.sel_procs() else "disabled"])
+            self.update_pact_menu()
 
     def reload_apps(self):
         """"Refresh data": the list now, versions and sizes read again."""

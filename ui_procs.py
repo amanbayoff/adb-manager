@@ -1,8 +1,9 @@
 """Running processes (inside the Apps page)."""
+import tkinter as tk
 from tkinter import messagebox, ttk
 
 import adbcore as core
-from common import ICON, human
+from common import ICON, WHITE, human
 from i18n import t
 
 
@@ -14,11 +15,16 @@ class ProcsPage:
         self.legend(pg, ("err", "leg.pcrit"), ("warn", "leg.sys"), ("fg", "leg.user"), ("dim", "leg.pnative"))
         bar = ttk.Frame(pg, padding=(0, 6, 0, 0))
         bar.pack(side="bottom", fill="x")
-        self.stop_btn = self.btn(bar, t("proc.stop"), self.stop_procs, "Danger.TButton")
-        self.stop_btn.pack(side="left")
-        self.del_btn = self.btn(bar, t("act.uninstall"), self.uninstall_procs, "Danger.TButton")
-        self.del_btn.pack(side="left", padx=4)
-        self.btn(bar, t("reload"), self.load_procs).pack(side="left")
+        self.pmenu = tk.Menu(self.root, tearoff=0, bg=self.c["card"], fg=self.c["fg"], activebackground=self.c["acc"],
+                             activeforeground=WHITE, relief="flat", borderwidth=1)
+        self.pact_i = {}  # by index, not label (labels change with language)
+        self.pmenu.add_command(label=t("proc.stop"), command=self.stop_procs)
+        self.pact_i["stop"] = self.pmenu.index("end")
+        self.pmenu.add_command(label=t("act.uninstall"), command=self.uninstall_procs)
+        self.pact_i["del"] = self.pmenu.index("end")
+        self.pact_btn = self.btn(bar, t("apps.actions") + " ▾", self.show_pact_menu, "Accent.TButton")
+        self.pact_btn.pack(side="left")
+        self.btn(bar, t("reload"), self.load_procs).pack(side="left", padx=4)
         self.proc_note = self.para(pg, t("proc.help"), "Dim.TLabel", side="bottom", pady=(4, 0))
         mid = ttk.Frame(pg)
         mid.pack(fill="both", expand=True)
@@ -38,6 +44,30 @@ class ProcsPage:
         self.ptree.tag_configure("sys", foreground=self.c["warn"])
         self.ptree.tag_configure("group", font=self.fonts["bold"])
         self.ptree.bind("<<TreeviewSelect>>", lambda e: self.on_proc_select())
+        self.ptree.bind("<Button-3>", self.proc_menu)
+
+    def show_pact_menu(self):
+        self.update_pact_menu()
+        b = self.pact_btn
+        self.pmenu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
+
+    def proc_menu(self, e):
+        """Right‑click: select the row under the cursor (unless already in the selection) and show the action menu."""
+        row = self.ptree.identify_row(e.y)
+        if row and row not in self.ptree.selection():
+            self.ptree.selection_set(row)
+        if self.sel_procs():
+            self.update_pact_menu()
+            self.pmenu.tk_popup(e.x_root, e.y_root)
+
+    def update_pact_menu(self):
+        """Grey the actions when nothing stoppable (native/crit only) is selected."""
+        if not hasattr(self, "pact_i"):
+            return
+        ok = any(self.proc_kind(p) in ("sys", "user") for p in self.sel_procs())
+        st = "normal" if ok else "disabled"
+        self.pmenu.entryconfigure(self.pact_i["stop"], state=st)
+        self.pmenu.entryconfigure(self.pact_i["del"], state=st)
 
     def load_procs(self):
         s = self.serial()
