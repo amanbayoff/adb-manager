@@ -734,6 +734,7 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
         self.more_menu = tk.Menu(self.root, tearoff=0, bg=c["card"], fg=c["fg"], activebackground=c["acc"],
                                  activeforeground=WHITE, relief="flat", borderwidth=1)
         for label, cmd in ((t("reload"), self.reload_apps), (t("wiz.btn"), self.wizard), (t("ssusp.btn"), self.suspects),
+                           (t("unused.btn"), self.unused_window),
                            (t("perm.btn"), self.permissions_window), (t("apk.folder.btn"), self.install_folder),
                            (t("preset.save"), self.save_preset), (t("preset.load"), self.load_preset)):
             self.more_menu.add_command(label=label, command=cmd)
@@ -1651,6 +1652,60 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
                 found[:] = r
                 fill()
         self.task(lambda: core.suspicious(s), done, busy=t("ssusp.title"))
+
+    def unused_window(self):
+        """Panel of apps Android marks as rarely/never opened (App Standby buckets); the chosen ones are deleted."""
+        s = self.need_serial()
+        if not s:
+            return
+        w, f = self.modal(t("unused.title"))
+        w.geometry("640x420")
+        w.minsize(480, 320)
+        marks, found = set(), []
+        self.para(f, t("unused.help"), "Dim.TLabel", side="top", pady=(0, 6))
+        bar = ttk.Frame(f)
+        bar.pack(side="bottom", fill="x", pady=(8, 0))
+        count = ttk.Label(bar, text="", style="Dim.TLabel")
+        count.pack(side="left")
+        tree = ttk.Treeview(f, columns=("chk", "name", "why"), show="headings", selectmode="none")
+        for col, key, wd in (("chk", "", 30), ("name", "col.name", 240), ("why", "unused.col", 180)):
+            tree.heading(col, text=t(key) if key else "")
+            tree.column(col, width=wd, minwidth=30, stretch=col != "chk", anchor="center" if col == "chk" else "w")
+
+        def fill():
+            tree.delete(*tree.get_children())
+            for p, why in found:
+                tree.insert("", "end", iid=p, values=("☑" if p in marks else "☐",
+                                                      f"{core.app_name(p)} ({p})", t("unused." + why)))
+            count.config(text=t("wiz.count", n=len(marks), total=len(found)) if found else t("unused.none"))
+
+        def go():
+            pkgs = [p for p, _ in found if p in marks]
+            if not pkgs:
+                return messagebox.showinfo(t("unused.title"), t("wiz.pick"), parent=w)
+            w.destroy()
+            self.do("uninstall", pkgs, system=set())  # normal apps only: asked, then removed for good
+
+        self.btn(bar, t("ssusp.go"), go, "Danger.TButton").pack(side="right")
+        self.btn(bar, t("close"), w.destroy).pack(side="right", padx=4)
+        tree.pack(fill="both", expand=True)
+
+        def toggle(e):
+            row = tree.identify_row(e.y)
+            if row:
+                marks.symmetric_difference_update({row})
+                fill()
+        tree.bind("<Button-1>", toggle)
+
+        def done(r):
+            if not w.winfo_exists():
+                return
+            if r is None:  # device does not report standby buckets (Android 8 and older)
+                w.destroy()
+                return messagebox.showinfo(t("unused.title"), t("unused.unsupported"))
+            found[:] = r
+            fill()
+        self.task(lambda: core.unused_apps(s), done, busy=t("unused.title"))
 
     def wizard(self):
         s = self.need_serial()

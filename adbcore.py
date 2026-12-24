@@ -570,6 +570,29 @@ def suspicious(serial):
     return sorted(res, key=lambda r: (-len(r[1]), r[0]))
 
 
+STANDBY = {40: "rare", 45: "restricted", 50: "never"}  # Android App Standby buckets that mean "rarely/never opened"
+
+
+def unused_apps(serial):
+    """User apps Android keeps in a low standby bucket (rare/restricted/never), i.e. seldom opened.
+    One on‑device loop, so it is a single adb round trip. Returns [(pkg, "rare"|"restricted"|"never")]
+    sorted least‑used first, or None when the device does not report buckets (Android 8 and older)."""
+    cmd = ("for p in $(pm list packages -3 | cut -d: -f2); do "
+           "echo \"$p $(am get-standby-bucket $p 2>/dev/null)\"; done")
+    ok, out = run(["-s", serial, "shell", cmd], timeout=90)
+    if not ok:
+        return None
+    res, seen = [], False
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1].isdigit():
+            seen = True
+            label = STANDBY.get(int(parts[1]))
+            if label and parts[0] != HELPER:
+                res.append((parts[0], label))
+    return sorted(res, key=lambda r: (-{"rare": 40, "restricted": 45, "never": 50}[r[1]], r[0])) if seen else None
+
+
 # --- app cache (external only: the internal one needs root) ---
 PKG_RE = re.compile(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*\Z", re.A)
 

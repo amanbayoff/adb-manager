@@ -1116,6 +1116,24 @@ def test_suspicious_apps(fake_run):
     assert core.odd_name("com.example.photoeditor") is False and core.odd_name("com.a.x7k2q9m4z1") is True
 
 
+def test_unused_apps(monkeypatch):
+    out = "com.a 40\ncom.b 20\ncom.c 50\ncom.d 45\ncom.e\n" + core.HELPER + " 50\n"
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: (True, out))
+    r = core.unused_apps("S")
+    assert dict(r) == {"com.a": "rare", "com.c": "never", "com.d": "restricted"}  # 20=active skipped, helper skipped
+    assert r[0][0] in ("com.c",) and r[-1] == ("com.a", "rare")  # least-used (never=50) first, rare (40) last
+
+
+def test_unused_apps_unsupported_returns_none(monkeypatch):
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: (True, "com.a \ncom.b \n"))
+    assert core.unused_apps("S") is None  # no numeric bucket -> Android 8 or older
+
+
+def test_unused_apps_run_fails_returns_none(monkeypatch):
+    monkeypatch.setattr(core, "run", lambda args, adb=None, timeout=120: (False, "error"))
+    assert core.unused_apps("S") is None
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="needs sh")
 def test_battery_command_exit_code_zero_when_last_node_missing():
     """Bug: the last sysfs node was empty, so `[ -n ... ] && echo` made the whole shell command (and adb) exit 1."""

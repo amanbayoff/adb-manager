@@ -2179,6 +2179,30 @@ def test_suspects_window_deletes_for_good(gui):
     assert tree.set("com.user.app", "chk") == "☑"
 
 
+UNUSED_CMD = ("-s S shell for p in $(pm list packages -3 | cut -d: -f2); do "
+              "echo \"$p $(am get-standby-bucket $p 2>/dev/null)\"; done")
+
+
+def test_unused_window_lists_unused(gui):
+    t = gui.t
+    t["table"][UNUSED_CMD] = (True, "com.user.app 50\ncom.busy.app 20\n")  # 50=never, 20=active
+    gui.unused_window()
+    pump(gui)
+    tree = next(w for w in walk(gui.panel._body) if w.winfo_class() == "Treeview")
+    assert tree.get_children() == ("com.user.app",) and "ни разу" in tree.set("com.user.app", "why")
+    tree.event_generate("<Button-1>", x=5, y=tree.bbox("com.user.app")[1] + 3)
+    pump(gui)
+    assert tree.set("com.user.app", "chk") == "☑"
+
+
+def test_unused_window_unsupported_closes_with_message(gui):
+    t = gui.t
+    t["table"][UNUSED_CMD] = (True, "com.user.app \ncom.other \n")  # no bucket number: Android 8 or older
+    gui.unused_window()
+    pump(gui)
+    assert gui.panel is None and "Android 9" in t["infos"][-1][1]
+
+
 def test_helper_cache_from_last_session_shown_and_kept_on_failure(gui, monkeypatch, tmp_path):
     """Icons came and went: each start waited for the helper, and a failed run left the list without icons."""
     real_threads(monkeypatch)

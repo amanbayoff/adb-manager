@@ -13,7 +13,7 @@ Versiya 1.9.0 release qilingan (2026-12-24). Tarix: `CHANGELOG.md`.
    - Muhim: bu Linux konteynerda GUI test + surat ishlaydi (python3.12 + tk venv: scratchpad/guivenv). 340 test o'tdi.
 3. [ ] **3-bosqich — funksiyalar:**
    - [x] Bir bosishda Wi-Fi'ga o'tish ("Перейти на Wi‑Fi").
-   - [ ] Ishlatilmayotgan ilovalar.
+   - [x] Ishlatilmayotgan ilovalar (App Standby savatlari).
    - [ ] scrcpy sozlamalari.
 4. [ ] **4-bosqich — reset:** akkauntlarni aniqlash + to'g'ri ekranlarga olib borish (yarim-avto) + ixtiyoriy uiautomator avto-urinish. Root'siz FRP "sehr" bilan ochilmaydi; akkaunt reset'dan oldin o'chirilgani uchun FRP chiqmaydi.
    Helper'ga tegilmaydi.
@@ -26,6 +26,7 @@ Versiya 1.9.0 release qilingan (2026-12-24). Tarix: `CHANGELOG.md`.
 - [ ] Ruxsatlar, xotira tahlili, rasm zaxirasi, matn yuborish, Диагностика
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: "Неиспользуемые приложения" (App Standby rare/restricted/never, bitta shell skan; Android 9+). Ещё ▾ menyusida. 5 yangi test, jami 351. Holat: 3-bosqich 2/3. Keyingi: scrcpy sozlamalari.
 - Qilindi: Bir bosishli "Перейти на Wi‑Fi" (USB->Wi‑Fi: IP o'qish + tcpip + connect). 6 yangi test, jami 346. Holat: 3-bosqich 1/3. Keyingi: ishlatilmayotgan ilovalar.
 - Qilindi: Процессы tugmalari "Действия ▾" (kontekstli) + o'ng-tugma menyuga yig'ildi; Инструменты/Обзор allaqachon toza (tegilmadi). 2-bosqich tugadi (4/4). 340 test. Keyingi: 3-bosqich (Wi-Fi, ishlatilmayotgan ilovalar, scrcpy).
 - Qilindi: O'ngdan chiqadigan panel (drawer) — barcha sub-oynalar unda ochiladi; Приложения tugmalari "Действия ▾/Ещё ▾/Установить APK"ga yig'ildi. GUI test muhiti o'rnatildi (tk venv), 340 test o'tdi. Holat: 2-bosqich 3/4. Keyingi: Процессы/Инструменты/Обзор tugmalari.

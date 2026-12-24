@@ -4,6 +4,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 
 ## [Chiqmagan]
 ### Qo'shildi
+- "Приложения" → "Ещё ▾" → "Неиспользуемые приложения": Android ancha ochmagan ilovalarni (App Standby savatlari — rare/restricted/never) bitta skan bilan topadi va belgilab o'chirish imkonini beradi. Android 9+ da ishlaydi.
 - "Устройства" sahifasida "Перейти на Wi‑Fi" tugmasi: USB-telefonni bir bosishda simsizga o'tkazadi — IP avtomatik o'qiladi, TCP/IP yoqiladi (`tcpip 5555`) va Wi‑Fi orqali ulanadi, so'ng kabelni uzsa bo'ladi.
 
 ### O'zgardi
