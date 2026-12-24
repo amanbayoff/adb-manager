@@ -479,7 +479,8 @@ def test_overview_battery_details_window(gui):
                                                     "===\ncycle_count=247\nfirst_use_date=20260212")
     gui.battery_info()
     pump(gui)
-    win = next(w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Батарея: подробно")
+    assert gui.panel is not None and gui.panel.title() == "Батарея: подробно"
+    win = gui.panel._body
     text = " ".join(w.cget("text") for w in walk(win) if w.winfo_class() == "TLabel")
     assert "247" in text and "4,217 V" in text and "30,7 °C" in text and "12.02.2026" in text
     assert "Неизвестно" in text  # what the fake phone does not give
@@ -1112,7 +1113,7 @@ def test_apps_page_tabs_versions_size_select_menu(gui, monkeypatch):
     assert gui.tree.get_children() == ("com.vendor.bloat",)
     # ⋮ menu holds every action and APK saving
     labels = [gui.menu.entrycget(i, "label") for i in range(gui.menu.index("end") + 1) if gui.menu.type(i) == "command"]
-    assert labels == ["Удалить", "Восстановить", "Отключить", "Включить", "Сохранить APK", "Разрешения",
+    assert labels == ["Удалить", "Восстановить", "Отключить", "Включить", "Очистить кэш", "Сохранить APK", "Разрешения",
                       "Ограничить работу в фоне", "Разрешить работу в фоне"]
     # installing an APK asks the versions again
     monkeypatch.setattr(app.filedialog, "askopenfilenames", lambda **k: ("/x/a.apk",))
@@ -1595,16 +1596,17 @@ def test_app_cache_button_needs_selection_and_reports(gui):
     t = gui.t
     gui.show("apps")
     pump(gui)
-    assert gui.acache_btn.instate(["disabled"])
+    cache_state = lambda: gui.menu.entrycget("Очистить кэш", "state")  # the per-app cache item in the Actions menu
+    assert cache_state() == "disabled"
     gui.tree.selection_set("com.user.app")
     pump(gui)
-    assert gui.acache_btn.instate(["!disabled"])
+    assert cache_state() == "normal"
     gui.task(lambda: None)  # a finished task must not turn it on without a selection
     gui.tree.selection_set(())
     pump(gui)
     gui.task(lambda: None)
     pump(gui)
-    assert gui.acache_btn.instate(["disabled"])
+    assert cache_state() == "disabled"
     d = "/sdcard/Android/data/com.user.app/cache"
     du = iter(["10244\t" + d, "4\t" + d])
     real = core.run
@@ -1632,7 +1634,7 @@ def test_factory_reset_needs_typed_word(gui):
     t = gui.t
     gui.factory_reset()
     pump(gui)
-    w = [x for x in gui.root.winfo_children() if isinstance(x, app.tk.Toplevel)][-1]
+    w = gui.panel._body
     go = next(b for b in walk(w) if b.winfo_class() == "TButton" and b.cget("text") == "Открыть экран сброса")
     entry = next(e for e in walk(w) if e.winfo_class() == "TEntry")
     assert go.instate(["disabled"]) and "СБРОС" in " ".join(x.cget("text") for x in walk(w) if x.winfo_class() == "TLabel")
@@ -1785,7 +1787,7 @@ def test_presets_save_load_apply(gui, monkeypatch, tmp_path):
     monkeypatch.setattr(app.filedialog, "askopenfilename", lambda **k: str(out))
     gui.load_preset()
     pump(gui)
-    w = [x for x in gui.root.winfo_children() if isinstance(x, app.tk.Toplevel)][-1]
+    w = gui.panel._body
     assert "Отключить: 3" in " ".join(x.cget("text") for x in walk(w) if x.winfo_class() == "TLabel")
     assert not [c for c in t["calls"] if "disable-user" in c]  # nothing before "Apply"
     next(b for b in walk(w) if b.winfo_class() == "TButton" and b.cget("text") == "Применить").invoke()
@@ -1860,17 +1862,17 @@ def test_overview_picture_once_and_messages(gui, monkeypatch):
 
 
 def test_helper_missing_apk_message_once_list_still_works(gui):
-    tops = [w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "Значки приложений недоступны"]
-    assert len(tops) == 1  # the fixture's phone: no APK next to the program
-    text = " ".join(w.cget("text") for w in walk(tops[0]) if w.winfo_class() == "TLabel")
+    assert gui.panel is not None and gui.panel.title() == "Значки приложений недоступны"  # fixture's phone: no APK
+    text = " ".join(w.cget("text") for w in walk(gui.panel._body) if w.winfo_class() == "TLabel")
     assert os.path.dirname(core.helper_apk()) in text and "без значков" in text and "adb-helper.apk" in text
     assert gui.tree.get_children() == ("com.user.app",) and gui.tree.set("com.user.app", "name") == "User"
+    panel = gui.panel
     gui.helper.clear()
     gui.helper_ok.clear()
     gui.helper_fail.clear()
     gui.refresh()
     pump(gui)
-    assert len([w for w in gui.root.winfo_children() if isinstance(w, tk.Toplevel)]) == 1  # once per session
+    assert gui.helper_warned and gui.panel is panel  # once per session: not shown again (no new panel)
 
 
 def test_helper_labels_and_icons_in_list(gui, monkeypatch, tmp_path):
@@ -2158,7 +2160,7 @@ def test_suspects_window_deletes_for_good(gui):
     t["table"]["-s S shell pm list packages -3 -i"] = (True, "package:com.user.app  installer=null")
     gui.suspects()
     pump(gui)
-    tree = next(w for w in gui.root.winfo_children()[-1].winfo_children()[0].winfo_children() if w.winfo_class() == "Treeview")
+    tree = next(w for w in walk(gui.panel._body) if w.winfo_class() == "Treeview")
     assert tree.get_children() == ("com.user.app",) and "не из магазина" in tree.set("com.user.app", "why")
     tree.event_generate("<Button-1>", x=5, y=tree.bbox("com.user.app")[1] + 3)
     pump(gui)
@@ -2225,7 +2227,7 @@ def test_new_windows_open_and_work(gui, monkeypatch):
     monkeypatch.setattr(app.tools, "qr_pair", lambda *a, **k: (False, "x"))
     gui.qr_window()
     pump(gui)
-    assert not errors and len([w for w in gui.root.winfo_children() if isinstance(w, app.tk.Toplevel)]) >= 7
+    assert not errors and gui.panel is not None  # each opens in the one side panel (drawer), replacing the last
 
 
 def test_full_uninstall_keeps_apk_copy_and_history(gui, monkeypatch):

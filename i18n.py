@@ -258,6 +258,8 @@ T = {
 
     "find.phone": ("Найти телефон", "Telefonni topish"),
     "reload": ("Обновить данные", "Ma'lumotni yangilash"),
+    "apps.actions": ("Действия", "Amallar"),
+    "apps.more": ("Ещё", "Yana"),
     "cancel": ("Отмена", "Bekor qilish"),
     "close": ("Закрыть", "Yopish"),
     "apk.progress": ("Установка APK {i}/{n}: {name}", "APK o'rnatish {i}/{n}: {name}"),

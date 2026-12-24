@@ -62,6 +62,58 @@ def dwm_titlebar(win, c, dark):
 blend = ui.blend
 
 
+class Panel:
+    """Stands in for a Toplevel so the existing dialog code opens inside the side panel instead of a new window.
+    Only the Toplevel methods that dialog code uses are provided; everything else is delegated to the wrapper frame."""
+
+    def __init__(self, app, wrap, head, body):
+        self._app, self._wrap, self._head, self._body, self._on_destroy = app, wrap, head, body, []
+
+    def title(self, text=None):
+        if text is None:
+            return self._head.cget("text")
+        self._head.config(text=text)
+
+    def transient(self, *a):
+        pass
+
+    def minsize(self, *a):
+        pass
+
+    def geometry(self, size=None):
+        if size and "x" in str(size):
+            try:
+                self._app._panel_width(int(str(size).lower().split("x")[0]))
+            except ValueError:
+                pass
+
+    def after_idle(self, fn, *a):
+        if getattr(fn, "__name__", "") != "dwm_titlebar":  # a panel is not a window: no title bar to paint
+            self._app.root.after_idle(fn, *a)
+
+    def bind(self, seq, fn=None, add=None):
+        if seq == "<Destroy>":
+            self._on_destroy.append(fn)
+        elif seq == "<Escape>":
+            return self._app.root.bind(seq, fn, add)
+        return self._body.bind(seq, fn, add)
+
+    def destroy(self):
+        self._app._close_panel(self)
+
+    def winfo_exists(self):
+        try:
+            return self._wrap.winfo_exists()
+        except tk.TclError:
+            return 0
+
+    def __str__(self):
+        return str(self._body)
+
+    def __getattr__(self, name):  # winfo_* and the like: fall back to the wrapper frame
+        return getattr(object.__getattribute__(self, "_wrap"), name)
+
+
 def system_dark():
     """Windows "app mode" setting; anything else (or no such setting) counts as light."""
     try:
@@ -147,6 +199,7 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
         """The whole window from scratch: language, theme and accent changes rebuild it (see rebuild)."""
         c, root = self.c, self.root
         self.btns = []
+        self.panel = None  # the one open side panel (Panel), or None
         side = self.side = tk.Frame(root, bg=c["side"])
         side.pack(side="left", fill="y")
         tk.Frame(root, bg=c["border"], width=1).pack(side="left", fill="y")
@@ -617,25 +670,16 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
         bar2 = ttk.Frame(body, padding=(0, 6, 0, 0))
         bar2.pack(fill="x")
         self.btn(bar2, t("apk.install"), self.install, "Accent.TButton").pack(side="right")
-        self.btn(bar2, t("apk.save"), self.backup).pack(side="right", padx=4)
         self.allv = tk.BooleanVar()
         self.count = ttk.Checkbutton(bar2, text=t("apps.all", n=0), variable=self.allv, command=self.select_all)
         self.count.pack(side="left")
 
         self.legend(body, ("err", "leg.crit"), ("warn", "leg.sys"), ("fg", "leg.user"), ("dim", "leg.off"))
-        top = ttk.Frame(body)  # main actions and presets: on top, always in sight
+        top = ttk.Frame(body)  # one "Actions" menu (per‑app) and one "More" menu (tools): less clutter, always in sight
         top.pack(fill="x", before=bar2, pady=(6, 0))
-        tw = [self.btn(top, t("act." + key), lambda k=key: self.do(k), "Danger.TButton" if key == "uninstall" else "TButton")
-              for key in ACTIONS]
-        tw += [self.btn(top, t("preset.save"), self.save_preset), self.btn(top, t("preset.load"), self.load_preset)]
-        top.bind("<Configure>", lambda e: self.flow(top, tw, e.width, 4))
-        acts = ttk.Frame(body)
-        acts.pack(side="bottom", fill="x", pady=(3, 0))
-        self.acache_btn = self.btn(acts, t("acache.btn"), self.clear_app_cache)
-        ws = [self.acache_btn, self.btn(acts, t("reload"), self.reload_apps), self.btn(acts, t("wiz.btn"), self.wizard),
-              self.btn(acts, t("ssusp.btn"), self.suspects), self.btn(acts, t("perm.btn"), self.permissions_window),
-              self.btn(acts, t("apk.folder.btn"), self.install_folder)]
-        acts.bind("<Configure>", lambda e: self.flow(acts, ws, e.width, 4))
+        self.act_btn = self.btn(top, t("apps.actions") + " ▾", self.show_act_menu, "Accent.TButton")
+        self.more_btn = self.btn(top, t("apps.more") + " ▾", self.show_more_menu)
+        top.bind("<Configure>", lambda e: self.flow(top, [self.act_btn, self.more_btn], e.width, 4))
 
         mid = ttk.Frame(body, padding=(0, 4, 0, 0))
         mid.pack(fill="both", expand=True)
@@ -667,14 +711,26 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
         c = self.c
         self.menu = tk.Menu(self.root, tearoff=0, bg=c["card"], fg=c["fg"], activebackground=c["acc"],
                             activeforeground=WHITE, relief="flat", borderwidth=1)
+        self.act_i = {}  # menu-entry index by key: configure by index, never by label (labels change with language)
+
+        def item(key, label, cmd):
+            self.menu.add_command(label=label, command=cmd)
+            self.act_i[key] = self.menu.index("end")
         for key in ACTIONS:
-            self.menu.add_command(label=t("act." + key), command=lambda k=key: self.do(k))
+            item(key, t("act." + key), lambda k=key: self.do(k))
         self.menu.add_separator()
-        self.menu.add_command(label=t("apk.save"), command=self.backup)
+        item("acache", t("acache.btn"), self.clear_app_cache)
+        item("apk", t("apk.save"), self.backup)
+        item("perm", t("perm.btn"), self.app_permissions)
         self.menu.add_separator()
-        self.menu.add_command(label=t("perm.btn"), command=self.app_permissions)
-        self.menu.add_command(label=t("bg.on"), command=lambda: self.restrict_background(True))
-        self.menu.add_command(label=t("bg.off"), command=lambda: self.restrict_background(False))
+        item("bgon", t("bg.on"), lambda: self.restrict_background(True))
+        item("bgoff", t("bg.off"), lambda: self.restrict_background(False))
+        self.more_menu = tk.Menu(self.root, tearoff=0, bg=c["card"], fg=c["fg"], activebackground=c["acc"],
+                                 activeforeground=WHITE, relief="flat", borderwidth=1)
+        for label, cmd in ((t("reload"), self.reload_apps), (t("wiz.btn"), self.wizard), (t("ssusp.btn"), self.suspects),
+                           (t("perm.btn"), self.permissions_window), (t("apk.folder.btn"), self.install_folder),
+                           (t("preset.save"), self.save_preset), (t("preset.load"), self.load_preset)):
+            self.more_menu.add_command(label=label, command=cmd)
         self.paint_tabs()
         self.wait_ui(pg)
         if mode == "procs":
@@ -767,7 +823,41 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
         if row and row not in self.tree.selection():
             self.tree.selection_set(row)
         if self.tree.selection():
+            self.update_act_menu()
             self.menu.tk_popup(e.x_root, e.y_root)
+
+    def _sel_states(self):
+        """The pkg dicts of the selected apps (removed / disabled / system flags), for context‑aware menus.
+        Reads the tree directly: selected() would pop a "pick an app" dialog when nothing is selected."""
+        sel = set(self.tree.selection())
+        return [p for p in self.pkgs if p["name"] in sel]
+
+    def update_act_menu(self):
+        """Grey out actions that do not fit the selection: Restore only for removed apps, Enable only for disabled.
+        Entries are addressed by index (self.act_i): a label index would break after a language change."""
+        if not hasattr(self, "act_i"):
+            return
+        sel = self._sel_states()
+        has = bool(sel)
+        state = lambda flag: "normal" if flag else "disabled"
+        i = self.act_i
+        self.menu.entryconfigure(i["uninstall"], state=state(has))
+        self.menu.entryconfigure(i["restore"], state=state(any(p["removed"] for p in sel)))
+        self.menu.entryconfigure(i["disable"], state=state(any(not p["removed"] and not p["disabled"] for p in sel)))
+        self.menu.entryconfigure(i["enable"], state=state(any(p["disabled"] for p in sel)))
+        for k in ("acache", "apk", "perm", "bgon", "bgoff"):
+            self.menu.entryconfigure(i[k], state=state(has))
+
+    def show_act_menu(self):
+        if not self.tree.selection():
+            return
+        self.update_act_menu()
+        b = self.act_btn
+        self.menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
+
+    def show_more_menu(self):
+        b = self.more_btn
+        self.more_menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
 
     def load_size(self, pkg):
         """Size of one selected app, asked once per phone (it costs two adb calls)."""
@@ -1371,7 +1461,9 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
         """Buttons that need a selection: off without one (task() turns all buttons on when it ends)."""
         if self.busy:
             return
-        self.acache_btn.state(["!disabled" if self.tree.selection() else "disabled"])
+        if hasattr(self, "act_btn"):
+            self.act_btn.state(["!disabled" if self.tree.selection() else "disabled"])
+            self.update_act_menu()
         stop = [p for p in self.sel_procs() if self.proc_kind(p) in ("sys", "user")]
         self.stop_btn.state(["!disabled" if stop else "disabled"])
         self.del_btn.state(["!disabled" if stop else "disabled"])
@@ -1410,17 +1502,58 @@ class App(FilesPage, ConsolePage, ProcsPage, SettingsPage, ExtrasPage):
         self.task(work, done, busy=title)
 
     def modal(self, title):
-        """Dialog window over the main one; its buttons leave self.btns when it closes."""
-        w = tk.Toplevel(self.root, bg=self.c["card"])
-        w.title(title)
-        w.transient(self.root)
-        w.after_idle(dwm_titlebar, w, self.c, self.dark())
-        w.bind("<Escape>", lambda e: w.destroy())
-        w.bind("<Destroy>", lambda e: e.widget is w and setattr(
-            self, "btns", [b for b in self.btns if not str(b).startswith(str(w) + ".")]), add="+")
-        f = ttk.Frame(w, padding=14)
-        f.pack(fill="both", expand=True)
-        return w, f
+        """Open a dialog inside the right-hand side panel (one at a time), returning (panel, content frame).
+        The panel stands in for a Toplevel, so the existing dialog code is unchanged; its buttons leave
+        self.btns when it closes."""
+        return self.open_panel(title)
+
+    def open_panel(self, title, width=360):
+        if self.panel is not None:
+            self.panel.destroy()
+        c = self.c
+        # a drawer that floats over the right edge: the content below is not reflowed, so a narrow window stays usable
+        width = max(300, min(width, self.root.winfo_width() - 160 or width))
+        wrap = tk.Frame(self.root, bg=c["border"])
+        wrap.place(relx=1.0, rely=0, anchor="ne", relheight=1.0, width=width)
+        wrap.lift()
+        inner = tk.Frame(wrap, bg=c["card"])
+        inner.pack(side="right", fill="both", expand=True, padx=(1, 0))  # 1 px divider on the left edge
+        bar = tk.Frame(inner, bg=c["head"])
+        bar.pack(fill="x")
+        head = tk.Label(bar, text=title, bg=c["head"], fg=c["fg"], font=self.fonts["h2"], anchor="w")
+        head.pack(side="left", fill="x", expand=True, padx=12, pady=8)
+        body = ttk.Frame(inner, padding=14)
+        panel = Panel(self, wrap, head, body)
+        ttk.Button(bar, text="✕", style="Icon.TButton", width=0, command=panel.destroy).pack(side="right", padx=(0, 8))
+        body.pack(fill="both", expand=True)
+        self.panel = panel
+        self._esc = self.root.bind("<Escape>", lambda e: panel.destroy(), add="+")
+        return panel, body
+
+    def _panel_width(self, w):
+        if self.panel is not None:
+            self.panel._wrap.place_configure(width=max(300, min(w, self.root.winfo_width() - 140 or w)))
+
+    def _close_panel(self, panel):
+        if panel is None:
+            return
+        for fn in panel._on_destroy:
+            try:
+                fn(None)
+            except Exception:
+                pass
+        body = str(panel._body)
+        self.btns = [b for b in self.btns if not str(b).startswith(body)]
+        try:
+            self.root.unbind("<Escape>", self._esc)
+        except (tk.TclError, AttributeError):
+            pass
+        try:
+            panel._wrap.destroy()
+        except tk.TclError:
+            pass
+        if self.panel is panel:
+            self.panel = None
 
     def factory_reset(self):
         """No root: adb cannot reset. Strong warning, typed word, then the phone's own reset screen."""
