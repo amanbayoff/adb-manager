@@ -45,7 +45,7 @@ class OverviewPage(Page):
                 more.setAccessibleName(t("bat.title"))
                 more.setFixedSize(24, 20)  # no taller than the other cards' first line
                 h.addWidget(more)
-            value, sub = label("—", "h2"), label("", "dim", wrap=True)
+            value, sub = label("—", "h2", wrap=True), label("", "dim", wrap=True)
             add(cv, top, value, sub)
             meter = bar() if key in ("battery", "storage") else None
             if meter:
@@ -74,7 +74,7 @@ class OverviewPage(Page):
         q.addWidget(label(t("ov.quick"), "b"), 0, 0, 1, 2)
         for i, (key, ic, fn) in enumerate((
                 ("apk.install", "arrow_download", win.install), ("screenshot", "screenshot", win.screenshot),
-                ("nav.mirror", "desktop", lambda: win.show_page("mirror")), ("nav.transfer", "phone_arrow_right", lambda: win.show_page("transfer")),
+                ("appwin.title", "window_new", win.pick_app), ("nav.transfer", "phone_arrow_right", lambda: win.show_page("transfer")),
                 ("cache.clear", "delete", win.clear_cache), ("tab.terminal", "window_console", self.terminal))):
             b = win.btn(t(key), ic, "tile", fn)
             q.addWidget(b, 1 + i // 2, i % 2)
@@ -93,7 +93,8 @@ class OverviewPage(Page):
         add(rv, top, self.recent_box)
         add(v, rec, None)
         self.lay.addWidget(scroll(inner), 1)
-        self.wide = None
+        self.wide = self.side = None
+        self.info, self.quick = info, quick
         self.fit()
         self.paint_recent()
         self.device_changed(win.device())
@@ -107,7 +108,10 @@ class OverviewPage(Page):
                 self.cards.addWidget(f, 0 if wide else i // 2, i if wide else i % 2)
             for c in range(4):
                 self.cards.setColumnStretch(c, 1 if wide or c < 2 else 0)
-            self.mid.setDirection(QBoxLayout.Direction.LeftToRight if wide else QBoxLayout.Direction.TopToBottom)
+        side = wide and self.info.minimumSizeHint().width() + self.quick.minimumSizeHint().width() + 24 <= self.width()
+        if side != self.side:  # side by side only if both fit: long names of a phone need room
+            self.side = side
+            self.mid.setDirection(QBoxLayout.Direction.LeftToRight if side else QBoxLayout.Direction.TopToBottom)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -144,8 +148,9 @@ class OverviewPage(Page):
         put("storage", t("storage.of", used=t("gb", n=used / 1e9), total=t("gb", n=total / 1e9)) if total else "—",
             t("ov.free", n=t("gb", n=(total - used) / 1e9)) if total else "", 100 * used / total if total else 0)
         for key, w in self.rows.items():
-            w.setText(v.get(key, "—"))
+            w.setText(v.get(key, "—").replace(".", ".\u200b"))  # a long ROM name may break after a dot
         self.rows["conn"].setText(core.conn_type(s) if s else "—")
+        self.fit()
         self.paint_picture(s)
         if s and s not in win.info_of and s != getattr(self, "asked", None):
             self.asked = s  # paint_device() comes here again with the answer; a failed read is not repeated until «Refresh»

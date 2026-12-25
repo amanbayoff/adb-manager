@@ -8,6 +8,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -393,6 +394,54 @@ def scrcpy(serial, opts=None):
     except OSError as e:
         return t("core.scrcpy_fail", e=e)
     return None
+
+
+APP_VIEWS = {"phone": (440, 880), "wide": (1280, 800)}  # window of one app, at 160 dpi and 100 % scale
+
+
+def scrcpy_app_args(major, pkg, name, opts, scale=1.0, sound=True):
+    """Flags for one app on its own virtual display. Mirroring's size limit does not apply here."""
+    w, h = (round(x * scale) for x in APP_VIEWS.get(opts.get("app_view"), APP_VIEWS["phone"]))
+    a = [f"--new-display={w}x{h}/{round(160 * scale)}", "--start-app=" + pkg, "--window-title=" + name, "--no-vd-system-decorations"]
+    if major >= 4:  # the app follows the size of the window; its keyboard opens in that window
+        a += ["--flex-display", "--keep-active", "--display-ime-policy=local"]
+    if not sound:
+        a += ["--no-audio"]
+    if opts.get("scrcpy_fps"):
+        a += ["--max-fps", str(opts["scrcpy_fps"])]
+    if opts.get("scrcpy_bitrate"):
+        a += ["--video-bit-rate", f"{opts['scrcpy_bitrate']}M"]
+    return a
+
+
+def scrcpy_app(serial, pkg, name, opts, scale=1.0, sound=True, wait=6):
+    """Open one app in a window: (error text or None, process). Waits a little, since scrcpy fails only after a start."""
+    exe = find_tool("scrcpy")
+    if not exe:
+        return t("core.no_scrcpy"), None
+    if not PKG_RE.match(pkg):
+        return pkg, None
+    major = scrcpy_major(exe)
+    if major < 3:
+        return t("appwin.old"), None
+    out = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")  # a pipe nobody reads would block scrcpy
+    try:
+        proc = subprocess.Popen([exe, "-s", serial, *scrcpy_app_args(major, pkg, name, opts, scale, sound)], close_fds=True,
+                                stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
+                                env=dict(os.environ, ADB=ADB or find_adb() or "adb"))
+    except OSError as e:
+        out.close()
+        return t("core.scrcpy_fail", e=e), None
+    with out:
+        try:
+            code = proc.wait(wait)
+        except subprocess.TimeoutExpired:
+            return None, proc  # still open: it works
+        if not code:  # closed by the user already
+            return None, None
+        out.seek(0)
+        lines = [x.strip() for x in out if x.strip()]
+    return "\n".join([x for x in lines if "ERROR" in x][-4:] or lines[-4:]) or f"scrcpy: {code}", None
 
 
 def battery(serial):

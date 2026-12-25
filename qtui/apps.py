@@ -13,7 +13,7 @@ from qtui.devices import field
 from qtui.pages import Page
 from qtui.procs import ProcsView
 from qtui.theme import C, pix
-from qtui.widgets import Tabs, add, badge, bar, box, button, label, letter, picture, scroll
+from qtui.widgets import Tabs, add, badge, bar, box, button, label, scroll
 
 DETAIL = 760  # px: a narrower page has no room for the details
 EDGE = 44  # px: the tick box at the left and «...» at the right of a row
@@ -145,7 +145,7 @@ class AppList(QListView):
 class AppsPage(AppWindows, Page):
     def build(self):
         win = self.win
-        self.kind, self.pkgs, self.loaded, self.marks, self.current, self.images = KINDS[0], [], None, set(), None, {}
+        self.kind, self.pkgs, self.loaded, self.marks, self.current = KINDS[0], [], None, set(), None
         self.more = win.btn(t("apps.more"), "more_horizontal", click=self.more_menu)
         debloat.db or debloat.load()  # saved earlier: badges and explanations
         self.wiz = win.btn(t("deb.btn"), "broom", click=lambda: self.wizard())
@@ -269,16 +269,12 @@ class AppsPage(AppWindows, Page):
             self.win.load_icons(s, force=True)
 
     def icons_changed(self):
-        self.images.clear()
         self.fill()
         self.procs.fill()
 
     # --- the list ---
     def icon(self, pkg, size):
-        if (pkg, size) not in self.images:
-            path = self.win.labels.get(self.win.serial, ({}, {}))[1].get(pkg)
-            self.images[pkg, size] = path and picture(path, size) or letter(self.win.app_label(pkg), pkg, size)
-        return self.images[pkg, size]
+        return self.win.app_icon(pkg, size)
 
     def fill(self):
         q, s = self.q.text().strip().lower(), self.win.ready()
@@ -366,6 +362,8 @@ class AppsPage(AppWindows, Page):
         add(v, top, *([badge(*m)] if m else []), name)
         about = debloat.about(pkg)[0]
         add(v, *([label(about, wrap=True)] if about else []), 4)
+        if not p["removed"] and not p["disabled"] and (not p["system"] or pkg in debloat.icons):
+            v.addWidget(win.btn(t("appwin.open"), "window_new", click=lambda: win.open_app(pkg)))
         first = True
         for k in ("enable", "restore", "disable", "uninstall"):
             if FITS[k](p):
@@ -394,6 +392,7 @@ class AppsPage(AppWindows, Page):
         for k in ACTIONS:
             item("act." + k, lambda x, k=k: self.do(k, x), any(map(FITS[k], sel)))
         m.addSeparator()
+        item("appwin.open", lambda x: self.win.open_app(x[0]), len(pkgs) == 1 and all(not p["removed"] and not p["disabled"] for p in sel))
         item("acache.btn", self.clear_app_cache)
         item("apk.save", self.backup)
         item("perm.btn", lambda x: self.permissions(x[0]), len(pkgs) == 1)

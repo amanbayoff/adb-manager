@@ -30,10 +30,10 @@ ROOT = "/sdcard"  # Files page start folder
 URL = f"https://github.com/{core.REPO}"
 DEFAULTS = dict(auto_update=True, theme="system", lang="ru", accent=ACCENTS[0], font_size=9, alpha=100, quiet=False,
                 adb="folder", kill_adb=False, keep_history=True, backup_apk=True,
-                scrcpy_size=0, scrcpy_fps=0, scrcpy_bitrate=0, scrcpy_off=False, scrcpy_awake=False, scrcpy_touches=False)
+                scrcpy_size=0, scrcpy_fps=0, scrcpy_bitrate=0, scrcpy_off=False, scrcpy_awake=False, scrcpy_touches=False, app_view="phone")
 
 
-CHOICES = dict(theme=("light", "dark", "system"), lang=tuple(i18n.LANGS), accent=tuple(ACCENTS))
+CHOICES = dict(theme=("light", "dark", "system"), lang=tuple(i18n.LANGS), accent=tuple(ACCENTS), app_view=("phone", "wide"))
 LIMITS = dict(font_size=(8, 10), alpha=(50, 100))  # font above 10 clips buttons at the 700x480 minimum size
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
 NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")

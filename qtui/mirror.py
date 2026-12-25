@@ -2,9 +2,10 @@
 from PySide6.QtWidgets import QHBoxLayout
 
 import adbcore as core
+from adbcore import APP_VIEWS
 from i18n import t
 from qtui.pages import Page
-from qtui.widgets import Combo, Switch, add, box, label, scroll, setting
+from qtui.widgets import Combo, Switch, add, box, flow_row, label, scroll, setting
 
 LISTS = (("scrset.size", "scrcpy_size", (1024, 1280, 1600, 1920), "maximize"), ("scrset.fps", "scrcpy_fps", (30, 60, 90, 120), "video"),
          ("scrset.bitrate", "scrcpy_bitrate", (2, 4, 8, 12, 16, 24), "arrow_download"))
@@ -23,7 +24,17 @@ class MirrorPage(Page):
         self.none = label(t("mirror.none"), "err", wrap=True)
         add(c, label(t("mirror.about"), wrap=True), 4, row, self.none, 6, label(t("mirror.keys"), "b"),
             label(t("mirror.k1"), "dim", wrap=True), label(t("mirror.k2"), "dim", wrap=True))
-        add(v, f, 10, label(t("scrset.title"), "b"), label(t("scrset.help"), "dim", wrap=True), 4)
+        a, c = box(name="card", m=(20, 18, 20, 18), gap=8)
+        self.app = win.btn(t("appwin.choose"), "window_new", "acc", win.pick_app)
+        self.view = Combo()
+        for k in APP_VIEWS:
+            self.view.addItem(t("appwin." + k), k)
+        self.view.setCurrentIndex(self.view.findData(win.cfg["app_view"]))
+        self.view.setAccessibleName(t("appwin.view"))
+        self.view.currentIndexChanged.connect(lambda i: win.put("app_view", self.view.itemData(i)))
+        add(c, label(t("appwin.title"), "b"), label(t("appwin.about"), wrap=True), flow_row(self.app, label(t("appwin.view") + ":"), self.view),
+            label(t("appwin.view.help"), "dim", wrap=True))
+        add(v, f, 4, a, 10, label(t("scrset.title"), "b"), label(t("scrset.help"), "dim", wrap=True), 4)
         for key, cfg, values, ic in LISTS:
             box_ = Combo()
             for x in (0, *values):
@@ -45,6 +56,7 @@ class MirrorPage(Page):
         self.state.style().polish(self.state)
         self.none.setVisible(not found)
         self.win.enable(self.go, found)
+        self.win.enable(self.app, found)
 
     def start(self):
         win, s = self.win, self.win.need()

@@ -10,6 +10,7 @@ import tools
 from common import ICON_RETRY
 from i18n import t
 from qtui.theme import pix
+from qtui.widgets import letter, picture
 
 
 def gone(out):
@@ -28,6 +29,8 @@ class PhoneMixin:
         self.info_of = {}  # serial: ([(label, value)], battery %, (used, total) bytes)
         self.names = {}  # serial: the commercial name
         self.pics = {}  # serial: ("wait" | "ok" | "live" | "none" | "offline" | "error", path)
+        self.images = {}  # (serial, pkg, size): QPixmap
+        self.appwins = []  # (serial, process) of the apps open in a window
         self.vers, self.sizes = {}, {}  # serial: {pkg: version}; (serial, pkg): bytes
         self.labels = {}  # serial: ({pkg: label}, {pkg: icon path}) from the helper
         self.icons_busy, self.icons_ok, self.icons_try, self.icons_told = set(), set(), {}, False
@@ -262,7 +265,18 @@ class PhoneMixin:
                           + "\n\n" + t("helper.text", p=os.path.dirname(core.helper_apk())))
         self.run(lambda: core.app_icons(s, dest), done)
 
+    def app_icon(self, pkg, size):
+        """Icon of an app of the chosen phone, else a tile with its letter."""
+        key = self.serial, pkg, size
+        if key not in self.images:
+            path = self.labels.get(self.serial, ({}, {}))[1].get(pkg)
+            self.images[key] = path and picture(path, size) or letter(self.app_label(pkg), pkg, size)
+        return self.images[key]
+
     def icons_changed(self):
+        self.images.clear()
+        if hasattr(self.overlay, "icons"):  # an open panel with a list of apps
+            self.overlay.icons()
         if "apps" in self.pages:
             self.pages["apps"].icons_changed()
 

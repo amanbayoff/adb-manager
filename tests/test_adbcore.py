@@ -1294,3 +1294,44 @@ def test_download_update_refuses_foreign_repo(monkeypatch, tmp_path):
     monkeypatch.setattr(core, "WIN", True)
     with pytest.raises(ValueError):
         core.download_update("https://github.com/evil/repo/releases/download/v1/adb-manager.exe")
+
+
+# --- one app in a window ---
+@pytest.fixture
+def fake_scrcpy(tmp_path, monkeypatch):
+    """A scrcpy that prints its arguments and runs `code`."""
+    def make(code, major=5):
+        script = tmp_path / "fake.py"
+        script.write_text(code)
+        real = subprocess.Popen
+        monkeypatch.setattr(core, "find_tool", lambda n, base=None: "/x/scrcpy")
+        monkeypatch.setattr(core, "scrcpy_major", lambda exe: major)
+        started = []
+        monkeypatch.setattr(core.subprocess, "Popen", lambda a, **k: started.append(a) or real([sys.executable, str(script)], **k))
+        return started
+    return make
+
+
+def test_scrcpy_app_stays_open(fake_scrcpy):
+    started = fake_scrcpy("import time\ntime.sleep(20)")
+    err, proc = core.scrcpy_app("S", "com.x.app", "My App", {"app_view": "wide", "scrcpy_size": 1024, "scrcpy_fps": 60}, 1.5, sound=False, wait=0.5)
+    proc.kill()
+    proc.wait()
+    assert err is None
+    assert started[0] == ["/x/scrcpy", "-s", "S", "--new-display=1920x1200/240", "--start-app=com.x.app", "--window-title=My App",
+                          "--no-vd-system-decorations", "--flex-display", "--keep-active", "--display-ime-policy=local", "--no-audio", "--max-fps", "60"]
+
+
+def test_scrcpy_app_failure_tells_why(fake_scrcpy):
+    fake_scrcpy("import sys\nprint('INFO: hi')\nprint('[server] ERROR: New virtual display is not supported', file=sys.stderr)\nsys.exit(1)")
+    assert core.scrcpy_app("S", "com.x.app", "A", {}, wait=20) == ("[server] ERROR: New virtual display is not supported", None)
+    fake_scrcpy("pass")
+    assert core.scrcpy_app("S", "com.x.app", "A", {}, wait=20) == (None, None)  # closed by the user at once
+
+
+def test_scrcpy_app_old_version_and_bad_name(fake_scrcpy):
+    started = fake_scrcpy("pass", major=2)
+    assert core.scrcpy_app("S", "com.x.app", "A", {})[0] == core.t("appwin.old")
+    fake_scrcpy("pass", major=3)
+    assert "--flex-display" not in core.scrcpy_app_args(3, "com.x.app", "A", {})
+    assert core.scrcpy_app("S", "bad name", "A", {})[1] is None and not started

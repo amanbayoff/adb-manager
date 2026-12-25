@@ -1116,3 +1116,71 @@ def test_another_phone_stops_logcat_and_clears_results(page, monkeypatch):
     w.choose("B")
     idle(w)
     assert proc.killed and c.proc is None and not p.rows and p.density.text() == "300"
+
+
+# --- one app in a window ---
+def test_app_in_a_window(apps, monkeypatch, tmp_path):
+    import debloat
+
+    class Proc:
+        code = None
+
+        def poll(self):
+            return self.code
+    w, p, started = apps, apps.pages["apps"], []
+    answers = [(None, Proc()), (None, Proc()), ("ERROR: not supported", None)]
+    monkeypatch.setattr(core, "scrcpy_app", lambda s, pkg, name, cfg, scale, sound: started.append((s, pkg, name, sound)) or answers.pop(0))
+    monkeypatch.setattr(debloat, "with_icon", lambda s: {"com.app.one", "com.app.two", "com.off"})
+    monkeypatch.setattr(core, "_pm", lambda s, *f: {"com.app.one", "com.app.two", "com.maker.ads"})
+    p.show_app("com.app.one")
+    next(b for b in p.detail.findChildren(type(p.wiz)) if i18n.t("appwin.open") in b.text()).click()
+    idle(w)
+    assert started == [("A", "com.app.one", "First app", True)] and len(w.appwins) == 1
+    w.pick_app()
+    idle(w)
+    o = w.overlay
+    names = lambda: [o.table.id(i) for i in o.table.rows()]  # noqa: E731
+    assert names() == ["com.app.one", "com.app.two"]  # only apps that are on and have an icon
+    o.q.setText("two")
+    assert names() == ["com.app.two"]
+    QTest.mouseClick(o.table.viewport(), Qt.MouseButton.LeftButton, pos=o.table.visualItemRect(o.table.rows()[0]).center())
+    idle(w)
+    assert started[-1][1] == "com.app.two" and started[-1][3] is False and o.gone  # the second window is silent
+    assert saved(tmp_path)["recent_apps"] == ["com.app.two", "com.app.one"]
+    for _, proc in w.appwins:
+        proc.code = 0
+    w.open_app("com.maker.ads")
+    idle(w)
+    assert started[-1][3] is True and "not supported" in w.dialog.text
+    assert "com.maker.ads" not in saved(tmp_path)["recent_apps"]
+
+
+def test_debloat_icons_arrive_without_losing_ticks(apps, monkeypatch):
+    import debloat
+    w, p = apps, apps.pages["apps"]
+    monkeypatch.setattr(debloat, "update", lambda: True)
+    monkeypatch.setattr(debloat, "scan", lambda s: [{"pkg": x, "risk": "safe", "why": "", "users": []} for x in ("com.m.a", "com.m.b")])
+    p.wizard()
+    idle(w)
+    o = w.overlay
+    assert all(not i.icon(1).isNull() for i in o.table.rows())
+    o.table.check(["com.m.b"])
+    w.labels["A"] = ({"com.m.b": "A new name"}, {})
+    w.icons_changed()
+    assert o.table.ids() == ["com.m.b"] and "A new name" in [i.text(1) for i in o.table.rows()]
+
+
+def test_overview_never_overflows(make, monkeypatch):
+    from PySide6.QtWidgets import QScrollArea
+    monkeypatch.setattr(core, "device_info", lambda s: list(zip(
+        (k for k, _ in core.PROPS), ("Samsung Galaxy S24 Ultra 5G", "samsung", "R58R12ABCDE", "sm7125", "arm64-v8a", "14", "34", "UP1A.231005.007.A525FXXU6FXF1"))))
+    monkeypatch.setattr(core, "device_image", lambda s: ("none", None))
+    for lang in ("ru", "uz"):
+        w = make(lang=lang)
+        w.set_devices([A])
+        idle(w)
+        for width in (760, 900, 1090, 1180, 1500):
+            w.resize(width, 760)
+            QTest.qWait(30)
+            area = w.pages["overview"].findChild(QScrollArea)
+            assert area.widget().width() <= area.viewport().width(), (lang, width)

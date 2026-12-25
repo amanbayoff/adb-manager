@@ -365,6 +365,26 @@ T = {
                     "«Asboblar» → «Qo'shimcha» → «Keshni tozalash»."),
 
     # unwanted apps wizard
+    "appwin.title": ("Приложение в окне", "Ilova alohida oynada"),
+    "appwin.open": ("Открыть в окне", "Oynada ochish"),
+    "appwin.choose": ("Выбрать приложение", "Ilova tanlash"),
+    "appwin.about": ("Приложение телефона открывается на компьютере в отдельном окне, а телефон остаётся свободным. "
+                     "Можно открыть несколько окон. Экран телефона должен быть разблокирован.",
+                     "Telefondagi ilova kompyuterda alohida oynada ochiladi, telefon esa bo'sh qoladi. "
+                     "Bir nechta oyna ochsa bo'ladi. Telefon ekrani qulfdan chiqarilgan bo'lishi kerak."),
+    "appwin.view": ("Вид окна", "Oyna ko'rinishi"),
+    "appwin.phone": ("Как на телефоне", "Telefondagidek"),
+    "appwin.wide": ("Широкое", "Keng"),
+    "appwin.view.help": ("Размер окна потом можно менять мышью.", "Keyin oyna o'lchamini sichqoncha bilan o'zgartirsa bo'ladi."),
+    "appwin.pick": ("Нажмите на приложение, и оно откроется в отдельном окне. Недавние стоят первыми.",
+                    "Ilovani bosing, u alohida oynada ochiladi. Oxirgi ochilganlari birinchi turadi."),
+    "appwin.busy": ("Открываю: {name}", "Ochilmoqda: {name}"),
+    "appwin.started": ("Открыто в окне: {name}", "Oynada ochildi: {name}"),
+    "appwin.fail": ("Не удалось открыть «{name}» в окне. Некоторые телефоны и приложения (банки, старые версии Android) этого не разрешают. "
+                    "Весь экран можно показать в разделе «Трансляция экрана».",
+                    "«{name}» oynada ochilmadi. Ba'zi telefon va ilovalar (banklar, eski Android) bunga ruxsat bermaydi. "
+                    "Butun ekranni «Ekran translyatsiyasi» bo'limida ko'rsatish mumkin."),
+    "appwin.old": ("Нужен scrcpy версии 3 или новее.", "scrcpy'ning 3 yoki undan yangi versiyasi kerak."),
     "deb.btn": ("Лишние приложения", "Keraksiz ilovalar"),
     "deb.title": ("Лишние системные приложения", "Keraksiz tizim ilovalari"),
     "deb.safe": ("Безопасные", "Xavfsiz"),

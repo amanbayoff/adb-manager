@@ -14,6 +14,7 @@ import tools
 from common import res
 from i18n import t
 from qtui import config, theme
+from qtui.appwin import AppWinMixin
 from qtui.apps import AppsPage
 from qtui.devices import DevicesPage
 from qtui.diag import DiagPage
@@ -54,7 +55,7 @@ class TitleBar(QWidget):
             w.showNormal() if w.isMaximized() else w.showMaximized()
 
 
-class Window(PhoneMixin, UpdatesMixin, QWidget):
+class Window(PhoneMixin, UpdatesMixin, AppWinMixin, QWidget):
     done = Signal(object, object)  # (callback, result) from a worker thread to the window's thread
 
     def __init__(self):

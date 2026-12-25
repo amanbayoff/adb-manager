@@ -4,7 +4,7 @@ import os
 import time
 import urllib.parse
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 
 import adbcore as core
@@ -24,9 +24,12 @@ class AppWindows:
         win, s, title = self.win, self.win.need(), t("deb.title")
         if not s:
             return
-        p = win.panel(title, "", [(t("col.name"), 230), (t("deb.what"), 0)], t("wiz.go"), lambda pkgs: go(pkgs), t("deb.none"),
+        p = win.panel(title, "", [(t("col.name"), 270), (t("deb.what"), 0)], t("wiz.go"), lambda pkgs: go(pkgs), t("deb.none"),
                       kind=PickPanel, width=760)
         p.apps, p.risk = {}, "safe"
+        p.table.setIconSize(QSize(40, 40))
+        p.table.big = True
+        p.icons = lambda: (ids := p.table.ids(), show(p.risk), p.table.check(ids))  # names and icons arrive later than the list
         p.tabs = Tabs([(k, t("deb." + k)) for k in debloat.RISKS], lambda k: show(k))
         p.pick = win.btn(t("deb.pick"), "checkbox_checked", click=lambda: p.table.check([x for x, a in p.apps.items() if a["risk"] == "safe"]))
         p.state = label(t("deb.src"), "dim", wrap=True)
@@ -63,7 +66,7 @@ class AppWindows:
             p.help.setObjectName("err" if risk == "expert" else "dim")
             p.help.style().polish(p.help)
             p.pick.setVisible(risk == "safe")
-            p.fill([(x, [win.app_label(x), " ".join(debloat.about(x)[0].split())[:160]]) for x in
+            p.fill([(x, [win.app_label(x), " ".join(debloat.about(x)[0].split())[:160]], None, self.icon(x, 40)) for x in
                     sorted(p.apps, key=lambda x: win.app_label(x).lower()) if p.apps[x]["risk"] == risk])
 
         def load():
@@ -100,6 +103,7 @@ class AppWindows:
             if not p.gone:
                 load()
         show("safe")
+        win.load_icons(s)
         load()
 
     def remove_panel(self, title, text, why, empty, read, rows):

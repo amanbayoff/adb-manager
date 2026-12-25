@@ -245,6 +245,8 @@ class Switch(QAbstractButton):
 
 class Table(QTreeWidget):
     """Rows with an id each. checks: a box in the first column, a click on the row toggles it. cols: (text, width; 0 = the rest)."""
+    big = False  # taller rows with a bold name
+
     def __init__(self, cols, checks=False, multi=True, change=None):
         super().__init__()
         self.checks, self.marks, self.change = checks, set(), change
@@ -287,6 +289,12 @@ class Table(QTreeWidget):
                 it.setToolTip(i, str(x))
                 if more and more[0]:
                     it.setForeground(i, QColor(C[more[0]]))
+            if self.big:  # the name stands out, the rows have air
+                f = self.font()
+                f.setPixelSize(f.pixelSize() + 1 if f.pixelSize() > 0 else 15)
+                f.setWeight(f.Weight.DemiBold)
+                it.setFont(int(self.checks), f)
+                it.setSizeHint(0, QSize(0, 54))
             if len(more) > 1 and more[1]:
                 it.setIcon(int(self.checks), QIcon(more[1]))
             self.addTopLevelItem(it)
