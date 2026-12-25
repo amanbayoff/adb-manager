@@ -1,6 +1,6 @@
 # Holat
 
-Versiya 2.2.0 RELIZ QILINDI (2026-12-25, teg `v2.2.0`, branch `claude/gallant-brown-f0u474`): CI yashil, 5 ta fayl yuklandi, 2.1.0 yangilovchisi haqiqiy havoladan yukladi (2.4 MB, SHA-256 mos). `main`ga qo'shildi. Tarix: `CHANGELOG.md`.
+Versiya 2.3.0 RELIZ QILINDI (2026-12-25, teg `v2.3.0`; undan oldin `v2.2.0`, branch `claude/gallant-brown-f0u474`): CI yashil, 5 ta fayl yuklandi, 2.2.0 yangilovchisi haqiqiy havoladan yukladi (1.1 MB, SHA-256 mos). `main`ga qo'shildi. Tarix: `CHANGELOG.md`.
 
 ## 2.0.0 rejasi (oddiy odamlar uchun, bitta to'liq reliz, beta yo'q; UI: PySide6, Fluent)
 1. [x] **Maket:** `docs/design/maket-2.0/` (Обзор, menyu, tasdiq, Приложения, Перенос телефона; och/qorong'i). Tasdiqlandi.
@@ -93,7 +93,7 @@ Hammasi foydalanuvchi bilan savol-javobda kelishilgan, qayta so'ralmasin. Bitta 
 - Qo'shilmaydi (kelishilgan): telefonda jonli ko'rinish, qizish ogohlantirishi, fayl yuborish, chat, akkaunt.
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
-- Qilindi: 2.3.0 reliz chiqdi (teg `v2.3.0`, 62f2f13), fayllar, imzo va 2.2.0 dan yangilanish yuklanishi tekshirildi. Holat: 7/7. Keyingi: haqiqiy telefonda sinash; so'ralsa `main`ga qo'shish.
+- Qilindi: 2.3.0 reliz chiqdi (teg `v2.3.0`, 62f2f13), fayllar, imzo va 2.2.0 dan yangilanish yuklanishi tekshirildi. Holat: 7/7. `main`ga qo'shildi. Keyingi: haqiqiy telefonda sinash.
 - Qilindi: kompyuterda ilovalar hajmi, keshi, sanalari, manbasi, saralash, ishlatilmaganlar (1/3/6 oy), telefonda belgilanganlar, ro'yxat o'zi yangilanadi, ruxsatni birdan olish va Jurnaldan qaytarish. Holat: 5/7. Keyingi: 6-band, `device.yml` va `build` natijasi.
 - Qilindi: telefonda «Ilovalar» bo'limi (ro'yxat, qidiruv, ishlatilmagan, tizim, belgilash, ruxsatlar), «Foydalanish ma'lumotlari» ruxsatini kompyuter bir marta so'rab beradi. Holat: 4/7. Keyingi: `device.yml` natijasi, keyin 5-band.
 - Qilindi: ishonchli kompyuter, bildirishnomadagi tugmalar, tezkor tugma, kompyuter nomi va vaqt, zoom/yorug'lik/fokus ikki tomonda. Holat: 3/7. Keyingi: emulyator natijasi (`device.yml`), keyin 4-band.
