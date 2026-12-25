@@ -103,7 +103,7 @@ def item(id_, data, new):
 
 
 def tree(base):
-    return {os.path.relpath(os.path.join(d, f), base): open(os.path.join(d, f)).read() for d, _, fs in os.walk(base) for f in fs}
+    return {os.path.relpath(os.path.join(d, f), base).replace(os.sep, "/"): open(os.path.join(d, f)).read() for d, _, fs in os.walk(base) for f in fs}
 
 
 def test_only_stable_adb_for_windows(net):
