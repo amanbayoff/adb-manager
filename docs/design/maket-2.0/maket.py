@@ -62,7 +62,7 @@ def qss():
 
 
 def pix(name, color=None, size=20):
-    with open(os.path.join(HERE, "icons", name + ".svg"), encoding="utf-8") as f:
+    with open(os.path.join(HERE, "..", "..", "..", "qtui", "icons", name + ".svg"), encoding="utf-8") as f:
         svg = f.read().replace("<svg ", f'<svg fill="{color or C["fg"]}" ', 1)
     r = QApplication.primaryScreen().devicePixelRatio()
     p = QPixmap(int(size * r), int(size * r))

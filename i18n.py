@@ -9,6 +9,18 @@ T = {
     "nav.apps": ("Приложения", "Ilovalar"),
     "nav.files": ("Файлы", "Fayllar"),
     "nav.mirror": ("Трансляция экрана", "Ekran translyatsiyasi"),
+    "nav.transfer": ("Перенос телефона", "Telefonni ko'chirish"),
+    "soon.title": ("Раздел переезжает в новый дизайн", "Bo'lim yangi dizaynga ko'chmoqda"),
+    "soon.text": ("Пока он работает в версии 1.10. Здесь уже готовы: выбор телефона, язык, тема и цвет.",
+                  "Hozircha u 1.10 versiyada ishlaydi. Bu yerda tayyor: telefon tanlash, til, mavzu va rang."),
+    "theme.help": ("«Системная» меняется вместе с Windows", "«Tizimdagi» Windows bilan birga o'zgaradi"),
+    "lic.btn": ("Лицензии", "Litsenziyalar"),
+    "lic.text": ("ADB Manager: лицензия MIT.\n\nQt и PySide6: лицензия LGPL-3.0. Исходный код Qt: code.qt.io. Исходный код программы и "
+                 "инструкция по сборке открыты, поэтому её можно собрать со своей версией Qt.\n\nscrcpy: Apache-2.0.\n\n"
+                 "Значки Fluent UI System Icons (Microsoft): MIT.\n\nadb: Android SDK Platform-Tools (Google).",
+                 "ADB Manager: MIT litsenziyasi.\n\nQt va PySide6: LGPL-3.0 litsenziyasi. Qt manba kodi: code.qt.io. Dastur manba kodi va "
+                 "yig'ish yo'riqnomasi ochiq, shuning uchun uni o'z Qt versiyangiz bilan yig'ish mumkin.\n\nscrcpy: Apache-2.0.\n\n"
+                 "Fluent UI System Icons belgilari (Microsoft): MIT.\n\nadb: Android SDK Platform-Tools (Google)."),
     "nav.tools": ("Инструменты", "Asboblar"),
     "nav.journal": ("Журнал", "Jurnal"),
     "nav.settings": ("Настройки", "Sozlamalar"),

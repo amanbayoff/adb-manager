@@ -1,0 +1,46 @@
+# 2.0 window (PySide6): tests, trial exe, size and real Windows screenshots. Makes no release.
+name: qt
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["qtui/**", "main_qt.py", "tests/test_qt.py", "requirements-qt.txt", ".github/workflows/qt.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qt:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest pillow "pyinstaller>=6.9" -r requirements-qt.txt
+      - run: pytest -q tests/test_qt.py tests/test_i18n.py
+      - run: pyinstaller --onefile --windowed --name adb-manager-2 --icon icon.ico --add-data "icon.png;." --add-data "qtui/icons;qtui/icons" --exclude-module tkinter --exclude-module unittest --exclude-module pydoc --exclude-module sqlite3 --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf main_qt.py
+      - name: Size, self-test and screenshots
+        shell: pwsh
+        run: |
+          "exe: {0:N1} MB" -f ((Get-Item dist/adb-manager-2.exe).Length / 1MB)
+          $p = Start-Process dist/adb-manager-2.exe --selftest -Wait -PassThru
+          if ($p.ExitCode) { throw "selftest failed: $($p.ExitCode)" }
+          New-Item -ItemType Directory shots | Out-Null
+          foreach ($mode in "light", "dark") {
+            Set-Content dist/settings.json "{`"theme`": `"$mode`"}"
+            $p = Start-Process dist/adb-manager-2.exe -PassThru
+            Start-Sleep 12
+            if ($p.HasExited) { throw "the window closed by itself: $($p.ExitCode)" }
+            python -c "from PIL import ImageGrab; ImageGrab.grab().save('shots/$mode.png')"
+            Get-Process adb-manager-2 | Stop-Process -Force
+            Start-Sleep 1
+          }
+          Remove-Item dist/settings.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adb-manager-2-trial
+          path: |
+            dist/adb-manager-2.exe
+            shots/*.png
