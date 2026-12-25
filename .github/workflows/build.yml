@@ -101,7 +101,7 @@ jobs:
           "exe: {0:N1} MB" -f ((Get-Item dist/adb-manager.exe).Length / 1MB)
           New-Item -ItemType Directory shots | Out-Null
           foreach ($mode in "light", "dark") {
-            Set-Content pkg/settings.json "{`"theme`": `"$mode`", `"seen_version`": `"2.0.0`"}"
+            Set-Content pkg/settings.json "{`"theme`": `"$mode`", `"seen_version`": `"2.1.0`"}"
             $p = Start-Process pkg/adb-manager.exe -PassThru
             Start-Sleep 12
             if ($p.HasExited) { throw "the window closed by itself: $($p.ExitCode)" }
@@ -110,10 +110,14 @@ jobs:
             Start-Sleep 1
           }
           Get-Process adb -ErrorAction SilentlyContinue | Stop-Process -Force
-      - name: Update from the released 1.10.0 (its updater, then the installer)
+      - name: Update from the released 2.0.0 and 1.10.0 (their updater, then the installer)
         run: |
-          git fetch -q --depth 1 origin refs/tags/v1.10.0:refs/tags/v1.10.0
-          python tests/update_check.py dist/adb-manager.exe dist/adb-manager-setup.exe
+          $ErrorActionPreference = "Stop"
+          foreach ($old in "v2.0.0", "v1.10.0") {
+            git fetch -q --depth 1 origin "refs/tags/${old}:refs/tags/$old"
+            python tests/update_check.py dist/adb-manager.exe dist/adb-manager-setup.exe $old
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

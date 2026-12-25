@@ -173,6 +173,21 @@ def app_window():
 
 
 @check
+def app_window_again():
+    """Closed and opened again soon after: how often does the window stay empty?"""
+    res = []
+    for gap in (2, 2, 2, 2, 8, 8, 8, 8):
+        time.sleep(gap)
+        err, proc = core.scrcpy_app(A, "com.android.settings", "Settings", {"app_view": "phone"}, sound=False, wait=8)
+        assert not err and proc, err
+        shown = sh("dumpsys activity activities | grep -E '^Display #|Hist .*settings'")
+        res.append((gap, any("settings" in x for x in shown.split("Display #")[1:] if not x.startswith("0"))))
+        proc.kill()
+        proc.wait()
+    return res
+
+
+@check
 def mirror():
     exe = core.find_tool("scrcpy")
     p = subprocess.Popen([exe, "-s", A, "--no-audio", *core.scrcpy_args(exe, {"scrcpy_size": 1024, "scrcpy_fps": 30, "scrcpy_awake": True})],

@@ -39,11 +39,11 @@ Agar qurilma yonida "нет разрешения" va "Нет разрешени�
 Chapda bo'limlar, tepada qidiruv (Ctrl+K), chap yuqorida telefon tanlanadi.
 
 - **Обзор**: telefon holati, batareya, xotira, tezkor amallar, «Действия с телефоном» menyusi.
-- **Устройства**: ulangan telefonlar, Wi‑Fi (IP, juftlash kodi yoki QR), «Перейти на Wi‑Fi», «Несколько телефонов».
-- **Приложения**: ro'yxatdan ilovalarni belgilang va amalni tanlang; o'ng tugma menyusi ham bor. Oddiy ilova to'liq o'chadi (oldin APK nusxasi saqlanadi), tizim ilovasi yashiriladi va «Удалённые» → «Восстановить» orqali qaytadi.
+- **Устройства**: ulangan telefonlar, Wi‑Fi (IP, juftlash kodi yoki QR), «Перейти на Wi‑Fi», «Несколько телефонов». Avval Wi‑Fi orqali ulangan telefon o'zi qayta ulanadi.
+- **Приложения**: ro'yxatdan ilovalarni belgilang va amalni tanlang; o'ng tugma menyusi ham bor. Oddiy ilova to'liq o'chadi (oldin APK nusxasi saqlanadi), tizim ilovasi yashiriladi va «Удалённые» → «Восстановить» orqali qaytadi (Android 17 va yangisida muzlatiladi: «Отключённые» → «Включить»).
 - **Лишние приложения** (Приложения ichida): «Безопасные» ro'yxatini bitta tugma bilan belgilash mumkin. Ro'yxat internetdan olinadi ([Universal Android Debloater](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)).
 - **Файлы**: telefon xotirasi, ikki tomonga nusxalash, xotira tahlili, rasm va videolar nusxasi.
-- **Трансляция экрана**: ekranni boshqarish va ilovani alohida oynada ochish (Android 10+).
+- **Трансляция экрана**: ekranni boshqarish va ilovani alohida oynada ochish (Android 10+), «Клавиатура для всех языков» (kirill harflari uchun). Ilovani o'ng tugma → «Ярлык на рабочем столе» bilan ish stoliga chiqarish mumkin.
 - **Инструменты**: skrinshot, ekran yozuvi, tugmalar, DNS orqali reklamani bloklash, ssenariylar, terminal.
 - **Диагностика**: telefon tekshiruvi, sensorlar, ekran testi, monitor grafiklari, tezlashtirish. Kadrlar soni faqat Android hisoblaydigan ilovalarda ko'rinadi (ko'p o'yinlarda «—»).
 - **Журнал**: amallar tarixi va qaytarish.
@@ -66,7 +66,7 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 
 ## Настройки
 
-Til (rus/o'zbek), mavzu, rang, shrift, adb manbai, Windows bilan ishga tushish, kesh, yangilanish. **О программе** da versiya va litsenziyalar.
+Til (rus/o'zbek), mavzu, rang, shrift, adb manbai, Windows bilan ishga tushish, kesh, yangilanish. **Компоненты** da scrcpy, adb va keraksiz ilovalar ro'yxatini yangilash. **О программе** da versiya va litsenziyalar.
 
 Dastur MIT litsenziyasida. Birga keladi: Qt/PySide6 (LGPL-3.0, `qt\` papkasi), scrcpy (Apache-2.0, `scrcpy\` papkasi).
 

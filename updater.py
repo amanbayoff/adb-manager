@@ -25,6 +25,18 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "2.1.0": {"ru": "• «Настройки → Компоненты»: scrcpy, adb и список лишних приложений обновляются одной кнопкой, без переустановки программы.\n"
+                    "• «Трансляция экрана»: клавиатура для всех языков, можно писать на русском, казахском, узбекском.\n"
+                    "• Ярлык приложения телефона на рабочем столе компьютера («Приложения», правая кнопка).\n"
+                    "• Знакомый телефон сам подключается по Wi‑Fi, даже если порт изменился.\n"
+                    "• Если телефон (Xiaomi, Oppo и другие) блокирует мышь и клавиатуру, программа подскажет, что включить.\n"
+                    "• Android 17 запрещает удалять системные приложения: теперь они отключаются.",
+              "uz": "• «Sozlamalar → Komponentlar»: scrcpy, adb va keraksiz ilovalar ro'yxati bitta tugma bilan yangilanadi, dasturni qayta o'rnatish shart emas.\n"
+                    "• «Ekran translyatsiyasi»: barcha tillar uchun klaviatura, rus, qozoq, o'zbek tillarida yozsa bo'ladi.\n"
+                    "• Telefon ilovasi uchun kompyuter ish stolida yorliq («Ilovalar», o'ng tugma).\n"
+                    "• Tanish telefon Wi‑Fi orqali o'zi ulanadi, porti o'zgargan bo'lsa ham.\n"
+                    "• Telefon (Xiaomi, Oppo va boshqalar) sichqoncha va klaviaturani bloklasa, dastur nimani yoqishni aytadi.\n"
+                    "• Android 17 tizim ilovalarini o'chirishni taqiqlaydi: endi ular muzlatiladi."},
     "2.0.0": {"ru": "• Новый вид в стиле Windows 11: светлая и тёмная темы, всё на своих местах.\n"
                     "• «Действия с телефоном»: включить и выключить экран, перезагрузить, выключить телефон.\n"
                     "• «Перенос телефона»: приложения, фото, документы, музыка и контакты со старого телефона на новый. Контакты, SMS и звонки можно сохранить на компьютер.\n"

@@ -2,7 +2,7 @@
 
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
-## [Chiqmagan]
+## [2.1.0] - 2026-12-25
 ### Qo'shildi
 - «Настройки → Компоненты»: scrcpy, adb va keraksiz ilovalar ro'yxatini dasturning o'zidan yangilash. Yondan chiqadigan oynada sizdagi va yangi versiya ko'rinadi, keraklisi belgilanadi va bitta tugma bilan yangilanadi. Fayllar faqat rasmiy saytlardan olinadi, nazorat summasi tekshiriladi, yangisi ishga tushmasa eskisi qoladi. Haftada bir marta yangi versiya bor-yo'qligi tekshiriladi (o'rnatish faqat tugma bilan).
 - «Трансляция экрана → Клавиатура для всех языков»: kompyuter klaviaturasidan rus, qozoq, o'zbek tillarida yozish (telefonda tillar bir marta sozlanadi).
