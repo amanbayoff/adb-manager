@@ -47,3 +47,17 @@ Type: filesandordirs; Name: "{app}\update-cache"
 Type: filesandordirs; Name: "{app}\cache"
 Type: filesandordirs; Name: "{app}\shortcuts"
 Type: files; Name: "{app}\adb-manager.exe.old"
+
+[Code]
+// The adb server of the installed copy keeps running after the program is closed and holds adb.exe.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  if FileExists(ExpandConstant('{app}\adb.exe')) then
+  begin
+    Exec(ExpandConstant('{app}\adb.exe'), 'kill-server', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Sleep(1000);
+  end;
+  Result := '';
+end;

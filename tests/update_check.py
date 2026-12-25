@@ -70,11 +70,17 @@ assert not os.path.exists(exe + ".old"), "the old exe was not removed"
 print("starts with the old settings")
 
 # 2. the new installer over the installed old version
+folder = os.path.join(os.environ["LOCALAPPDATA"], "Programs", "adb-manager")
+adb = os.path.join(folder, "adb.exe")
+if os.path.isfile(adb):  # left by the check of another version; the old installer cannot replace a running adb
+    subprocess.run([adb, "kill-server"], check=True)
+    time.sleep(2)
 for path in (released("adb-manager-setup.exe"), setup):
+    if path == setup:  # the new one must cope with it
+        subprocess.run([adb, "start-server"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=180)
-exe = os.path.join(os.environ["LOCALAPPDATA"], "Programs", "adb-manager", "adb-manager.exe")
+exe = os.path.join(folder, "adb-manager.exe")
 assert open(exe, "rb").read() == open(new, "rb").read()
-folder = os.path.dirname(exe)
 for f in ("adb.exe", "scrcpy/scrcpy.exe", "helper/adb-helper.apk", "qt/LGPL-3.0.txt"):
     assert os.path.isfile(os.path.join(folder, f)), f
 stays_open(exe, SETTINGS)

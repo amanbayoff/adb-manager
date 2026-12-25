@@ -11,6 +11,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - Telefon ilovasi uchun ish stoli yorlig'i, ilovaning o'z ikonkasi bilan («Приложения» → «Ярлык на рабочем столе»).
 ### Tuzatildi
 - Android 17: tizim ilovasini o'chirish root'siz taqiqlangan. Endi bunday ilova muzlatiladi va bu tushuntiriladi, tarixdan qaytarsa bo'ladi.
+- O'rnatuvchi fonda ishlab turgan adb'ni o'zi to'xtatadi, avval u faylni almashtirishga xalaqit berishi mumkin edi.
 
 ## [2.0.0] - 2026-12-25
 ### Qo'shildi
