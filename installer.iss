@@ -70,8 +70,10 @@ var
   Code: Integer;
   Tool: String;
 begin
+  if (Step <> usUninstall) or not IsWin64 then
+    exit;
   Tool := ExpandConstant('{commonpf64}\ADB Manager Camera\adbm-cam.exe');
-  if (Step = usUninstall) and FileExists(Tool) then
+  if FileExists(Tool) then
     if not Exec(Tool, 'remove --camera --mic', '', SW_HIDE, ewWaitUntilTerminated, Code) or ((Code <> 0) and (Code <> 3010)) then
       SuppressibleMsgBox('Камера ADB Manager осталась в Windows. Удалите «ADB Manager Camera» в списке установленных приложений.', mbInformation, MB_OK, IDOK);
 end;

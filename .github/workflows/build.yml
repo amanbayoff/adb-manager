@@ -126,6 +126,15 @@ jobs:
             Start-Sleep 1
           }
           Get-Process adb -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: The packed program shows its camera; closing and uninstalling take it away
+        shell: pwsh
+        run: |
+          foreach ($cap in "webcam", "microphone") { foreach ($root in "HKLM:", "HKCU:") { foreach ($sub in "", "\NonPackaged") {
+            $k = "$root\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$cap$sub"
+            New-Item $k -Force -ErrorAction SilentlyContinue | Out-Null
+            Set-ItemProperty $k Value Allow
+          } } }
+          python tests/camera_packed_check.py pkg/adb-manager.exe dist/adb-manager-setup.exe cam
       - name: Update from the released 2.0.0 and 1.10.0 (their updater, then the installer)
         run: |
           $ErrorActionPreference = "Stop"
