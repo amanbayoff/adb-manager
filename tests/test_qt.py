@@ -618,6 +618,35 @@ def test_wizard(apps, adb, monkeypatch):
     assert i18n.t("deb.back") in w.dialog.text
 
 
+def test_usage_access_is_asked_once(apps, monkeypatch, tmp_path):
+    w, state, given = apps, [None], []
+    monkeypatch.setattr(window.tools, "usage_access", lambda s: state[0])
+    monkeypatch.setattr(window.tools, "usage_grant", lambda s: given.append(s) or (True, ""))
+
+    def visit(fresh=False):
+        if fresh:  # as after a restart
+            w.pages["apps"].usage_seen.clear()
+        w.show_page("overview")
+        w.show_page("apps")
+        wait(lambda: w.dialog, 200)
+        idle(w)
+    visit(True)
+    assert not w.dialog  # no helper on the phone: nothing to ask
+    state[0] = False
+    visit()
+    assert w.dialog.text == i18n.t("usage.ask")
+    press(w, 0)
+    visit(True)
+    assert not given and not w.dialog and saved(tmp_path)["usage"] == {"A": False}
+    w.put("usage", {})
+    visit(True)
+    press(w)
+    assert wait(lambda: given == ["A"], 2000) and saved(tmp_path)["usage"] == {"A": True}
+    idle(w)
+    visit(True)  # the helper was installed anew: given again with no question
+    assert wait(lambda: given == ["A", "A"], 2000) and not w.dialog
+
+
 def test_suspects_unused_and_permissions(apps, adb, monkeypatch):
     w, p = apps, apps.pages["apps"]
     monkeypatch.setattr(core, "suspicious", lambda s: [("com.app.two", [])])

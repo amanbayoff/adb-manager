@@ -40,3 +40,8 @@ Android 11+ da `adb pull` `Android/data` dan o'qiy olishi (shell foydalanuvchisi
 - v5: birinchi qatorda kompyuter o'zini tanitadi: `"pc": "NOMI", "usb": true|false`. Telefon buni holat kartasida va bildirishnomada ko'rsatadi.
 - v5, ishonchli kompyuter: kod bilan (USB emas) ulangach telefon «eslab qolaymi?» deb so'raydi. «Ha» bo'lsa Diffie-Hellman (RFC 3526, 14-guruh): telefon `{"trust": {"half": hex, "id", "name"}}`, kompyuter `{"trust": hex}`; kalit = SHA-256(umumiy son, 512 hex belgi). Keyingi salomlashuvda HMAC kod o'rniga shu kalit bilan. Telefon kalitlarni `Trust.java`da, kompyuter `settings.json`da (`cam_phones`) saqlaydi. Telefonda «Unutish» bosilsa, kalit 0 (kod xato) javobini oladi.
 - Kod tarmoqda ochiq ketmaydi, lekin video va ovoz shifrlanmaydi.
+
+## Ilovalar bo'limi (`Apps`)
+- Hajm va oxirgi ishlatilgan vaqt uchun «Foydalanish ma'lumotlari» ruxsati kerak: `cmd appops set io.github.amanbayoff.adbhelper GET_USAGE_STATS allow` (kompyuter foydalanuvchidan bir marta so'rab beradi).
+- Telefonda belgilangan ilovalar: `files/marks.json`, `{"marks": ["paket", ...]}`. Har belgida qayta yoziladi. Telefon hech narsani o'zi o'chirmaydi.
+- Muhim ilovalar ro'yxati (`Info.java`) `adbcore.py`dagi bilan bir xil bo'lishi shart (`tests/test_tools.py` tekshiradi).

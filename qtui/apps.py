@@ -146,6 +146,7 @@ class AppsPage(AppWindows, Page):
     def build(self):
         win = self.win
         self.kind, self.pkgs, self.loaded, self.marks, self.current = KINDS[0], [], None, set(), None
+        self.usage_seen = set()  # phones whose "usage access" was looked at
         self.more = win.btn(t("apps.more"), "more_horizontal", click=self.more_menu)
         debloat.db or debloat.load()  # saved earlier: badges and explanations
         self.wiz = win.btn(t("deb.btn"), "broom", click=lambda: self.wizard())
@@ -235,6 +236,28 @@ class AppsPage(AppWindows, Page):
         self.fill()
         if s:
             self.win.load_icons(s)
+            self.usage(s)
+
+    def usage(self, s):
+        """The helper on the phone shows sizes and last use only with "usage access": asked once per phone, given over adb."""
+        win = self.win
+        if s in self.usage_seen or win.cfg["usage"].get(s) is False:
+            return
+        self.usage_seen.add(s)
+
+        def give():
+            win.put("usage", {**win.cfg["usage"], s: True})
+            win.run_act(t("usage.title"), tools.usage_grant, s)
+
+        def done(r):
+            if r is None or isinstance(r, Exception):  # no helper yet: look again at the next visit
+                self.usage_seen.discard(s)
+            elif not r and win.cfg["usage"].get(s):
+                give()  # the user agreed before; a new install of the helper lost it
+            elif not r and win.page == "apps":
+                win.put("usage", {**win.cfg["usage"], s: False})
+                win.ask(t("usage.title"), t("usage.ask"), t("usage.yes"), give)
+        win.run(lambda: tools.usage_access(s), done)
 
     def device_changed(self, d):
         s = self.win.ready()

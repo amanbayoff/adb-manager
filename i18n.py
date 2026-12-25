@@ -758,6 +758,10 @@ T = {
     "ssusp.none": ("Подозрительных приложений не найдено.", "Shubhali ilova topilmadi."),
     "ssusp.go": ("Удалить отмеченные", "Belgilanganlarni o'chirish"),
     "unused.btn": ("Неиспользуемые приложения", "Ishlatilmayotgan ilovalar"),
+    "usage.title": ("Размер и время запуска приложений", "Ilovalar hajmi va ishlatilgan vaqti"),
+    "usage.ask": ("Разрешить ADB Helper на телефоне видеть размер приложений и время их последнего запуска? Тогда в нём заработают сортировка по размеру и фильтр «Забытые». Данные остаются на телефоне.\n\nОтключить можно в настройках Android: «Доступ к истории использования».",
+                  "Telefondagi ADB Helper ilovalar hajmi va oxirgi ochilgan vaqtini ko'rsinmi? Shunda unda hajm bo'yicha saralash va «Ishlatilmagan» filtri ishlaydi. Ma'lumot telefonda qoladi.\n\nO'chirish: Android sozlamalari, «Foydalanish ma'lumotlariga ruxsat»."),
+    "usage.yes": ("Разрешить", "Ruxsat berish"),
     "unused.title": ("Неиспользуемые приложения", "Ishlatilmayotgan ilovalar"),
     "unused.help": ("Приложения, которые Android давно не открывал (по «корзинам» App Standby). Это подсказка: "
                     "приложение может работать в фоне. Ничего не удаляется само — отметьте и нажмите кнопку.",

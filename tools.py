@@ -194,6 +194,18 @@ def set_permission(serial, pkg, perm, grant):
     return core._act(serial, "shell", "pm", "grant" if grant else "revoke", pkg, perm)
 
 
+def usage_access(serial):
+    """May the helper on the phone read sizes and the time of last use of the apps? None: it is not there, or too old."""
+    if core.helper_ver(serial) < core.HELPER_VER:
+        return None
+    ok, out = core.run(["-s", serial, "shell", "cmd", "appops", "get", core.HELPER, "GET_USAGE_STATS"], timeout=15)
+    return re.search(r"GET_USAGE_STATS: allow", out) is not None if ok else None
+
+
+def usage_grant(serial):
+    return core._act(serial, "shell", "cmd", "appops", "set", core.HELPER, "GET_USAGE_STATS", "allow", timeout=15)
+
+
 # --- background restriction ---
 def bg_restrict(serial, pkg, on):
     return core._act(serial, "shell", "cmd", "appops", "set", pkg, "RUN_ANY_IN_BACKGROUND", "ignore" if on else "allow")

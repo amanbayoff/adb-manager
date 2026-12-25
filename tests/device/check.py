@@ -359,9 +359,9 @@ def frames(packets, name):
     return [int(x) for x in out.split(",")]
 
 
-def press(text):
+def press(text, regex=False):
     """A finger on the button with this text; it may be below the edge of the screen."""
-    q = re.escape(text)
+    q = text if regex else re.escape(text)
     for n in range(6):
         xml = sh("uiautomator dump /sdcard/adbm_ui.xml >/dev/null 2>&1; cat /sdcard/adbm_ui.xml; rm -f /sdcard/adbm_ui.xml")
         m = re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % q, xml, re.I)  # a dialog may write in capitals
@@ -559,6 +559,59 @@ def camera_asks_on_the_phone():
     time.sleep(2)
     core.screenshot(A, os.path.join(OUT, "camera-denied.png"))
     sh(f"am force-stop {core.HELPER}")
+
+
+@check
+def phone_apps():
+    """The section "Apps" of the helper: the way to usage access, sizes, search, ticks, permissions, Android's settings."""
+    s = core.HELPER
+    seen = lambda: sh("uiautomator dump /sdcard/adbm_ui.xml >/dev/null 2>&1; cat /sdcard/adbm_ui.xml; rm -f /sdcard/adbm_ui.xml")  # noqa: E731
+    front = lambda: sh("dumpsys activity activities | grep -i resumed")  # noqa: E731
+    shot = lambda name: core.screenshot(A, os.path.join(OUT, f"apps-{name}.png"))  # noqa: E731
+    if core.helper_ver(A) < core.HELPER_VER:
+        ok, out = core.helper_install(A, force=True)
+        assert ok, out
+    for p in camera.PERMISSIONS:
+        sh(f"pm grant {s} android.permission.{p}")
+    sh(f"cmd appops set {s} GET_USAGE_STATS default; am force-stop {s}; am start -W -n {s}/.Cam")
+    assert tools.usage_access(A) is False
+    press("Приложения")
+    press("Дать разрешение")
+    assert until(lambda: "settings" in front()), front()
+    shot("access")
+    ok, out = tools.usage_grant(A)
+    assert ok and tools.usage_access(A), out
+    sh(f"am force-stop com.android.settings; am start -W -n {s}/.Cam")
+    press(r"Системные \d+", True)
+    assert until(lambda: re.search(r'text="[\d,]+ [МГК]Б"', seen())), "no sizes"
+    assert "Дать разрешение" not in seen()
+    shot("system")
+    press("По размеру")
+    press("По названию")
+    press("Поиск приложения")
+    sh("input text com.android.settings")
+    if "mInputShown=true" in sh("dumpsys input_method | grep mInputShown"):
+        core.key(A, "KEYCODE_BACK")
+    press('Отметить: [^"]+', True)
+    assert until(lambda: "Отмечено: 1" in seen())
+    marks = sh(f"cat {core.HELPER_FILES}/marks.json")
+    assert '"com.android.settings' in marks, marks
+    shot("marked")
+    press('Важно: [^"]+', True)
+    assert until(lambda: "settings" in front()), front()
+    sh(f"am force-stop com.android.settings; am start -W -n {s}/.Cam")
+    press("Сбросить")
+    assert until(lambda: "Отмечено" not in seen()) and "com.android" not in sh(f"cat {core.HELPER_FILES}/marks.json")
+    press("Разрешения")
+    shot("permissions")
+    press("Местоположение")
+    press("Показать")
+    assert until(lambda: "Скрыть" in seen())
+    shot("location")
+    core.key(A, "KEYCODE_BACK")
+    assert until(lambda: "Микрофон" in seen())  # back to the list of permissions, not out of the window
+    sh(f"am force-stop {s}")
+    return marks
 
 
 def main():

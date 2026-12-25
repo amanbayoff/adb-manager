@@ -1,5 +1,6 @@
 """Logic of the extra tools (tools.py and the new parts of adbcore), with a fake adb."""
 import os
+import re
 import sys
 import zipfile
 
@@ -101,6 +102,29 @@ def test_permissions_only_own_apps_and_primary_user(fake):
         "  Package [sys.app] (2):\n      android.permission.CAMERA: granted=true\n"))])
     assert tools.permissions("S") == {"a.b": {"android.permission.CAMERA": True}}
     assert tools.set_permission("S", "a.b", "android.permission.INTERNET", False)[0] is False
+
+
+def test_usage_access(fake):
+    calls, rules = fake
+    assert tools.usage_access("S") is None  # no helper on the phone
+    reply = [""]
+    rules.append((f"dumpsys package {core.HELPER}", (True, f"versionCode={core.HELPER_VER} minSdk=21")))
+    rules.append(("appops get", lambda a: (True, reply[0])))
+    for reply[0], want in (("No operations.", False), ("GET_USAGE_STATS: default; rejectTime=+2s", False), ("GET_USAGE_STATS: allow; time=+1s ago", True)):
+        assert tools.usage_access("S") is want
+    assert tools.usage_grant("S")[0] and calls[-1] == f"-s S shell cmd appops set {core.HELPER} GET_USAGE_STATS allow"
+
+
+def test_helper_knows_the_same_important_apps():
+    """Info.java repeats the lists of adbcore.py and tools.py: a change here must be made there too."""
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android-helper", "Info.java"), encoding="utf-8") as f:
+        java = f.read()
+    names = java[java.index("CRITICAL = "):java.index("WORDS = ")]
+    assert set(re.findall(r'"([\w.]+)"', names)) == core.CRITICAL
+    words = java[java.index("WORDS = "):java.index("PART = ")]
+    assert set("".join(re.findall(r'"([^"]*)"', words)).split("|")) == set(core.PROTECT_WORDS)
+    for g in ("camera", "mic", "location", "sms"):
+        assert all(f'"android.permission.{p}"' in java for p in tools.PERMS[g])
 
 
 def test_history_and_undo(fake, tmp_path):

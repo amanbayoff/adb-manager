@@ -33,6 +33,8 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
     Ui make;
     LinearLayout[] sections = new LinearLayout[2], tabs = new LinearLayout[2];
     int section;
+    Apps apps;
+    boolean front; // on the screen
     LinearLayout conn, values, panel, ask, trusted, more;
     ImageView arrow;
     TextView askText, zoomText, lightText;
@@ -51,6 +53,67 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
         {"tab-cam", "Камера", "Kamera"},
         {"tab-apps", "Приложения", "Ilovalar"},
         {"apps-sub", "Приложения телефона", "Telefondagi ilovalar"},
+        {"part-list", "Список", "Ro‘yxat"},
+        {"part-perms", "Разрешения", "Ruxsatlar"},
+        {"find", "Поиск приложения", "Ilova qidirish"},
+        {"filter0", "Установленные", "O‘rnatilgan"},
+        {"filter1", "Забытые", "Ishlatilmagan"},
+        {"filter2", "Системные", "Tizim"},
+        {"months", "%d мес.", "%d oy"},
+        {"by-size", "По размеру", "Hajm bo‘yicha"},
+        {"by-used", "Давно не открывались", "Ko‘p vaqt ochilmagan"},
+        {"by-name", "По названию", "Nomi bo‘yicha"},
+        {"by-date", "Новые сверху", "Yangilari tepada"},
+        {"count", "Приложений: %d", "%d ta ilova"},
+        {"loading", "Читаю список…", "Ro‘yxat o‘qilmoqda…"},
+        {"unused-for", "Не открывались %d мес.", "%d oydan beri ochilmagan"},
+        {"none", "Ничего не найдено", "Hech narsa topilmadi"},
+        {"none-unused", "Все приложения недавно открывались", "Hamma ilova yaqinda ochilgan"},
+        {"access", "Размер и время последнего запуска не видны", "Hajm va oxirgi ishlatilgan vaqt ko‘rinmayapti"},
+        {"access-sub", "Подключите телефон к ADB Manager: он даст разрешение сам. Или включите «ADB Helper» в настройках.",
+            "Telefonni ADB Manager’ga ulang: ruxsatni o‘zi beradi. Yoki sozlamada «ADB Helper»ni yoqing."},
+        {"danger", "Осторожно", "Ehtiyot bo‘ling"},
+        {"danger-sub", "Без приложений с пометкой «Важно» телефон может перестать работать.", "«Muhim» ilovalar o‘chirilsa, telefon ishlamay qolishi mumkin."},
+        {"why-system", "Важно: нужно для работы телефона", "Muhim: telefon ishlashi uchun kerak"},
+        {"why-apps", "Важно: нужно другим приложениям", "Muhim: boshqa ilovalarga kerak"},
+        {"why-calls", "Важно: нужно для звонков", "Muhim: qo‘ng‘iroqlar uchun kerak"},
+        {"why-home", "Важно: главный экран", "Muhim: bosh ekran"},
+        {"why-keys", "Важно: клавиатура", "Muhim: klaviatura"},
+        {"frozen", "Заморожено", "Muzlatilgan"},
+        {"installed", "Установлено: %s", "O‘rnatilgan: %s"},
+        {"never", "Ни разу не открывалось", "Hech qachon ochilmagan"},
+        {"today", "Сегодня", "Bugun"},
+        {"yesterday", "Вчера", "Kecha"},
+        {"days-ago", "%d дн. назад", "%d kun oldin"},
+        {"months-ago", "%d мес. назад", "%d oy oldin"},
+        {"gb", "ГБ", "GB"},
+        {"mb", "МБ", "MB"},
+        {"kb", "КБ", "KB"},
+        {"tick", "Отметить: %s", "Belgilash: %s"},
+        {"picked", "Отмечено: %d", "%d ta belgilandi"},
+        {"picked-sub", "Удалить или заморозить можно в ADB Manager на компьютере", "O‘chirish yoki muzlatish kompyuterda, ADB Manager’da tanlanadi"},
+        {"clear", "Сбросить", "Tozalash"},
+        {"perm0", "Камера", "Kamera"},
+        {"perm0-sub", "Могут снимать фото и видео", "Rasm va video olishi mumkin"},
+        {"perm1", "Микрофон", "Mikrofon"},
+        {"perm1-sub", "Могут записывать звук", "Ovoz yozishi mumkin"},
+        {"perm2", "Местоположение", "Joylashuv"},
+        {"perm2-sub", "Могут узнать, где вы", "Qayerdaligingizni bilishi mumkin"},
+        {"perm3", "SMS", "SMS"},
+        {"perm3-sub", "Могут читать и отправлять сообщения", "Xabarlarni o‘qishi va yuborishi mumkin"},
+        {"perms-hint", "Какие приложения получили важные разрешения. Забрать разрешение сразу у нескольких можно в ADB Manager.",
+            "Qaysi ilovalar muhim ruxsatlarni olgan. Ruxsatni bir nechta ilovadan birdan olish ADB Manager’da."},
+        {"perm-hint", "Нажмите на приложение: откроются настройки Android, там разрешение можно забрать.",
+            "Ilovani bossangiz, Android sozlamasi ochiladi, ruxsatni o‘sha yerda olasiz."},
+        {"perm-count", "Приложений с разрешением: %d", "%d ta ilovaga ruxsat berilgan"},
+        {"system-too", "Системных приложений: %d", "Tizim ilovalari: %d ta"},
+        {"show", "Показать", "Ko‘rsatish"},
+        {"hide", "Скрыть", "Yashirish"},
+        {"unused-months", "Не открывалось %d мес.", "%d oydan beri ochilmagan"},
+        {"in-use", "Только во время использования", "Faqat ishlatilganda"},
+        {"always", "Всегда, даже когда закрыто", "Doim, yopiq bo‘lsa ham"},
+        {"granted", "Разрешено", "Ruxsat berilgan"},
+        {"go-back", "Назад", "Orqaga"},
         {"stop", "Остановить", "To‘xtatish"},
         {"start", "Запустить", "Ishga tushirish"},
         {"allow", "Дать разрешение", "Ruxsat berish"},
@@ -123,7 +186,9 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
         LinearLayout all = make.box(true);
         all.setBackgroundColor(make.color(R.color.bg));
         sections[0] = camera();
-        sections[1] = apps();
+        apps = new Apps(this);
+        if (b != null) apps.load(b);
+        sections[1] = apps.root;
         for (LinearLayout s : sections) all.addView(s, Ui.size(Ui.FULL, 0, 1));
         View line = new View(this);
         line.setBackgroundColor(make.color(R.color.border));
@@ -141,6 +206,7 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
     protected void onSaveInstanceState(Bundle b) { // turned, or the theme of the phone changed: a stopped camera stays stopped
         super.onSaveInstanceState(b);
         b.putInt("section", section);
+        apps.save(b);
         b.putBoolean("started", started);
         b.putBoolean("asked", asked);
         b.putBoolean("refused", refused);
@@ -185,6 +251,8 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
             w.setTextColor(make.color(color));
             w.setTypeface(i == n ? Ui.BOLD : Typeface.DEFAULT);
         }
+        if (front && n == 1) apps.shown();
+        else apps.hidden();
     }
 
     /** A section: what scrolls, and what always stays under it. */
@@ -196,12 +264,6 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
         s.addView(inner);
         p.addView(s, Ui.size(Ui.FULL, 0, 1));
         return p;
-    }
-
-    LinearLayout apps() {
-        LinearLayout v = make.box(true);
-        v.addView(make.head(text("tab-apps"), text("apps-sub")));
-        return page(v);
     }
 
     LinearLayout camera() {
@@ -483,6 +545,8 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
     @Override
     protected void onResume() {
         super.onResume();
+        front = true;
+        if (section == 1) apps.shown();
         if (!started) begin();
         ui.removeCallbacks(this);
         run();
@@ -498,7 +562,16 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
     @Override
     protected void onPause() {
         super.onPause();
+        front = false;
+        apps.hidden();
         ui.removeCallbacks(this);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (section == 1 && apps.back()) return;
+        super.onBackPressed();
     }
 
     boolean has(String p) {

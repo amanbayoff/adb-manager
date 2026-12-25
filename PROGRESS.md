@@ -80,7 +80,7 @@ Hammasi foydalanuvchi bilan savol-javobda kelishilgan, qayta so'ralmasin. Bitta 
    - Holat kartasida kompyuter nomi, USB yoki Wi-Fi, uzatish vaqti.
    - Tezkor sozlamalar tugmasi (Quick Settings): faqat Kamera oynasini ochadi.
    - Zoom, yorug'lik, fokusni qotirish: yig'iladigan «Tasvir sozlamalari» kartasida, ADB Manager'da ham; ikki tomon mos (`set`, `CONTRACT.md`).
-4. [ ] **Ilovalar, telefonda:** ikonkali ro'yxat, qidiruv, hajm, oxirgi ishlatilgan vaqt; bosilsa Android sozlamasi ochiladi.
+4. [x] **Ilovalar, telefonda:** (`Apps.java`, ma'lumot `Info.java`; kompyuterda `tools.usage_access/usage_grant`, `AppsPage.usage`; belgilar `files/marks.json`; emulyator tekshiruvi `phone_apps`) ikonkali ro'yxat, qidiruv, hajm, oxirgi ishlatilgan vaqt; bosilsa Android sozlamasi ochiladi.
    - Boshida faqat foydalanuvchi o'rnatganlari; tizim ilovalari alohida filtrda, muhimlari ogohlantirish bilan.
    - Ishlatilmayotganlar: 1, 3 yoki 6 oy (boshida 3).
    - Belgilash: telefonda faqat belgilanadi; o'chirish yoki muzlatish ADB Manager'da tanlanadi va tasdiqlanadi.
@@ -93,8 +93,8 @@ Hammasi foydalanuvchi bilan savol-javobda kelishilgan, qayta so'ralmasin. Bitta 
 - Qo'shilmaydi (kelishilgan): telefonda jonli ko'rinish, qizish ogohlantirishi, fayl yuborish, chat, akkaunt.
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: telefonda «Ilovalar» bo'limi (ro'yxat, qidiruv, ishlatilmagan, tizim, belgilash, ruxsatlar), «Foydalanish ma'lumotlari» ruxsatini kompyuter bir marta so'rab beradi. Holat: 4/7. Keyingi: `device.yml` natijasi, keyin 5-band.
 - Qilindi: ishonchli kompyuter, bildirishnomadagi tugmalar, tezkor tugma, kompyuter nomi va vaqt, zoom/yorug'lik/fokus ikki tomonda. Holat: 3/7. Keyingi: emulyator natijasi (`device.yml`), keyin 4-band.
 - Qilindi: ADB Helper'ning yangi Kamera ekrani va pastki ikki tugma (yorug'/qorong'i, uz/ru). Holat: 2/7. Keyingi: 3-band, kamera qo'shimchalari.
 - Qilindi: 2.3.0 (ADB Helper dizayni va ilovalar qismi) savol-javobda kelishildi, reja va dizayn fayli saqlandi. Holat: 0/7. Keyingi: «Ilovalar» maketini chizib, tasdiqlatish.
 - Qilindi: 2.2.0 reliz chiqdi, fayllar va 2.1.0 dan yangilanish yuklanishi tekshirildi. Holat: 3/3. Keyingi: haqiqiy telefonda sinash; so'ralsa `main`ga qo'shish.
-- Qilindi: kamerani telefondan boshqarish (ADB Helper), ikki tomon mos; 349 test o'tdi. Holat: 6/6. Keyingi: haqiqiy telefonda sinash, reliz faqat so'ralsa.
