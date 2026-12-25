@@ -1,15 +1,16 @@
 """Settings page. Every change works at once."""
+import os
 import shutil
 import time
 
 from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QHBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit
 
 import adbcore as core
 import i18n
 import tools
-from common import ACCENTS, CHOICES, DEFAULTS, LIMITS, URL, autostart, human
+from common import ACCENTS, CHOICES, DEFAULTS, LIMITS, URL, autostart, human, res
 from i18n import t
 from qtui import config, theme
 from qtui.pages import Page
@@ -90,7 +91,17 @@ class SettingsPage(Page):
 
     def licenses(self):
         p = self.win.panel(t("lic.btn"))
-        add(p.body, label(t("lic.text"), wrap=True), None)
+        full, folder = QPlainTextEdit(), res(os.path.join("third_party", "qt"))  # also inside the exe: an update replaces only the exe
+        full.setReadOnly(True)
+        full.setAccessibleName(t("lic.btn"))
+        names = sorted(os.listdir(folder), key=lambda n: (n != "NOTICE.txt", n != "LGPL-3.0.txt", n))
+        text = []
+        for n in names:
+            with open(os.path.join(folder, n), encoding="utf-8") as f:
+                text.append(f"=== {n} ===\n\n{f.read()}")
+        full.setPlainText("\n\n".join(text))
+        add(p.body, label(t("lic.text"), wrap=True))
+        p.body.addWidget(full, 1)
 
     def adb_changed(self):
         if self.win.cfg["adb"] == "path" and not shutil.which("adb"):

@@ -579,7 +579,7 @@ def test_conn_type():
 
 def test_no_screen_size_and_no_pm_clear_in_code():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for name in ("adbcore.py", "app.py"):
+    for name in ("adbcore.py", "qtui/phone.py", "qtui/apps.py", "scenario.py"):
         src = open(os.path.join(root, name), encoding="utf-8").read()
         assert "pm clear" not in src and '"pm", "clear"' not in src, name  # wipes app data, never use
         assert "wm size" not in src and '"wm", "size"' not in src, name

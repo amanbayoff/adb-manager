@@ -1302,3 +1302,11 @@ def test_install_on_several_phones(page, monkeypatch, tmp_path):
     press(w)
     idle(w)
     assert ran == [(["A", "B"], [["install", str(apk)]])]
+
+
+def test_licences_are_shown(page):
+    from PySide6.QtWidgets import QPlainTextEdit
+    w, p = page("settings")
+    p.licenses()
+    text = w.overlay.findChild(QPlainTextEdit).toPlainText()
+    assert all(x in text for x in ("GNU LESSER GENERAL PUBLIC LICENSE", "GNU GENERAL PUBLIC LICENSE", "Lars Heuer", "Microsoft"))

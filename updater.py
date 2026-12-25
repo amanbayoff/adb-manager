@@ -25,6 +25,18 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "2.0.0": {"ru": "• Новый вид в стиле Windows 11: светлая и тёмная темы, всё на своих местах.\n"
+                    "• «Действия с телефоном»: включить и выключить экран, перезагрузить, выключить телефон.\n"
+                    "• «Перенос телефона»: приложения, фото, документы, музыка и контакты со старого телефона на новый. Контакты, SMS и звонки можно сохранить на компьютер.\n"
+                    "• «Лишние приложения»: что это за приложение, можно ли его убрать, и отметка всех безопасных одной кнопкой.\n"
+                    "• Приложение телефона в отдельном окне на компьютере (Android 10 и новее).\n"
+                    "• Сценарии из нескольких шагов, действия сразу на нескольких телефонах, живые графики в «Диагностике».",
+              "uz": "• Windows 11 uslubidagi yangi ko'rinish: yorug' va qorong'i mavzu, hammasi o'z joyida.\n"
+                    "• «Telefon amallari»: ekranni yoqish va o'chirish, qayta yuklash, telefonni o'chirish.\n"
+                    "• «Telefonni ko'chirish»: ilovalar, rasmlar, hujjatlar, musiqa va kontaktlar eski telefondan yangisiga. Kontakt, SMS va qo'ng'iroqlarni kompyuterga saqlash mumkin.\n"
+                    "• «Keraksiz ilovalar»: bu qanday ilova, olib tashlasa bo'ladimi, va barcha xavfsizlarini bitta tugma bilan belgilash.\n"
+                    "• Telefon ilovasi kompyuterda alohida oynada (Android 10 va yangiroq).\n"
+                    "• Bir necha qadamli ssenariylar, birdaniga bir nechta telefonda amallar, «Diagnostika»da jonli grafiklar."},
     "1.10.0": {"ru": "• Новое: «Перейти на Wi‑Fi» одной кнопкой (USB → беспроводное подключение, кабель можно отсоединить).\n"
                      "• «Неиспользуемые приложения»: находит давно не открывавшиеся приложения — их можно удалить.\n"
                      "• «Трансляция экрана»: настройки scrcpy (разрешение, кадры/с, битрейт, гашение экрана и др.).\n"

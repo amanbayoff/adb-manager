@@ -1,18 +1,20 @@
 # ADB Manager
 
-Windows uchun Android ADB dasturi (Python, Tkinter). Foydalanuvchi tilida javob ber.
+Windows uchun Android ADB dasturi (Python, PySide6). Foydalanuvchi tilida javob ber.
 
 ## Kod xaritasi
-- Oyna, obzor, ilovalar, qurilmalar, o'rnatish/o'chirish: `app.py`
-- Fayllar: `ui_files.py`; terminal/jurnal: `ui_console.py`; jarayonlar: `ui_procs.py`; sozlamalar: `ui_settings.py`
-- Диагностика, DNS, ruxsatlar, tarix, QR, yo'riqnoma: `ui_extras.py`, mantiqi `tools.py`
+- Kirish: `main_qt.py`; oyna, menyu, fon ishlar: `qtui/window.py`; vidjetlar: `qtui/widgets.py`; ranglar: `qtui/theme.py`
+- Sahifalar: `qtui/` (`overview`, `devices`, `apps` + `appwindows` + `procs`, `files`, `mirror`, `transfer`, `toolspage` + `console` + `scenarios`, `diag` + `chart`, `journal`, `settings`, `updates`)
+- Telefon amallari menyusi: `qtui/phone.py`; ilova alohida oynada: `qtui/appwin.py`
+- Mantiq: `tools.py` (diagnostika, DNS, ruxsatlar, tarix, QR), `debloat.py`, `phonedata.py` (kontakt/SMS), `transfer.py`, `scenario.py`
 - adb, ikonka, batareya, rasm, versiya: `adbcore.py`
 - Matnlar (ru/uz): `i18n.py`; konstantalar: `common.py`; yangilanish: `updater.py`
 - Telefondagi yordamchi kod: `android-helper/`
 
 ## Test
-- Bosqichda faqat tegishli fayl: `xvfb-run -a python -m pytest -q tests/test_X.py`
-- Commit va release oldidan hammasi: `xvfb-run -a python -m pytest -q`
+- Bosqichda faqat tegishli fayl: `python -m pytest -q tests/test_X.py`
+- Commit va release oldidan hammasi: `python -m pytest -q`
+- Emulyatorda: `.github/workflows/device.yml` (`tests/device/check.py`), push'da o'zi ishlaydi.
 - Chiqishdan faqat oxirgi qatorlarni o'qi (`| tail -5`).
 
 ## Token tejash

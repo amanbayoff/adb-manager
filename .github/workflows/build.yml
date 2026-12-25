@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
     tags: ["v*", "V*", "[0-9]*"]
   pull_request:
   workflow_dispatch:
@@ -36,8 +36,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest "pyinstaller>=6.9" "segno==1.6.6" "tkinterdnd2==0.7.0"  # PYINSTALLER_RESET_ENVIRONMENT (updater restart, selftest)
+      - run: pip install pytest pillow "pyinstaller>=6.9" -r requirements.txt  # 6.9: PYINSTALLER_RESET_ENVIRONMENT (updater restart, selftest)
       - run: pytest -q
+        env:
+          QT_QPA_PLATFORM: windows  # real window and fonts: "offscreen" has no fonts on Windows
       - name: Tag must match VERSION (else the updater offers the same release forever)
         if: env.TAG != ''
         run: python -c "import adbcore, os, sys; sys.exit(adbcore.VERSION != os.environ['TAG'].lstrip('vV'))"
@@ -52,7 +54,7 @@ jobs:
           name: adb-helper
           path: helper-apk
       # the helper is inside the exe: the in-app update replaces only the exe
-      - run: pyinstaller --onefile --windowed --name adb-manager --icon icon.ico --add-data "icon.png;." --add-data "helper-apk/adb-helper.apk;helper" --collect-all tkinterdnd2 --exclude-module unittest --exclude-module pydoc --exclude-module sqlite3 app.py
+      - run: pyinstaller --onefile --windowed --name adb-manager --icon icon.ico --add-data "icon.png;." --add-data "helper-apk/adb-helper.apk;helper" --add-data "qtui/icons;qtui/icons" --add-data "third_party/qt;third_party/qt" --exclude-module tkinter --exclude-module unittest --exclude-module pydoc --exclude-module sqlite3 --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf main_qt.py
       - name: Delta update manifest (chunks + SHA-256 of the exe)
         run: python updater.py manifest dist/adb-manager.exe dist/adb-manager.exe.json
       - name: Package with platform-tools
@@ -74,6 +76,7 @@ jobs:
           Move-Item scrcpy-src/scrcpy-win64-$scr pkg/scrcpy
           Remove-Item pkg/scrcpy/adb.exe, pkg/scrcpy/AdbWinApi.dll, pkg/scrcpy/AdbWinUsbApi.dll
           Copy-Item third_party/scrcpy-NOTICE.txt pkg/scrcpy/NOTICE.txt
+          Copy-Item third_party/qt pkg/qt -Recurse  # licences of the window library (LGPL)
           if ((Test-Path pkg/scrcpy/scrcpy.exe, pkg/scrcpy/scrcpy-server, pkg/scrcpy/LICENSE.txt) -contains $false) { throw "scrcpy layout changed" }
           Compress-Archive pkg/* adb-manager-windows.zip
       - name: Installer (Inno Setup)
@@ -86,7 +89,27 @@ jobs:
           & $iscc "/DAppVersion=$v" installer.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           (Get-FileHash dist/adb-manager-setup.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline dist/adb-manager-setup.exe.sha256  # run_setup checks it
+      - name: The packed program starts (light and dark), pictures of it
+        shell: pwsh
+        run: |
+          "exe: {0:N1} MB" -f ((Get-Item dist/adb-manager.exe).Length / 1MB)
+          New-Item -ItemType Directory shots | Out-Null
+          foreach ($mode in "light", "dark") {
+            Set-Content pkg/settings.json "{`"theme`": `"$mode`"}"
+            $p = Start-Process pkg/adb-manager.exe -PassThru
+            Start-Sleep 12
+            if ($p.HasExited) { throw "the window closed by itself: $($p.ExitCode)" }
+            python -c "from PIL import ImageGrab; ImageGrab.grab().save('shots/$mode.png')"
+            Get-Process adb-manager | Stop-Process -Force
+            Start-Sleep 1
+          }
+          Get-Process adb -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Update from the released 1.10.0 (its updater, then the installer)
+        run: |
+          git fetch -q --depth 1 origin refs/tags/v1.10.0:refs/tags/v1.10.0
+          python tests/update_check.py dist/adb-manager.exe dist/adb-manager-setup.exe
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: adb-manager-windows
           path: |
@@ -94,6 +117,7 @@ jobs:
             dist/adb-manager.exe
             dist/adb-manager-setup.exe
             dist/adb-manager-setup.exe.sha256
+            shots/*.png
       - if: env.TAG != ''
         uses: softprops/action-gh-release@v2
         with:

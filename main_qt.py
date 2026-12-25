@@ -1,4 +1,4 @@
-"""ADB Manager 2.0 (PySide6). Replaces app.py at the end of the 2.0 work; until then both run side by side."""
+"""ADB Manager: start of the program."""
 import sys
 import threading
 import time

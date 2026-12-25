@@ -6,25 +6,7 @@ import adbcore as core
 import i18n
 from i18n import t
 
-# --- design system (colors measured from docs/design/design.png) ---
 ACCENTS = ["#2f6bff", "#9660ec", "#247eca", "#27a565", "#fe9a2c", "#f6595b", "#667093"]
-THEMES = {
-    "light": dict(bg="#f2f4f7", side="#eef1f6", card="#ffffff", border="#e4e8ef", fg="#1b2230", dim="#64748b",
-                  field="#ffffff", head="#f5f7fa", ok="#15803d", okbg="#dcfce7", warn="#b45309", warnbg="#fef3c7",
-                  err="#dc2626", errbg="#fee2e2", info="#1d4ed8", infobg="#dbeafe"),
-    "dark": dict(bg="#0d1117", side="#131a24", card="#182230", border="#283546", fg="#e6edf3", dim="#8b949e",
-                 field="#1f2a39", head="#1c2635", ok="#56d364", okbg="#12341d", warn="#e3b341", warnbg="#3a2d0a",
-                 err="#f85149", errbg="#3c1618", info="#79c0ff", infobg="#163252"),
-}
-WHITE = "#ffffff"
-# Segoe MDL2 Assets glyphs (Windows 10/11); elsewhere plain Unicode
-ICONS = {"overview": ("", "⌂"), "devices": ("", "▯"), "apps": ("", "▦"), "files": ("", "▤"),
-         "mirror": ("", "▭"), "tools": ("", "✎"), "journal": ("", "≡"), "settings": ("", "⚙"),
-         "diag": ("\uE9D9", "♥"), "refresh": ("", "↻"), "search": ("", "⌕"), "theme": ("", "☀"), "up": ("\uE74A", "↑")}
-
-
-SECTIONS = ["overview", "devices", "apps", "files", "mirror", "tools", "diag", "journal", "settings"]
-SUBS = ["general", "look", "adb", "cache", "about"]
 KINDS = ["user", "system", "disabled", "removed", "all"]
 ROOT = "/sdcard"  # Files page start folder
 URL = f"https://github.com/{core.REPO}"
@@ -36,10 +18,8 @@ DEFAULTS = dict(auto_update=True, theme="system", lang="ru", accent=ACCENTS[0], 
 CHOICES = dict(theme=("light", "dark", "system"), lang=tuple(i18n.LANGS), accent=tuple(ACCENTS), app_view=("phone", "wide"))
 LIMITS = dict(font_size=(8, 10), alpha=(50, 100))  # font above 10 clips buttons at the 700x480 minimum size
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
-NAV_KEYS = ("Left", "Right", "Up", "Down", "Prior", "Next", "Home", "End")
 ICON_RETRY = 30  # s: pause before a phone without helper result is asked again
 PIC, ICON = 110, 48  # px: device picture on the overview, app icon in the list (older helpers made 96 px ones, shrunk on load)
-OPT_COLS = ("ver", "state")  # dropped first when the window is narrow
 MAX_LINES = 5000  # console keeps the tail only: logcat never ends
 ACTIONS = {"uninstall": core.uninstall, "restore": core.restore, "disable": core.disable, "enable": core.enable}
 CONFIRM = ("uninstall", "disable")  # these ask first (i18n confirm.<key>, undo.<key>)
@@ -83,6 +63,6 @@ def autostart(on=None):
 
 
 def res(name):
-    """A file built into the exe (PyInstaller --add-data) or next to app.py."""
+    """A file built into the exe (PyInstaller --add-data) or next to main_qt.py."""
     return os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), name)
 

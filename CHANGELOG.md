@@ -2,6 +2,20 @@
 
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
+## [2.0.0] - 2026-12-25
+### Qo'shildi
+- Butunlay yangi oyna: Windows 11 (Fluent) uslubi, yorug' va qorong'i mavzu, istalgan o'lchamda buzilmaydi. Ichki texnologiya Tkinter o'rniga PySide6 (Qt), shuning uchun dastur hajmi kattaroq (exe 15 MB o'rniga taxminan 38 MB).
+- «Действия с телефоном» menyusi («Перезагрузка» o'rniga): ekranni yoqish va o'chirish, qayta yuklash (oddiy, Recovery, Bootloader, Fastbootd), telefonni o'chirish.
+- «Перенос телефона»: eski telefondan yangisiga ilovalar, rasm va videolar, hujjatlar, musiqa va kontaktlar. Mavjud fayllar ustiga yozilmaydi, uzilib qolsa qolgan joyidan davom etadi. WhatsApp yozishmalari, parollar va akkauntlar ko'chmaydi (root'siz Android ruxsat bermaydi).
+- Kontakt, SMS va qo'ng'iroqlarni kompyuterga saqlash: `contacts.vcf`, o'qish uchun `messages.html`, qaytarish uchun `sms.xml` va `calls.xml` (SMS Backup & Restore formati). Kontaktlarni fayldan qaytarish.
+- «Лишние приложения»: ilova nima qilishi, olib tashlasa bo'lish-bo'lmasligi va xavf darajasi; barcha xavfsizlarini bitta tugma bilan belgilash; tarixdan qaytarish. Ro'yxat Universal Android Debloater loyihasidan internet orqali olinadi.
+- Telefon ilovasini kompyuterda alohida oynada ochish (Android 10+).
+- Ssenariylar: bir necha qadamni ketma-ket, bitta yoki birdaniga bir nechta telefonda bajarish. Bir nechta telefonga APK o'rnatish, skrinshot, kesh tozalash, qayta yuklash.
+- «Диагностика → Монитор»: jonli grafiklar (protsessor, xotira, harorat, soniyadagi kadrlar).
+### O'zgardi
+- Sozlamalar 1.x versiyadan o'zi o'tadi.
+- Paketga Qt litsenziyalari qo'shildi (`qt\` papkasi).
+
 ## [1.10.0] - 2026-12-24
 ### Qo'shildi
 - "Сброс до заводских настроек" oynasi bosqichli bo'ldi (FRP himoyasi): 1-qadam — Google akkauntlari avto-aniqlanadi; bo'lsa, FRP ogohlantirishi va "akkaunt sozlamalarini ochish" + "qayta tekshirish". Akkaunt qolguncha reset bosqichi bloklanadi. 2-qadam — akkaunt 0 bo'lgachgina so'z-tasdiq va reset ekranini ochish ishlaydi. Shu tartibda reset'dan keyin FRP bloki chiqmaydi. (Root yo'q — avto-bosish yo'q, dastur faqat kerakli ekranlarni ochadi.)
