@@ -42,8 +42,11 @@ class JournalPage(Page):
         """Actions on apps that can be taken back."""
         win, title, entries = self.win, t("hist.title"), tools.history()
 
+        def what(e):
+            return t("hist." + e["action"], what=", ".join(dict.fromkeys(t("perm." + tools.GROUP_OF[x]) for x in tools.history_perms(e))))
+
         def fill():
-            p.fill([(i, [e.get("time", ""), t("hist." + e["action"]), f"{win.app_label(e['pkg'])} ({e['pkg']})", e["serial"]],
+            p.fill([(i, [e.get("time", ""), what(e), f"{win.app_label(e['pkg'])} ({e['pkg']})", e["serial"]],
                      None if e["serial"] == win.ready() and tools.can_undo(e) else "dim") for i, e in reversed([*enumerate(entries)])])
 
         def undo(ids):

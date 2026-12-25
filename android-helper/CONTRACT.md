@@ -3,7 +3,7 @@
 ## Asosiy usul (oynasiz, v3)
 APK telefonga o'rnatilmaydi: `/data/local/tmp/adbm-helper.apk` ga yuboriladi va
 `CLASSPATH=... app_process /system/bin io.github.amanbayoff.adbhelper.Cli /data/local/tmp/adbm_out` bilan ishlaydi.
-Muvaffaqiyatda `ADBM_OK` chiqaradi. Natija fayllari quyidagi bilan bir xil (ikonka 48×48). Bu ishlamasa,
+Muvaffaqiyatda `ADBM_OK` chiqaradi. Natija fayllari quyidagi bilan bir xil (ikonka 96×96). Bu ishlamasa,
 pastdagi eski usul (o'rnatish + `.Dump`) ishlatiladi. `.Check` — ekran va sensor testi.
 
 ADB Manager (Python) va yordamchi Android ilova shu shartnomaga tayanadi. O'zgarsa, `version` oshiriladi.
@@ -19,11 +19,12 @@ ADB Manager (Python) va yordamchi Android ilova shu shartnomaga tayanadi. O'zgar
 4. `adb -s S pull /sdcard/Android/data/io.github.amanbayoff.adbhelper/files <lokal papka>`
 
 ## Natija (`Android/data/io.github.amanbayoff.adbhelper/files/`)
-- `<paket>.png`: ilova ikonkasi, 48×48 PNG. Ikonka chizilmasa fayl bo'lmaydi.
+- `<paket>.png`: ilova ikonkasi, 96×96 PNG. Ikonka chizilmasa fayl bo'lmaydi.
 - `index.json` OXIRIDA yoziladi (avval `index.json.tmp`, keyin nomini o'zgartirish), shuning uchun uning borligi "tayyor" degani:
   ```json
   {"version": 1, "apps": {"com.example.app": "Example", "...": "..."}}
   ```
+- v5: `"info": {"paket": [ilova, ma'lumot (kesh bilan), kesh, o'rnatilgan, yangilangan, oxirgi ochilgan, "o'rnatgan paket"]}`: hajm baytda, vaqt ms'da; `-1` noma'lum, oxirgi ochilgan `0` hech qachon. Hajm Android 8+ da. `Cli <papka> info` ikonkasiz, faqat `index.json` yozadi.
 - Har ishga tushganda papkadagi eski `.png` fayllar o'chiriladi.
 
 ## Telefonda sinalmagan

@@ -86,15 +86,15 @@ Hammasi foydalanuvchi bilan savol-javobda kelishilgan, qayta so'ralmasin. Bitta 
    - Belgilash: telefonda faqat belgilanadi; o'chirish yoki muzlatish ADB Manager'da tanlanadi va tasdiqlanadi.
    - Ruxsatlar nazorati: kamera, mikrofon, joylashuv, SMS ruxsatini olgan ilovalar; bosilsa Android sozlamasi ochiladi.
    - «Foydalanish ma'lumotlari» ruxsatini kompyuter bir marta so'rab, ADB orqali beradi; bo'lmasa telefon yo'l ko'rsatadi (emulyatorda tekshirilsin).
-5. [ ] **Ilovalar, kompyuterda:** hajm, kesh, o'rnatilgan sana, manba, oxirgi ishlatilgan vaqt va saralash; ishlatilmayotganlar; tiniq ikonkalar (hozir 48 px, `Dump.SIZE`); telefonda ilova o'zgarsa, ro'yxat o'zi yangilanadi; telefonda belgilanganlar.
+5. [x] **Ilovalar, kompyuterda:** (`core.read_info/fresh_info/apps_state`, `AppsPage.watch/show_ticked`, `AppWindows.holders/unused`, Jurnalda `revoke`) hajm, kesh, o'rnatilgan sana, manba, oxirgi ishlatilgan vaqt va saralash; ishlatilmayotganlar; tiniq ikonkalar (hozir 48 px, `Dump.SIZE`); telefonda ilova o'zgarsa, ro'yxat o'zi yangilanadi; telefonda belgilanganlar.
    - Ruxsatni bir bosishda olish: ruxsat turi tanlanadi, olgan ilovalar belgilangan holda chiqadi (tizim ilovalari belgilanmagan), keraksiz belgi olinadi, bitta tugma; qaytarish Jurnalda.
-6. [ ] **Sinov:** testlar, emulyator (telefondagi tugmalar bosib), Windows yig'ilishi. `HELPER_VER` 4 → 5.
+6. [ ] **Sinov:** testlar, emulyator (telefondagi tugmalar bosib), Windows yig'ilishi. `HELPER_VER` 5 qilindi. Emulyator (`device.yml`) va `build` natijasi kutilmoqda; 4–5-band tekshiruvlari: `phone_apps`, `icons`, `app_changes_and_permissions`.
 7. [ ] **Relizdan oldin:** doimiy imzo kaliti (hozir har yig'ilishda yangi, ilova o'chirilib qayta o'rnatiladi). Foydalanuvchi GitHub Secrets'ga o'zi qo'shadi, qadamma-qadam ko'rsatiladi, kalit chatga yozilmaydi. Reliz tegini sessiya qo'ya olmaydi (403): relizni foydalanuvchi GitHub'da yaratadi, **Target**: ish branchi.
 - Qo'shilmaydi (kelishilgan): telefonda jonli ko'rinish, qizish ogohlantirishi, fayl yuborish, chat, akkaunt.
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: kompyuterda ilovalar hajmi, keshi, sanalari, manbasi, saralash, ishlatilmaganlar (1/3/6 oy), telefonda belgilanganlar, ro'yxat o'zi yangilanadi, ruxsatni birdan olish va Jurnaldan qaytarish. Holat: 5/7. Keyingi: 6-band, `device.yml` va `build` natijasi.
 - Qilindi: telefonda «Ilovalar» bo'limi (ro'yxat, qidiruv, ishlatilmagan, tizim, belgilash, ruxsatlar), «Foydalanish ma'lumotlari» ruxsatini kompyuter bir marta so'rab beradi. Holat: 4/7. Keyingi: `device.yml` natijasi, keyin 5-band.
 - Qilindi: ishonchli kompyuter, bildirishnomadagi tugmalar, tezkor tugma, kompyuter nomi va vaqt, zoom/yorug'lik/fokus ikki tomonda. Holat: 3/7. Keyingi: emulyator natijasi (`device.yml`), keyin 4-band.
 - Qilindi: ADB Helper'ning yangi Kamera ekrani va pastki ikki tugma (yorug'/qorong'i, uz/ru). Holat: 2/7. Keyingi: 3-band, kamera qo'shimchalari.
 - Qilindi: 2.3.0 (ADB Helper dizayni va ilovalar qismi) savol-javobda kelishildi, reja va dizayn fayli saqlandi. Holat: 0/7. Keyingi: «Ilovalar» maketini chizib, tasdiqlatish.
-- Qilindi: 2.2.0 reliz chiqdi, fayllar va 2.1.0 dan yangilanish yuklanishi tekshirildi. Holat: 3/3. Keyingi: haqiqiy telefonda sinash; so'ralsa `main`ga qo'shish.

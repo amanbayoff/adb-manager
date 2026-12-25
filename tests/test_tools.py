@@ -104,6 +104,50 @@ def test_permissions_only_own_apps_and_primary_user(fake):
     assert tools.set_permission("S", "a.b", "android.permission.INTERNET", False)[0] is False
 
 
+def test_permissions_of_system_apps_too(fake):
+    fake[1].extend([("pm list packages", (True, "package:a.b\npackage:sys.app\n")), ("dumpsys package packages", (True,
+        "  Package [sys.app] (2):\n    User 0: x\n      android.permission.CAMERA: granted=true, flags=[ SYSTEM_FIXED|GRANTED_BY_DEFAULT]\n"
+        "      android.permission.RECORD_AUDIO: granted=true, flags=[ GRANTED_BY_DEFAULT]\n"))])
+    assert tools.permissions("S", every=True) == {"sys.app": {"android.permission.RECORD_AUDIO": True}}  # a fixed one cannot be taken
+
+
+def test_taken_permission_comes_back_from_the_history(fake):
+    calls, rules = fake
+    fine, back = "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_BACKGROUND_LOCATION"
+    rules.append((back, (False, "SecurityException: no")))
+    assert tools.set_permissions("S", "a.b", [back, fine], False) == (False, "SecurityException: no", [fine])
+    rules.clear()
+    tools.history_add("S", "revoke", "a.b", perms=[back, fine])
+    e = tools.history()[0]
+    assert tools.can_undo(e) and tools.undo("S", e) == (True, "")
+    assert calls[-2:] == [f"-s S shell pm grant a.b {fine}", f"-s S shell pm grant a.b {back}"]  # the background one only after the other
+    assert not tools.can_undo({"action": "revoke", "perms": ["x; reboot"]}) and not tools.can_undo({"action": "revoke"})
+
+
+def test_info_of_apps(fake, tmp_path):
+    calls, rules = fake
+    (tmp_path / "index.json").write_text('{"version": 1, "apps": {}, "info": {"a.b": [5, 7, 2, 1700000000000, 1700000001000, 0, "com.android.vending"],'
+                                         ' "c.d": [-1, 0, 0, 1000, 1000, -1, ""], "../x": [1, 1, 1, 1, 1, 1, ""], "e.f": [1, 2], "g.h": ["1", 1, 1, 1, 1, 1, ""]}}')
+    info = core.read_info(str(tmp_path))
+    assert set(info) == {"a.b", "c.d"} and info["a.b"] == dict(app=5, data=7, cache=2, first=1700000000, updated=1700000001, used=0, source="com.android.vending")
+    assert info["c.d"]["data"] is None and info["c.d"]["used"] is None
+    (tmp_path / "index.json").write_text('{"version": 1, "apps": {}}')
+    assert core.read_info(str(tmp_path)) == {} == core.read_info(str(tmp_path / "none"))
+
+
+def test_apps_state(fake):
+    reply = [""]
+    fake[1].append(("pm list packages", lambda a: (True, reply[0])))
+    assert core.apps_state("S") is None
+    reply[0] = 'package:b.c versionCode:1\r\npackage:a.b versionCode:2\r\n=\r\npackage:x.y\r\n=\r\n{"marks": ["a.b", "; reboot"]}'
+    one = core.apps_state("S")
+    assert one[1] == {"a.b"}
+    reply[0] = "package:a.b versionCode:2\npackage:b.c versionCode:1\n=\npackage:x.y\n=\n"
+    assert core.apps_state("S") == (one[0], set())  # the order says nothing
+    reply[0] = "package:a.b versionCode:3\npackage:b.c versionCode:1\n=\n=\n"
+    assert core.apps_state("S")[0] != one[0]
+
+
 def test_usage_access(fake):
     calls, rules = fake
     assert tools.usage_access("S") is None  # no helper on the phone

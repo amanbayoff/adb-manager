@@ -1,4 +1,6 @@
 """Apps page: the list of apps, details of one, actions on the ticked ones."""
+import time
+
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QListView, QStackedWidget, QStyle, QStyledItemDelegate
@@ -6,20 +8,29 @@ from PySide6.QtWidgets import QHBoxLayout, QListView, QStackedWidget, QStyle, QS
 import adbcore as core
 import debloat
 import tools
-from common import ACTIONS, CONFIRM, KINDS, human
+from common import ACTIONS, CONFIRM, KINDS, SORTS, ago, human
 from i18n import t
 from qtui.appwindows import AppWindows
 from qtui.devices import field
 from qtui.pages import Page
 from qtui.procs import ProcsView
 from qtui.theme import C, pix
-from qtui.widgets import Tabs, add, badge, bar, box, button, label, scroll
+from qtui.widgets import Combo, Tabs, add, badge, bar, box, button, label, scroll
 
 DETAIL = 760  # px: a narrower page has no room for the details
 EDGE = 44  # px: the tick box at the left and «...» at the right of a row
+APK_SOURCES = ("com.google.android.packageinstaller", "com.android.packageinstaller", "com.android.shell")
 FITS = {"uninstall": lambda p: not p["removed"], "restore": lambda p: p["removed"],
         "disable": lambda p: not p["removed"] and not p["disabled"], "enable": lambda p: p["disabled"]}  # what an action works on
 ICONS = {"uninstall": "delete", "restore": "arrow_reset", "disable": "eye_off", "enable": "eye"}
+
+
+LOOK = 6  # s between looks at the apps of the phone
+
+
+def total(f):
+    """All bytes of an app from its facts (core.read_info), None if not known."""
+    return None if f.get("app") is None else f["app"] + f["data"]
 
 
 def mark_of(p):
@@ -94,6 +105,15 @@ class AppRow(QStyledItemDelegate):
             p.setPen(QColor(C[m[1]]))
             p.drawText(b, Qt.AlignmentFlag.AlignCenter, m[0])
             right -= w + 10
+        f = page.win.facts.get(page.win.ready(), {}).get(pkg, {}) if not app["removed"] else {}
+        size, used = total(f), f.get("used")
+        lines = (human(size) if size is not None else "", ago(used) if used is not None else "")
+        if any(lines) and r.width() > 430:
+            w = max(map(p.fontMetrics().horizontalAdvance, lines)) + 4
+            for text, color, top in ((lines[0], "fg", r.top() + 6), (lines[1], "dim", mid + 2)):
+                p.setPen(QColor(C[color]))
+                p.drawText(QRect(right - w, top, w, r.height() // 2 - 5), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, text)
+            right -= w + 12
         left = r.left() + EDGE + 46
         for font, color, text, top in ((bold, "fg", page.win.app_label(pkg), r.top() + 6), (small, "dim", pkg, mid + 2)):
             p.setFont(font)
@@ -146,6 +166,9 @@ class AppsPage(AppWindows, Page):
     def build(self):
         win = self.win
         self.kind, self.pkgs, self.loaded, self.marks, self.current = KINDS[0], [], None, set(), None
+        self.state, self.looked, self.looking = {}, 0, False  # serial: core.apps_state() text of the last look at the phone
+        self.ticked, self.handled, self.want = {}, set(), None  # serial: apps ticked on the phone; not offered again; to tick when the list is read
+        win.timer.timeout.connect(self.watch)
         self.usage_seen = set()  # phones whose "usage access" was looked at
         self.more = win.btn(t("apps.more"), "more_horizontal", click=self.more_menu)
         debloat.db or debloat.load()  # saved earlier: badges and explanations
@@ -159,8 +182,20 @@ class AppsPage(AppWindows, Page):
         self.all = button("", "checkbox_unchecked", "flat", self.tick_all)
         self.sum = label("", "dim")
         row, h = box(QHBoxLayout, gap=10)
-        add(h, self.all, self.sum, None)
+        self.order = Combo()
+        for k in SORTS:
+            self.order.addItem(t("sort." + k), k)
+        self.order.setCurrentIndex(self.order.findData(win.cfg["app_sort"]))
+        self.order.setToolTip(t("sort.tip"))
+        self.order.setAccessibleName(t("sort.tip"))
+        self.order.currentIndexChanged.connect(lambda: (win.put("app_sort", self.order.currentData()), self.fill(), self.list.scrollToTop()))
+        add(h, self.all, self.sum, None, self.order)
         h.addWidget(self.q, 1)
+        self.strip, m = box(QHBoxLayout, "card", (16, 8, 8, 8), 8)
+        self.strip_text = label("", "b", wrap=True)
+        add(m, self.strip_text, button(t("marked.show"), click=self.show_ticked), button(t("marked.hide"), "", "flat", self.hide_ticked))
+        m.setStretch(0, 1)
+        self.strip.hide()
         self.wait, w = box(QHBoxLayout, "card", (16, 10, 16, 10), 14)
         spin = bar()
         spin.setRange(0, 0)
@@ -198,7 +233,7 @@ class AppsPage(AppWindows, Page):
         self.stack.setObjectName("clear")
         self.stack.addWidget(body)
         self.stack.addWidget(self.procs)
-        add(self.lay, self.tabs, row, self.wait)
+        add(self.lay, self.tabs, self.strip, row, self.wait)
         self.lay.addWidget(self.stack, 1)
         self.fill()
 
@@ -267,7 +302,56 @@ class AppsPage(AppWindows, Page):
         if self.win.page == "apps":
             self.shown()
 
-    def load(self):
+    # --- the phone changes by itself ---
+    def watch(self):
+        """Every LOOK seconds while the list is on the screen: were apps installed, updated or removed on the phone, or ticked there?"""
+        win, s = self.win, self.win.ready()
+        if (win.page != "apps" or not s or win.busy or self.looking or self.tabs.current == "procs" or win.isMinimized()
+                or time.monotonic() - self.looked < LOOK):
+            return
+        self.looking = True
+
+        def done(r):
+            self.looking, self.looked = False, time.monotonic()
+            if r is None or isinstance(r, Exception) or s != win.ready():
+                return
+            old, (self.state[s], self.ticked[s]) = self.state.get(s), r
+            self.paint_strip()
+            if old in (None, r[0]) or win.busy:
+                if win.busy:
+                    self.state[s] = old  # noticed again next time
+                return
+            win.forget_apps(s)
+            self.load(quiet=True)
+            if set(r[0].split("\n")) - set(old.split("\n")):  # new or updated ones: names, icons, sizes
+                win.load_icons(s, force=True)
+        win.run(lambda: core.apps_state(s), done)
+
+    def paint_strip(self):
+        n = len(self.ticked.get(self.win.ready(), set()) - self.handled)
+        self.strip.setVisible(n > 0 and self.tabs.current != "procs")
+        self.strip_text.setText(t("marked.text", n=n))
+
+    def show_ticked(self):
+        """The apps ticked in ADB Helper get ticked here; what to do with them is chosen and confirmed below the list."""
+        self.want = self.ticked.get(self.win.ready(), set()) - self.handled
+        self.q.clear()
+        self.tabs.pick("all")
+
+    def hide_ticked(self):
+        self.handled |= self.ticked.get(self.win.ready(), set())
+        self.paint_strip()
+
+    def sort_key(self):
+        order, facts, name = self.order.currentData(), self.win.facts.get(self.win.ready(), {}), lambda p: self.win.app_label(p["name"]).lower()
+
+        def key(p):  # unknown ones last
+            f = facts.get(p["name"], {})
+            v = total(f) if order == "size" else f.get(order)
+            return v is None, 0 if v is None else v if order == "used" else -v, name(p)
+        return name if order == "name" else key
+
+    def load(self, quiet=False):
         win, s, kind = self.win, self.win.ready(), self.kind
         vers = win.vers.get(s)
         if self.loaded != (s, kind):
@@ -275,12 +359,14 @@ class AppsPage(AppWindows, Page):
         self.loaded = (s, kind)  # a failed read is not repeated by itself
 
         def done(r):
+            if quiet and isinstance(r, Exception):
+                return
             if r[1]:  # {}: the read failed, ask again next time
                 win.vers[s] = r[1]
             if (win.ready(), self.kind) == (s, kind):  # the user switched the filter or the phone meanwhile
                 self.pkgs = r[0]
                 self.fill()
-        win.task(lambda: (core.packages(s, kind), vers if vers is not None else core.versions(s)), done)
+        (win.run if quiet else win.task)(lambda: (core.packages(s, kind), vers if vers is not None else core.versions(s)), done)
 
     def reload(self):
         """«Refresh data»: the list now, versions, sizes and icons read again."""
@@ -301,8 +387,10 @@ class AppsPage(AppWindows, Page):
 
     def fill(self):
         q, s = self.q.text().strip().lower(), self.win.ready()
-        rows = [p for p in self.pkgs if q in f"{self.win.app_label(p['name'])} {p['name']}".lower()]
+        rows = sorted((p for p in self.pkgs if q in f"{self.win.app_label(p['name'])} {p['name']}".lower()), key=self.sort_key())
         have = {p["name"] for p in rows}
+        if self.want and self.kind == "all" and rows:  # «ticked on the phone»
+            self.marks, self.want = set(self.want), None
         self.marks &= have  # an action must never touch an app that the user does not see
         top = self.list.verticalScrollBar().value()
         self.model.put(rows)
@@ -317,10 +405,11 @@ class AppsPage(AppWindows, Page):
         self.empty.setText(self.win.device_hint() if not s else t("wait.list") if self.win.busy else t("apps.empty"))
         self.wait.setVisible(s in self.win.icons_busy and not self.win.labels.get(s, ({}, {}))[0])
         procs = self.tabs.current == "procs"
-        for w in (self.all, self.sum):
+        for w in (self.all, self.sum, self.order):
             w.setVisible(not procs)
         self.sum.setText(t("apps.count", n=len(rows)))
         self.paint_marks()
+        self.paint_strip()
         self.show_app(self.current)
         if procs:
             self.procs.fill()
@@ -371,7 +460,8 @@ class AppsPage(AppWindows, Page):
             w.hide()
             w.deleteLater()
         win, s, p = self.win, self.win.ready(), found[0]
-        size, m = win.sizes.get((s, pkg)), mark_of(p)
+        f = win.facts.get(s, {}).get(pkg, {}) if not p["removed"] else {}
+        size, m = total(f) if total(f) is not None else win.sizes.get((s, pkg)), mark_of(p)
         inner, v = box(m=(0, 0, 10, 0), gap=8)
         top, h = box(QHBoxLayout, gap=12)
         pic, names, n = label(""), *box()
@@ -383,6 +473,20 @@ class AppsPage(AppWindows, Page):
         name = label(pkg.replace(".", ".\u200b"), "dim", wrap=True)  # long package names break after a dot
         name.setToolTip(pkg)
         add(v, top, *([badge(*m)] if m else []), name)
+        day = lambda x: time.strftime("%d.%m.%Y", time.localtime(x))  # noqa: E731
+        facts = [t("info.size", a=human(f["app"]), d=human(max(0, f["data"] - f["cache"])), c=human(f["cache"]))] if total(f) is not None else []
+        if f.get("used") is not None:
+            facts.append(t("info.used", d=ago(f["used"])))
+        if (f.get("first") or 0) > 86400 * 365 * 20:  # system apps: 1970 or 2009, the day of the factory image
+            facts.append(t("info.first", d=day(f["first"])))
+            if f["updated"] and day(f["updated"]) != day(f["first"]):
+                facts.append(t("info.updated", d=day(f["updated"])))
+        if f:
+            src = f["source"]
+            facts.append(t("info.source", d=t("info.factory") if p["system"] else "Google Play" if src == "com.android.vending" else
+                           t("info.apk") if not src or src in APK_SOURCES else win.app_label(src)))
+        if facts:
+            v.addWidget(label("\n".join(facts), "dim", wrap=True))
         about = debloat.about(pkg)[0]
         add(v, *([label(about, wrap=True)] if about else []), 4)
         if not p["removed"] and not p["disabled"] and (not p["system"] or pkg in debloat.icons):
@@ -396,7 +500,7 @@ class AppsPage(AppWindows, Page):
             win.btn(t("apk.save"), "save", click=lambda: self.backup([pkg])),
             win.btn(t("perm.btn"), "lock_closed", click=lambda: self.permissions(pkg)), None)
         self.detail_lay.addWidget(scroll(inner))
-        if (s, pkg) not in win.sizes:  # asked once per phone: it costs two adb calls
+        if total(f) is None and (s, pkg) not in win.sizes:  # asked once per phone: it costs two adb calls
             win.sizes[s, pkg] = None
 
             def done(r):
@@ -427,7 +531,7 @@ class AppsPage(AppWindows, Page):
 
     def more_menu(self):
         m = self.win.menu()
-        for group in ((("ssusp.btn", self.suspects), ("unused.btn", self.unused), ("perm.btn", self.permissions)),
+        for group in ((("ssusp.btn", self.suspects), ("unused.btn", self.unused), ("perm.btn", self.holders)),
                       (("apk.folder.btn", self.win.install_folder), ("preset.save", self.save_preset), ("preset.load", self.load_preset)),
                       (("reload", self.reload),)):
             for key, fn in group:
@@ -483,6 +587,7 @@ class AppsPage(AppWindows, Page):
         def done(r):
             fails, off = r
             win.report(title, fails)
+            self.handled |= set(pkgs) - {p for p, _ in fails}
             if off:
                 win.info(title, t("hide.off", n=len(off)) + "\n\n" + self.names(off))
             self.after()

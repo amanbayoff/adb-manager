@@ -1,4 +1,5 @@
 """Constants and small helpers shared by the window modules."""
+import datetime
 import os
 import sys
 
@@ -12,13 +13,14 @@ ROOT = "/sdcard"  # Files page start folder
 URL = f"https://github.com/{core.REPO}"
 DEFAULTS = dict(auto_update=True, theme="system", lang="ru", accent=ACCENTS[0], font_size=9, alpha=100, quiet=False,
                 adb="folder", kill_adb=False, keep_history=True, backup_apk=True,
-                scrcpy_size=0, scrcpy_fps=0, scrcpy_bitrate=0, scrcpy_off=False, scrcpy_awake=False, scrcpy_touches=False, scrcpy_uhid=False, wifi_auto=True, app_view="phone",
+                scrcpy_size=0, scrcpy_fps=0, scrcpy_bitrate=0, scrcpy_off=False, scrcpy_awake=False, scrcpy_touches=False, scrcpy_uhid=False, wifi_auto=True, app_view="phone", app_sort="name",
                 cam_facing="front", cam_quality=720, cam_mic=True, cam_mirror=False, cam_ip="", cam_phones=[],  # camera.phones(); replaced, never changed in place
                 usage={},  # serial: the user's answer about "usage access" for the helper; replaced, never changed in place
                 comp_checked=0, comp_new=False)  # weekly look for a newer scrcpy or adb: when (Unix time), found one
 
 
-CHOICES = dict(theme=("light", "dark", "system"), lang=tuple(i18n.LANGS), accent=tuple(ACCENTS), app_view=("phone", "wide"),
+SORTS = ("name", "size", "cache", "used", "first")  # order of the app list
+CHOICES = dict(theme=("light", "dark", "system"), lang=tuple(i18n.LANGS), accent=tuple(ACCENTS), app_view=("phone", "wide"), app_sort=SORTS,
                cam_facing=("front", "back"), cam_quality=(720, 1080))
 LIMITS = dict(font_size=(8, 10), alpha=(50, 100))  # font above 10 clips buttons at the 700x480 minimum size
 QUICK = ["getprop ro.product.model", "dumpsys battery", "pm list packages -3", "df -h", "wm density"]  # shell only: fastboot ones fail in Shell mode
@@ -32,6 +34,15 @@ CONFIRM = ("uninstall", "disable")  # these ask first (i18n confirm.<key>, undo.
 def human(n):
     """Size for people: KB, MB or GB."""
     return t("gb", n=n / 1e9) if n >= 1e9 else t("mb", n=n / 1e6) if n >= 1e6 else t("kb", n=n / 1e3) if n >= 1e3 else t("bytes", n=n)
+
+
+def ago(sec):
+    """When an app was last open, in words. sec: Unix time, 0: never."""
+    if not sec:
+        return t("info.never")
+    days = max(0, (datetime.date.today() - datetime.date.fromtimestamp(sec)).days)
+    return t("info.today") if not days else t("info.yesterday") if days == 1 else t("info.days", n=days) if days < 30 else t("info.months", n=days // 30)
+
 
 RESET_WORD = "\u0421\u0411\u0420\u041e\u0421"  # СБРОС, in both languages (escaped: no Russian text in code)
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"

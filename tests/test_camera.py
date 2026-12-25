@@ -267,7 +267,7 @@ def test_stream_gives_up_when_the_phone_is_gone(phone, host, monkeypatch):
 # --- the phone is prepared ---
 class Adb:
     def __init__(self, sdk="34", ver=0, json_text='{"port": 47123, "code": "123456"}'):
-        self.sdk, self.ver, self.calls, self.json, self.apk, self.new = sdk, ver, [], json_text, True, 4
+        self.sdk, self.ver, self.calls, self.json, self.apk, self.new = sdk, ver, [], json_text, True, core.HELPER_VER
 
     def run(self, args, **k):
         a = args[2:]

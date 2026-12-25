@@ -33,6 +33,7 @@ class PhoneMixin:
         self.input_told, self.finding, self.wifi_off, self.wifi_seen = set(), False, False, {}  # wifi_off: the user disconnected
         self.appwins = []  # (serial, process) of the apps open in a window
         self.vers, self.sizes = {}, {}  # serial: {pkg: version}; (serial, pkg): bytes
+        self.facts = {}  # serial: core.read_info(): sizes, dates, source
         self.labels = {}  # serial: ({pkg: label}, {pkg: icon path}) from the helper
         self.icons_busy, self.icons_ok, self.icons_try, self.icons_told = set(), set(), {}, False
 
@@ -286,6 +287,7 @@ class PhoneMixin:
         dest = os.path.join(core.cache_dir("icons"), re.sub(r"[^\w.-]", "_", s))
         if not self.labels.get(s):  # last session's names and icons at once; the helper refreshes them
             self.labels[s] = core.read_index(dest) or ({}, {})
+            self.facts[s] = core.read_info(dest)
         self.icons_try[s] = time.monotonic()
         self.icons_busy.add(s)
         self.icons_changed()
@@ -295,6 +297,7 @@ class PhoneMixin:
             self.icons_busy.discard(s)
             if res:
                 self.labels[s] = res
+                self.facts[s] = core.read_info(dest)
                 self.icons_ok.add(s)
             self.icons_changed()
             if not ok and not self.icons_told:  # once per session: the list works without icons

@@ -42,7 +42,7 @@ jobs:
           SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           (yes || true) | "$SM" "build-tools;34.0.0" "platforms;android-34" emulator platform-tools "$IMG" > /dev/null
           mkdir -p helper
-          sed -i 's/versionCode="4"/versionCode="3"/' android-helper/AndroidManifest.xml  # an "old" helper with another key
+          sed -i 's/versionCode="5"/versionCode="3"/' android-helper/AndroidManifest.xml  # an "old" helper with another key
           android-helper/build.sh && mv android-helper/out/adb-helper.apk helper/old.apk && git checkout android-helper/AndroidManifest.xml
           android-helper/build.sh && cp android-helper/out/adb-helper.apk helper/
           curl -sSfL https://github.com/Genymobile/scrcpy/releases/download/${{ matrix.scrcpy }}/scrcpy-linux-x86_64-${{ matrix.scrcpy }}.tar.gz | tar xz

@@ -223,6 +223,20 @@ def backup(serial, pkg, folder):
     return good, "\n".join(outs), saved
 
 
+def apps_state(serial):
+    """(text that changes when apps are added, removed, updated or frozen, {packages ticked on the phone}); None if it failed."""
+    ok, out = run(["-s", serial, "shell", "pm list packages --show-versioncode 2>/dev/null || pm list packages; echo =; pm list packages -d; "
+                   f"echo =; cat {HELPER_FILES}/marks.json 2>/dev/null; true"], timeout=30)
+    parts = [x.strip() for x in re.split(r"^=$", out.replace("\r", ""), flags=re.M)]
+    if not ok or len(parts) != 3 or "package:" not in parts[0]:
+        return None
+    try:
+        marks = {p for p in json.loads(parts[2])["marks"] if isinstance(p, str) and PKG_RE.match(p)}
+    except (ValueError, KeyError, TypeError):
+        marks = set()
+    return "\n".join("\n".join(sorted(p.split("\n"))) for p in parts[:2]), marks
+
+
 def versions(serial):
     """{package: versionName} from one dumpsys call, filtered on the phone ({} if it fails)."""
     ok, out = run(["-s", serial, "shell", "dumpsys package packages | grep -E 'Package \\[|versionName='"], timeout=60)
@@ -1051,7 +1065,7 @@ def helper_apk():
     return inside if getattr(sys, "_MEIPASS", "") and os.path.isfile(inside) else os.path.join(base_dir(), "helper", "adb-helper.apk")
 
 
-HELPER_VER = 4  # "helper" in index.json, versionCode of the APK; an older helper on the phone is replaced by the bundled APK
+HELPER_VER = 5  # "helper" in index.json, versionCode of the APK; an older helper on the phone is replaced by the bundled APK
 
 
 def helper_ver(serial):
@@ -1111,6 +1125,19 @@ def _take(serial, src, dest):
     return read_index(dest), ""
 
 
+def fresh_info(serial, dest):
+    """read_info() asked from the phone now, without icons: old times of use must not decide what is deleted. {} if it failed."""
+    apk, out_dir = DIRECT_APK + ".info", DIRECT_OUT + "_info"  # not the files of direct_dump: both may run at once
+    if not os.path.isfile(helper_apk()) or not run(["-s", serial, "push", helper_apk(), apk], timeout=120)[0]:
+        return {}
+    ok, out = run(["-s", serial, "shell", f"rm -rf {out_dir}; CLASSPATH={apk} app_process /system/bin {HELPER}.Cli {out_dir} info"], timeout=150)
+    res = read_info(dest) if "ADBM_OK" in out and _take(serial, out_dir, dest)[0] else {}
+    if not res:
+        log("info: " + short(out))
+    run(["-s", serial, "shell", f"rm -rf {out_dir} {apk}"], timeout=30)
+    return res
+
+
 def direct_dump(serial, dest):
     """Names and icons with no install and no window: the helper APK runs through app_process as the adb shell user,
     so a locked screen or a frozen background app cannot stop it. (result, "") or (None, why)."""
@@ -1162,6 +1189,30 @@ def _helper_ver(folder):
         return v if isinstance(v, int) else 1
     except (OSError, ValueError, AttributeError):
         return 1
+
+
+INFO = ("app", "data", "cache", "first", "updated", "used", "source")
+
+
+def read_info(folder):
+    """{pkg: {app, data, cache: bytes; first, updated, used: Unix seconds; source: package}} from index.json. Unknown: None; used 0: never."""
+    try:
+        path = os.path.join(folder, "index.json")
+        if os.path.getsize(path) > 5_000_000:
+            return {}
+        with open(path, encoding="utf-8") as f:
+            info = json.load(f)["info"]
+        res = {}
+        for pkg, v in info.items():
+            if PKG_RE.match(pkg) and len(v) == len(INFO) and all(type(x) is int for x in v[:6]) and isinstance(v[6], str):
+                row = {k: None if x < 0 else x for k, x in zip(INFO, v[:3])}
+                if row["app"] is None:
+                    row["data"] = row["cache"] = None
+                row.update({k: None if x < 0 else x // 1000 for k, x in zip(INFO[3:6], v[3:6])}, source=v[6] if PKG_RE.match(v[6]) else "")
+                res[pkg] = row
+        return res
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):  # an older helper, or odd
+        return {}
 
 
 def read_index(folder):

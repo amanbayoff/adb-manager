@@ -1,6 +1,7 @@
 """Side panels of the Apps page: wizard, suspicious and unused apps, permissions, presets."""
 import json
 import os
+import re
 import time
 import urllib.parse
 
@@ -11,6 +12,7 @@ import adbcore as core
 import debloat
 import i18n
 import tools
+from common import ago, human
 from i18n import t
 from qtui.widgets import Combo, PickPanel, Tabs, add, box, button, flow_row, label, scroll
 
@@ -131,11 +133,99 @@ class AppWindows:
                           lambda why: ", ".join(t(k) for k in why))
 
     def unused(self):
+        """By the real time of last use; by App Standby «buckets» where the phone does not tell it."""
+        win, s, title = self.win, self.win.need(), t("unused.title")
+        if not s:
+            return
+
+        def read():
+            facts = core.fresh_info(s, os.path.join(core.cache_dir("icons"), re.sub(r"[^\w.-]", "_", s) + ".info"))
+            mine = {p["name"] for p in core.packages(s, "user")} - {core.HELPER}
+            return {x: f for x, f in facts.items() if x in mine and f["used"] is not None and f["first"]}
+
+        def done(facts):
+            if not facts:
+                return self.unused_buckets()
+            win.facts.setdefault(s, {}).update(facts)
+
+            def show(months):
+                line = time.time() - months * 30 * 86400
+                rows = sorted(((x, f) for x, f in facts.items() if max(f["used"], f["first"]) < line), key=lambda r: (r[1]["used"], r[0]))
+                p.fill([(x, [win.app_label(x), ago(f["used"]), human(f["app"] + f["data"]) if f["app"] is not None else ""], None, self.icon(x, 24))
+                        for x, f in rows])
+
+            def go(pkgs):
+                p.dismiss()
+                self.do("uninstall", pkgs, system=set())
+            p = win.panel(title, t("unused.new"), [(t("col.name"), 0), (t("unused.used"), 150), (t("unused.size"), 90)], t("ssusp.go"), go,
+                          t("unused.none"), kind=PickPanel)
+            p.tabs = Tabs([(n, t("unused.months", n=n)) for n in (1, 3, 6)], show)
+            p.top_lay.addWidget(p.tabs)
+            p.tabs.pick(3)
+        win.task(read, done, busy=title)
+
+    def unused_buckets(self):
         self.remove_panel(t("unused.title"), t("unused.help"), t("unused.col"), t("unused.none"), core.unused_apps, lambda why: t("unused." + why))
 
     # --- permissions ---
-    def permissions(self, only=None):
-        """Who may use the camera, microphone...; only: the permissions of one app."""
+    def holders(self):
+        """Take one permission from many apps at once: the type is chosen, normal apps that have it are ticked already."""
+        win, s, title = self.win, self.win.need(), t("perm.title")
+        if not s:
+            return
+        data = {}
+
+        def fill():
+            g = group.currentData()
+            rows = [(x, [win.app_label(x), t("perm.sys") if x in system else "", x], None, self.icon(x, 24)) for x in
+                    sorted(data, key=lambda x: (x in system, win.app_label(x).lower())) if having(x, g)]
+            p.fill(rows, [r[0] for r in rows if r[0] not in system])
+
+        def having(x, g):
+            return [y for y in tools.GROUP_OF if tools.GROUP_OF[y] == g and data[x].get(y)]
+
+        def go(pkgs):
+            g = group.currentData()
+
+            def work():
+                fails = []
+                for i, x in enumerate(pkgs):
+                    win.later(win.step, i, len(pkgs), f"{title}: {x}")
+                    ok, out, taken = tools.set_permissions(s, x, having(x, g), False)
+                    win.result(f"{t('perm.revoke')}: {t('perm.' + g)}, {x}", ok, out)
+                    if taken:
+                        tools.history_add(s, "revoke", x, perms=taken)
+                        data[x].update(dict.fromkeys(taken, False))
+                    if not ok:
+                        fails.append((x, out))
+                return fails
+
+            def done(fails):
+                win.report(title, fails)
+                if len(fails) < len(pkgs):
+                    win.info(title, t("perm.done", n=len(pkgs) - len(fails)))
+                if not p.gone:
+                    fill()
+            start, risky = lambda: win.task(work, done, busy=title), [x for x in pkgs if x in system]
+            if not risky:
+                return start()
+            win.ask(title, t("perm.ask", n=len(risky)) + "\n\n" + self.names(risky), t("perm.revoke"), start, danger=True)
+        system, group = set(), Combo()
+        for g in tools.PERMS:
+            group.addItem(t("perm." + g), g)
+        group.currentIndexChanged.connect(lambda: fill())
+        p = win.panel(title, t("perm.help"), [(t("col.name"), 220), ("", 80), (t("col.pkg"), 0)], t("perm.revoke"), go, t("perm.none"), kind=PickPanel)
+        p.top_lay.addWidget(group)
+
+        def done(r):
+            if not p.gone:
+                data.update(r[0])
+                system.update(set(r[0]) - r[1])
+                fill()
+        win.task(lambda: (tools.permissions(s, every=True), core._pm(s, "-3")), done, busy=title)
+
+    def permissions(self, only):
+        """All permissions of one app."""
         win, s, title = self.win, self.win.need(), t("perm.title")
         if not s:
             return
@@ -143,11 +233,10 @@ class AppWindows:
 
         def fill():
             rows = []
-            for pkg in sorted([only] if only else data, key=lambda x: win.app_label(x).lower()):
-                for perm, on in sorted(data.get(pkg, {}).items()):
-                    if group.currentData() in ("all", tools.GROUP_OF[perm]):
-                        rows.append(((pkg, perm), [win.app_label(pkg), perm.rsplit(".", 1)[-1], t("perm.on" if on else "perm.off")],
-                                     None if on else "dim"))
+            for perm, on in sorted(data.get(only, {}).items()):
+                if group.currentData() in ("all", tools.GROUP_OF[perm]):
+                    rows.append(((only, perm), [win.app_label(only), perm.rsplit(".", 1)[-1], t("perm.on" if on else "perm.off")],
+                                 None if on else "dim"))
             p.fill(rows)
 
         def change(rows, grant):
@@ -157,6 +246,8 @@ class AppWindows:
                     ok, out = tools.set_permission(s, pkg, perm, grant)
                     win.result(f"{title} {pkg} {perm.rsplit('.', 1)[-1]}", ok, out)
                     if ok:
+                        if data[pkg][perm] and not grant:
+                            tools.history_add(s, "revoke", pkg, perms=[perm])
                         data[pkg][perm] = grant
                     else:
                         fails.append((pkg, out))
@@ -168,10 +259,10 @@ class AppWindows:
                     fill()
             win.task(work, done, busy=title)
         group = Combo()
-        for g in (["all"] if only else []) + list(tools.PERMS):
+        for g in ["all", *tools.PERMS]:
             group.addItem(t("perm." + g), g)
         group.currentIndexChanged.connect(lambda: fill())
-        p = win.panel(title, win.app_label(only) if only else "", [(t("col.name"), 190), (t("perm.col"), 0), (t("col.state"), 110)],
+        p = win.panel(title, win.app_label(only), [(t("col.name"), 190), (t("perm.col"), 0), (t("col.state"), 110)],
                       t("perm.revoke"), lambda rows: change(rows, False), t("perm.none"), kind=PickPanel)
         p.top_lay.addWidget(group)
         p.grant = win.btn(t("perm.grant"), click=lambda: p.table.ids() and change(p.table.ids(), True))

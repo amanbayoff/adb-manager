@@ -76,7 +76,42 @@ def files():
 def icons():
     ok, out, res = core.app_icons(A, os.path.join(OUT, "icons"))
     assert ok and len(res[0]) > 50 and len(res[1]) > 20, out
-    return f"{len(res[0])} names, {len(res[1])} icons"
+    t0 = time.time()
+    info = core.fresh_info(A, os.path.join(OUT, "info"))
+    me = info["com.android.settings"]
+    assert len(info) > 50 and me["app"] and me["data"] is not None and me["first"] and me["used"] is not None, me
+    assert any(f["used"] for f in info.values()), "no app was ever open?"
+    assert core.read_info(os.path.join(OUT, "icons")).keys() == info.keys()
+    return f"{len(res[0])} names, {len(res[1])} icons, info in {time.time() - t0:.0f}s: {me}"
+
+
+@check
+def app_changes_and_permissions():
+    """What the Apps page notices by itself; a permission taken in one press and given back from the history."""
+    old = core.apps_state(A)
+    assert old and core.apps_state(A)[0] == old[0], old
+    pkg = "com.android.egg" if "com.android.egg" in core._pm(A, "-e") else sorted(core._pm(A, "-e", "-s") - core.CRITICAL)[0]
+    assert core.disable(A, pkg)[0] and core.apps_state(A)[0] != old[0]
+    assert core.enable(A, pkg)[0] and core.apps_state(A)[0] == old[0]
+    if core.helper_ver(A) < core.HELPER_VER:
+        ok, out = core.helper_install(A, force=True)
+        assert ok, out
+    assert core.apps_state(A)[0] != old[0]
+    cam = "android.permission.CAMERA"
+    assert tools.set_permission(A, core.HELPER, cam, True)[0]
+    had = tools.permissions(A, every=True)
+    assert had[core.HELPER][cam] and len(had) > 3, had
+    assert tools.set_permissions(A, core.HELPER, [cam], False) == (True, "", [cam])
+    tools.history_add(A, "revoke", core.HELPER, perms=[cam])
+    assert not tools.permissions(A, every=True)[core.HELPER][cam]
+    ok, out = tools.undo(A, tools.history()[-1])
+    assert ok and tools.permissions(A, every=True)[core.HELPER][cam], out
+    sys_one = next(((p, x) for p, xs in had.items() if p not in core._pm(A, "-3") for x, on in xs.items() if on), None)
+    if sys_one:  # of a system app: what we show must really be possible to take
+        ok, out, _ = tools.set_permissions(A, sys_one[0], [sys_one[1]], False)
+        assert ok, (sys_one, out)
+        tools.set_permissions(A, sys_one[0], [sys_one[1]], True)
+    return sys_one
 
 
 @check
@@ -223,6 +258,8 @@ def contacts_sms_calls():
     end = time.time() + 60  # the messages arrive when the phone gets to it
     while len(phonedata.sms(A)) < 2 and time.time() < end:
         time.sleep(3)
+    while API > 29 and "Row:" not in sh("content query --uri content://call_log/calls --projection _id") and time.time() < end:
+        time.sleep(3)  # the call too
     if len(phonedata.sms(A)) < 2:  # not arrived, or hidden from adb?
         q = "content query --uri content://sms --projection _id:type:address:body"
         print("as shell:", sh(q), sh("content query --uri content://sms/inbox --projection _id"), sh("cmd role get-role-holders android.app.role.SMS"),
@@ -359,11 +396,21 @@ def frames(packets, name):
     return [int(x) for x in out.split(",")]
 
 
+def ui():
+    """What is on the screen, as XML. uiautomator waits for one quiet second; with a clock that ticks each second it may need more tries."""
+    for _ in range(5):
+        out = sh("rm -f /sdcard/adbm_ui.xml; uiautomator dump /sdcard/adbm_ui.xml 2>&1; cat /sdcard/adbm_ui.xml 2>/dev/null; rm -f /sdcard/adbm_ui.xml")
+        if "<hierarchy" in out:
+            return out[out.index("<hierarchy"):]
+    print("uiautomator:", out[:300])
+    return ""
+
+
 def press(text, regex=False):
     """A finger on the button with this text; it may be below the edge of the screen."""
     q = text if regex else re.escape(text)
     for n in range(6):
-        xml = sh("uiautomator dump /sdcard/adbm_ui.xml >/dev/null 2>&1; cat /sdcard/adbm_ui.xml; rm -f /sdcard/adbm_ui.xml")
+        xml = ui()
         m = re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % q, xml, re.I)  # a dialog may write in capitals
         if m:
             x1, y1, x2, y2 = map(int, m.groups())
@@ -373,6 +420,27 @@ def press(text, regex=False):
         sh("input swipe 540 1200 540 700 300" if n < 3 else "input swipe 540 700 540 1200 300")
         time.sleep(1)
     raise AssertionError(f"no button {text}: " + ", ".join(re.findall(r'(?:text|content-desc)="([^"]+)"', xml)))
+
+
+def shade(text):
+    """Press a button of our notification; a folded one is unfolded first, as a finger does."""
+    sh("cmd statusbar expand-notifications")
+    seen = []
+    for _ in range(5):
+        time.sleep(2)
+        xml = ui()
+        at = lambda q: re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % q, xml, re.I)  # noqa: E731, B023
+        m = at(re.escape(text))
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+            return
+        seen.append(re.findall(r'(?:text|content-desc)="([^"]+)"', xml))
+        m = at("(?:Камера передаётся|Камера выключена)")
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            sh(f"input swipe {(x1 + x2) // 2} {(y1 + y2) // 2} {(x1 + x2) // 2} {(y1 + y2) // 2 + 500} 400")
+    raise AssertionError(f"no {text} in the notifications: {seen[0]} ... {seen[-1]}")
 
 
 def phone_buttons(s, sink, note):
@@ -433,9 +501,9 @@ def phone_buttons(s, sink, note):
     sh("cmd statusbar expand-notifications")
     time.sleep(2)
     core.screenshot(A, os.path.join(OUT, "camera-notification.png"))
-    press("Выкл. камеру")
+    shade("Выкл. камеру")
     assert said("on", False)
-    press("Вкл. камеру")
+    shade("Вкл. камеру")
     assert said("on", True)
     sh("cmd statusbar collapse")
     core.key(A, "KEYCODE_HOME")
@@ -517,7 +585,8 @@ def phone_remembers_the_pc():
     link.who = dict(pc="CHECK-PC", usb=False)  # as over Wi-Fi
     s = camera.Stream(camera.first(link, 60), link, sink, dict(cam="back", h=720), lambda k, v: events.append((k, v)))
     try:
-        press("Запомнить")
+        sh("cmd statusbar collapse")  # left open if the check before failed
+    press("Запомнить")
         core.screenshot(A, os.path.join(OUT, "camera-remember.png"))
         assert until(lambda: any(k == "status" and "trust" in v for k, v in events)), events[-3:]
         half, key = camera.agree(next(v["trust"]["half"] for k, v in events if k == "status" and "trust" in v))
@@ -565,7 +634,7 @@ def camera_asks_on_the_phone():
 def phone_apps():
     """The section "Apps" of the helper: the way to usage access, sizes, search, ticks, permissions, Android's settings."""
     s = core.HELPER
-    seen = lambda: sh("uiautomator dump /sdcard/adbm_ui.xml >/dev/null 2>&1; cat /sdcard/adbm_ui.xml; rm -f /sdcard/adbm_ui.xml")  # noqa: E731
+    seen = ui
     front = lambda: sh("dumpsys activity activities | grep -i resumed")  # noqa: E731
     shot = lambda name: core.screenshot(A, os.path.join(OUT, f"apps-{name}.png"))  # noqa: E731
     if core.helper_ver(A) < core.HELPER_VER:

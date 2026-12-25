@@ -168,9 +168,10 @@ GROUP_OF = {"android.permission." + p: g for g, ps in PERMS.items() for p in ps}
 PERM_RE = re.compile(r"^\s*(android\.permission\.[A-Z_0-9]+): granted=(true|false)")
 
 
-def permissions(serial):
-    """{package: {permission: granted}} of the normal (installed by the user) apps, only the groups above."""
-    own = core._pm(serial, "-3")
+def permissions(serial, every=False):
+    """{package: {permission: granted}} of the normal (installed by the user) apps, only the groups above.
+    every: of system apps too, but without what Android does not let anybody take."""
+    own = core._pm(serial, *([] if every else ["-3"]))
     out = _sh(serial, "dumpsys package packages | grep -E 'Package \\[|^ *User [0-9]+:|android\\.permission\\.[A-Z_0-9]+: granted='", 120)
     res, pkg, user = {}, None, "0"
     for line in _lines(out):
@@ -183,6 +184,8 @@ def permissions(serial):
             user = u.group(1)
             continue
         m = PERM_RE.match(line)
+        if every and re.search(r"SYSTEM_FIXED|POLICY_FIXED", line):
+            continue
         if m and pkg in own and user == "0" and m.group(1) in GROUP_OF:
             res.setdefault(pkg, {})[m.group(1)] = m.group(2) == "true"
     return res
@@ -192,6 +195,18 @@ def set_permission(serial, pkg, perm, grant):
     if not (core.PKG_RE.match(pkg) and perm in GROUP_OF):
         return False, t("error")
     return core._act(serial, "shell", "pm", "grant" if grant else "revoke", pkg, perm)
+
+
+def set_permissions(serial, pkg, perms, grant):
+    """Several permissions of one app: (ok, output of the first failure, [changed])."""
+    done, bad = [], ""
+    for p in perms:
+        ok, out = set_permission(serial, pkg, p, grant)
+        if ok:
+            done.append(p)
+        else:
+            bad = bad or out or t("error")
+    return not bad, bad, done
 
 
 def usage_access(serial):
@@ -378,7 +393,7 @@ def report(serial):
 
 # --- action history (undo) and APK copies ---
 HISTORY_MAX = 500
-UNDO = {"disable": "enable", "enable": "disable", "uninstall": "restore", "restore": "hide", "full": "apk", "wizard": "enable"}
+UNDO = {"disable": "enable", "enable": "disable", "uninstall": "restore", "restore": "hide", "full": "apk", "wizard": "enable", "revoke": "grant"}
 
 
 def history_path():
@@ -404,9 +419,15 @@ def history_save(entries):
         core.log(t("save.fail", e=e))
 
 
-def history_add(serial, action, pkg, apk=()):
+def history_add(serial, action, pkg, apk=(), perms=()):
     history_save(history() + [{"time": time.strftime("%Y-%m-%d %H:%M"), "serial": serial, "action": action,
-                               "pkg": pkg, "apk": list(apk)}])
+                               "pkg": pkg, "apk": list(apk), **({"perms": list(perms)} if perms else {})}])
+
+
+def history_perms(e):
+    """Permissions that a "revoke" entry took, in the order Android wants them back."""
+    had = e.get("perms")
+    return [p for p in GROUP_OF if p in had] if isinstance(had, list) else []
 
 
 def apk_copy(serial, pkg):
@@ -421,6 +442,8 @@ def apk_copy(serial, pkg):
 
 
 def can_undo(e):
+    if e["action"] == "revoke":
+        return bool(history_perms(e))
     return e["action"] != "full" or bool(e.get("apk")) and all(os.path.isfile(p) for p in e["apk"])
 
 
@@ -431,6 +454,8 @@ def undo(serial, e):
         return core.install_apk(serial, *e["apk"])
     if kind == "hide":
         return core.hide(serial, pkg)[:2]
+    if kind == "grant":
+        return set_permissions(serial, pkg, history_perms(e), True)[:2]
     return getattr(core, kind)(serial, pkg)
 
 

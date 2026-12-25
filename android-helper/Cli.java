@@ -7,7 +7,8 @@ import java.io.File;
 /**
  * Same result as Dump, run by the adb shell user through app_process: nothing is installed and no window is opened,
  * so a locked screen or the freezing of background apps cannot stop it.
- * CLASSPATH=helper.apk app_process /system/bin io.github.amanbayoff.adbhelper.Cli OUTPUT_DIR
+ * CLASSPATH=helper.apk app_process /system/bin io.github.amanbayoff.adbhelper.Cli OUTPUT_DIR [info]
+ * info: no icons, only index.json (a few seconds)
  */
 public class Cli {
     public static void main(String[] args) {
@@ -19,7 +20,7 @@ public class Cli {
             Class<?> thread = Class.forName("android.app.ActivityThread");
             Object main = thread.getMethod("systemMain").invoke(null);
             Context c = (Context) thread.getMethod("getSystemContext").invoke(main);
-            Dump.dump(c, dir);
+            Dump.dump(c, dir, args.length < 2 || !args[1].equals("info"));
             System.out.println("ADBM_OK");
         } catch (Throwable e) {
             System.out.println("ADBM_FAIL " + e + (e.getCause() == null ? "" : " / " + e.getCause()));

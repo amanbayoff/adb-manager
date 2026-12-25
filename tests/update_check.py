@@ -30,7 +30,8 @@ def stays_open(exe, settings):
     p = subprocess.Popen([exe], cwd=folder)
     time.sleep(12)
     assert p.poll() is None, f"closed by itself: {p.returncode}"
-    subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], check=True)
+    subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)])  # its code is an error when an adb child ends by itself meanwhile
+    p.wait(timeout=15)  # the program itself must be gone
     time.sleep(2)
     with open(os.path.join(folder, "adb-manager.log"), encoding="utf-8", errors="replace") as f:
         log = f.read()

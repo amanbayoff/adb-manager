@@ -618,6 +618,110 @@ def test_wizard(apps, adb, monkeypatch):
     assert i18n.t("deb.back") in w.dialog.text
 
 
+def facts(**k):
+    return dict(dict(app=100_000_000, data=50_000_000, cache=20_000_000, first=1_700_000_000, updated=1_700_000_000, used=1_700_000_000, source=""), **k)
+
+
+def test_app_facts_and_order(apps, qapp, tmp_path):
+    w, p = apps, apps.pages["apps"]
+    names = lambda: shown_apps(p)[:3]  # noqa: E731
+    w.facts["A"] = {"com.app.one": facts(), "com.app.two": facts(app=900_000_000, cache=1, used=0, source="com.android.vending"),
+                    "com.maker.ads": facts(app=None, data=None, cache=None, used=None)}
+    for order, want in (("size", ["com.app.two", "com.app.one"]), ("cache", ["com.app.one", "com.app.two"]), ("used", ["com.app.two", "com.app.one"])):
+        p.order.setCurrentIndex(p.order.findData(order))
+        assert names()[:2] == want, order
+    assert saved(tmp_path)["app_sort"] == "used"
+    p.show_app("com.app.two")
+    text = "\n".join(texts(w))
+    assert "Google Play" in text and i18n.t("info.used", d=i18n.t("info.never")) in text and ("14.11.2023" in text or "15.11.2023" in text)
+    p.show_app("com.maker.ads")
+    assert wait(lambda: i18n.t("info.source", d=i18n.t("info.factory")) in "\n".join(texts(w)), 1000)
+    assert not w.grab().isNull()
+
+
+def test_list_follows_the_phone(apps, monkeypatch):
+    w, p = apps, apps.pages["apps"]
+    state, icons = ["package:a.b", set()], []
+    monkeypatch.setattr(core, "apps_state", lambda s: tuple(state))
+    monkeypatch.setattr(w, "load_icons", lambda s, force=False: icons.append(force))
+
+    def look():
+        p.looked = -100
+        p.watch()
+        assert wait(lambda: not p.looking, 2000)
+        idle(w)
+    n = len(w.kinds)
+    look()
+    look()
+    assert len(w.kinds) == n and p.strip.isHidden()
+    state[0] = "package:a.b\npackage:c.d"
+    look()
+    assert wait(lambda: len(w.kinds) == n + 1, 2000) and icons == [True]  # installed: its name and icon are asked too
+    state[0] = "package:a.b"
+    look()
+    assert wait(lambda: len(w.kinds) == n + 2, 2000) and icons == [True]
+    state[1] = {"com.app.two", "com.maker.ads"}
+    look()
+    assert p.strip.isVisible() and i18n.t("marked.text", n=2) in texts(w) and not p.marks
+    p.show_ticked()
+    idle(w)
+    assert p.kind == "all" and p.marks == {"com.app.two", "com.maker.ads"}  # only ticked; deleting is asked as always
+    p.hide_ticked()
+    look()
+    assert p.strip.isHidden()
+
+
+def test_unused_by_real_time(apps, adb, monkeypatch):
+    import time
+    w, p, day = apps, apps.pages["apps"], 86400
+    now = time.time()
+    monkeypatch.setattr(core, "fresh_info", lambda s, d: {"com.app.one": facts(used=now - 50 * day), "com.app.two": facts(used=0),
+                                                          "com.not.mine": facts(used=0)})
+    monkeypatch.setattr(core, "packages", lambda s, k: [dict(name=n, system=False, disabled=False, removed=False) for n in ("com.app.one", "com.app.two")])
+    p.unused()
+    idle(w)
+    o = w.overlay
+    rows = lambda: [o.table.id(i) for i in o.table.rows()]  # noqa: E731
+    assert rows() == ["com.app.two"] and not o.table.ids()
+    o.tabs.pick(1)
+    assert rows() == ["com.app.two", "com.app.one"]
+
+
+def test_take_a_permission_from_all(apps, monkeypatch):
+    w, p = apps, apps.pages["apps"]
+    cam, fine, back = ("android.permission." + x for x in ("CAMERA", "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION"))
+    monkeypatch.setattr(window.tools, "permissions", lambda s, every: {
+        "com.app.one": {cam: True}, "com.app.two": {cam: False, fine: True, back: True}, "com.maker.ads": {cam: True}})
+    monkeypatch.setattr(core, "_pm", lambda s, *a: {"com.app.one", "com.app.two"})
+    sent = []
+    monkeypatch.setattr(window.tools, "set_permission", lambda *a: sent.append(a) or (True, ""))
+    p.holders()
+    idle(w)
+    o = w.overlay
+    rows = lambda: [o.table.id(i) for i in o.table.rows()]  # noqa: E731
+    assert rows() == ["com.app.one", "com.maker.ads"] and o.table.ids() == ["com.app.one"]  # the system one is not ticked
+    o.table.check(["com.app.one", "com.maker.ads"])
+    QTest.mouseClick(o.go, Qt.MouseButton.LeftButton)
+    assert not sent and "com.maker.ads" in w.dialog.text
+    press(w, 0)
+    o.table.check(["com.app.one"])
+    QTest.mouseClick(o.go, Qt.MouseButton.LeftButton)
+    idle(w)
+    assert sent == [("A", "com.app.one", cam, False)] and rows() == ["com.maker.ads"]
+    press(w)
+    combo = o.top_lay.itemAt(0).widget()
+    combo.setCurrentIndex(combo.findData("location"))
+    QTest.mouseClick(o.go, Qt.MouseButton.LeftButton)
+    idle(w)
+    assert [a[2] for a in sent[1:]] == [fine, back]
+    press(w)
+    assert [(e["action"], e["perms"]) for e in window.tools.history()] == [("revoke", [cam]), ("revoke", [fine, back])]
+    o.dismiss()
+    w.show_page("journal")
+    w.pages["journal"].history()
+    assert i18n.t("hist.revoke", what=i18n.t("perm.location")) in [i.text(2) for i in w.overlay.table.rows()]
+
+
 def test_usage_access_is_asked_once(apps, monkeypatch, tmp_path):
     w, state, given = apps, [None], []
     monkeypatch.setattr(window.tools, "usage_access", lambda s: state[0])
@@ -668,6 +772,7 @@ def test_suspects_unused_and_permissions(apps, adb, monkeypatch):
     monkeypatch.setattr(window.tools, "permissions", lambda s: {"com.app.one": {cam: True, mic: False}, "com.app.two": {cam: False}})
     sent = []
     monkeypatch.setattr(window.tools, "set_permission", lambda *a: sent.append(a) or (True, ""))
+    monkeypatch.setattr(window.tools, "history_add", lambda s, a, x, **k: sent.append((a, x, k["perms"])))
     p.permissions("com.app.one")
     idle(w)
     o = w.overlay
@@ -675,7 +780,7 @@ def test_suspects_unused_and_permissions(apps, adb, monkeypatch):
     o.table.check([("com.app.one", cam)])
     QTest.mouseClick(o.go, Qt.MouseButton.LeftButton)
     idle(w)
-    assert sent == [("A", "com.app.one", cam, False)] and i18n.t("perm.on") not in [i.text(3) for i in o.table.rows()]
+    assert sent == [("A", "com.app.one", cam, False), ("revoke", "com.app.one", [cam])] and i18n.t("perm.on") not in [i.text(3) for i in o.table.rows()]
 
 
 def test_presets(apps, adb, monkeypatch, tmp_path):
