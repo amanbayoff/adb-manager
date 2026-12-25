@@ -9,7 +9,9 @@ import traceback
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 import adbcore as core  # noqa: E402
 import debloat  # noqa: E402
+import phonedata  # noqa: E402
 import tools  # noqa: E402
+import transfer  # noqa: E402
 
 A, B = "emulator-5554", "emulator-5556"
 OUT = os.path.abspath("shots")
@@ -137,6 +139,72 @@ def mirror():
     code = p.poll()
     p.kill()
     assert code is None, code
+
+
+def person(name, phone, mail=""):
+    """A contact, the way the shell can add one."""
+    sh("content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:")
+    rid = max(int(r["_id"]) for r in phonedata.query(A, "content://com.android.contacts/raw_contacts", ("_id",)))
+    for mime, v, kind in (("name", name, ""), ("phone_v2", phone, "2"), ("email_v2", mail, "1")):
+        if v:
+            sh(f"content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:{rid} "
+               f"--bind mimetype:s:{phonedata.MIME}{mime} --bind data1:s:'{v}'" + (f" --bind data2:i:{kind}" if kind else ""))
+
+
+@check
+def contacts_sms_calls():
+    person("Ali Valiyev, usta", "+998901234567", "ali@example.com")
+    person("Мадина 😀", "87010001122")
+    for text in ("Salom, body=1", "Кечир 😀; Row: 1 _id=5"):
+        subprocess.run([core.ADB, "-s", A, "emu", "sms", "send", "+998901234567", text], check=True)
+    subprocess.run([core.ADB, "-s", A, "emu", "gsm", "call", "87010001122"], check=True)
+    time.sleep(4)
+    subprocess.run([core.ADB, "-s", A, "emu", "gsm", "cancel", "87010001122"], check=True)
+    time.sleep(6)
+    d = os.path.join(OUT, "data")
+    got, fails = phonedata.save(A, d, phonedata.KINDS)
+    print({f: open(os.path.join(d, f), encoding="utf-8").read()[:900] for f in sorted(os.listdir(d))})
+    assert got["contacts"] == 2 and got["sms"] == 2 and got["calls"] >= 1, (got, fails)
+    text = open(os.path.join(d, "contacts.vcf"), encoding="utf-8").read()
+    assert "FN:Ali Valiyev\\, usta" in text and "TEL;TYPE=CELL:+998901234567" in text and "😀" in text
+
+
+@check
+def contacts_import():
+    ok, out = phonedata.import_contacts(B, os.path.join(OUT, "data", "contacts.vcf"))
+    time.sleep(8)
+    core.screenshot(B, os.path.join(OUT, "import.png"))
+    focus = sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", B)
+    assert ok and "contacts" in focus.lower() or "vcard" in focus.lower(), (out, focus)
+    return out, focus
+
+
+@check
+def move_phone():
+    p = os.path.join(OUT, "x.bin")
+    for name, n in (("a 1.jpg", 1000), ("b's.jpg", 2_000_000), ("что?.jpg", 3000), ("same.jpg", 10)):
+        with open(p, "wb") as f:
+            f.write(os.urandom(n))
+        core.run(["-s", A, "shell", "mkdir -p /sdcard/DCIM/Camera"])
+        ok, out = core.run(["-s", A, "push", p, "/sdcard/DCIM/Camera/" + name.replace("?", "_")])
+        assert ok, out
+    sh("echo hello > '/sdcard/Download/x y.txt'")
+    core.run(["-s", B, "shell", "mkdir -p /sdcard/DCIM/Camera; echo other > /sdcard/DCIM/Camera/same.jpg"])
+    apk = core.helper_apk()
+    kinds = ("apps", "photos", "docs", "music")
+    plan = transfer.plan(A, B, kinds)
+    assert ("/sdcard/DCIM/Camera/same.jpg", "/sdcard/DCIM/Camera/same (2).jpg", 10) in plan["photos"], plan
+    fails = transfer.move_files(A, B, plan["photos"] + plan["docs"])
+    assert not fails, fails
+    again = transfer.plan(A, B, kinds)
+    left = [x for x in again["photos"] if "same" not in x[0]] + again["docs"]
+    assert not left, left
+    # an app: the helper itself, under the hood of move_apps (plan() leaves it out)
+    ok, out = core.install_apk(A, apk)
+    assert ok, out
+    assert transfer.move_apps(A, B, [core.HELPER]) == [] and core.HELPER in core._pm(B, "-3")
+    seen = phonedata.query(B, "content://media/external/images/media", ("_id", "_data"))
+    return {k: len(plan[k]) for k in kinds}, "gallery sees", [r["_data"].rsplit("/", 1)[-1] for r in seen], plan["size"], plan["free"]
 
 
 @check
