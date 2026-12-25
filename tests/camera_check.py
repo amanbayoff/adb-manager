@@ -207,9 +207,12 @@ def mic():
             raw = f.read()
         x = struct.unpack(f"<{len(raw) // 2}h", raw)[24000:]
         rms = math.sqrt(sum(v * v for v in x) / max(1, len(x)))
-        hz = sum(a < 0 <= b for a, b in zip(x, x[1:])) * 48000 / max(1, len(x))
-        jumps = [i for i, (a, b) in enumerate(zip(x, x[1:])) if abs(a - b) > 1500]  # the tone itself: at most 700
-        check("the tone comes out of CABLE Output", rms > 3000 and abs(hz - 440) < 15, f"rms {rms:.0f}, {hz:.0f} Hz, jumps {len(jumps)} {jumps[:12]}")
+        ups = [i for i, (a, b) in enumerate(zip(x, x[1:])) if a < 0 <= b]
+        periods = sorted(b - a for a, b in zip(ups, ups[1:]))
+        hz = 48000 / periods[len(periods) // 2] if periods else 0  # the median: noise in a gap does not count as pitch
+        quiet = sum(max(map(abs, x[i:i + 96])) < 500 for i in range(0, len(x) - 96, 96)) * 2  # ms, in steps of 2 ms
+        check("the tone comes out of CABLE Output", rms > 3000 and abs(hz - 440) < 15, f"rms {rms:.0f}, {hz:.0f} Hz")
+        check("the sound has no gaps", quiet <= 20, f"{quiet} ms silent of {len(x) // 48} ms")  # a shared CI machine may stall once
         h.close()
 
 

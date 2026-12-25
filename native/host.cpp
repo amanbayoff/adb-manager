@@ -22,6 +22,7 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <mmsystem.h>
+#include <avrt.h>
 #include <algorithm>
 #include <cstdio>
 #include <memory>
@@ -453,6 +454,12 @@ static std::mutex g_snd_lock;
 static std::vector<INT16> g_snd;  // 48 kHz mono, waiting to be played
 static const size_t MS = 48;
 
+/** Windows runs this thread in time also when the computer is busy: no gaps in the sound. */
+static void sound_priority() {
+    DWORD task = 0;
+    AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
+}
+
 static HRESULT play_until_error(bool &told) {
     Ptr<IMMDevice> d;
     W name;
@@ -493,6 +500,7 @@ static HRESULT play_until_error(bool &told) {
 
 static void sound_loop() {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    sound_priority();
     bool told = false;
     for (;; Sleep(3000)) {  // VB-CABLE appears after its installation without a restart of the program
         HRESULT hr = play_until_error(told);
@@ -888,6 +896,7 @@ static int probe(int count, const W &file, UINT32 want_w, bool list) {
 }
 
 static int listen_mic(int ms, const W &file) {
+    sound_priority();
     Ptr<IMMDevice> d;
     W name;
     HRESULT hr = cable(eCapture, &d, &name);
