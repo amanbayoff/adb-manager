@@ -1,6 +1,6 @@
 # Holat
 
-Versiya 2.2.0 RELIZ QILINDI (2026-12-25, teg `v2.2.0`, branch `claude/gallant-brown-f0u474`): CI yashil, 5 ta fayl yuklandi, 2.1.0 yangilovchisi haqiqiy havoladan yukladi (2.4 MB, SHA-256 mos). `main`ga qo'shilmagan. Tarix: `CHANGELOG.md`.
+Versiya 2.2.0 RELIZ QILINDI (2026-12-25, teg `v2.2.0`, branch `claude/gallant-brown-f0u474`): CI yashil, 5 ta fayl yuklandi, 2.1.0 yangilovchisi haqiqiy havoladan yukladi (2.4 MB, SHA-256 mos). `main`ga qo'shildi. Tarix: `CHANGELOG.md`.
 
 ## 2.0.0 rejasi (oddiy odamlar uchun, bitta to'liq reliz, beta yo'q; UI: PySide6, Fluent)
 1. [x] **Maket:** `docs/design/maket-2.0/` (Обзор, menyu, tasdiq, Приложения, Перенос телефона; och/qorong'i). Tasdiqlandi.
@@ -56,7 +56,7 @@ Versiya 2.2.0 RELIZ QILINDI (2026-12-25, teg `v2.2.0`, branch `claude/gallant-br
 3. [x] **Tuzatish:** A (`core.hide`), B (`scrcpy_uhid`), C (`core.input_blocked`), D (`tools.wifi_look`, `find_known`) qilindi. E (`shortcut.py`) ham qilindi; F (mikrofon) yo'q: kompyuterga drayver kerak. `device.yml`ga Android 17 (37.2) va scrcpy 5.2 qo'shildi.
    - Tekshirilmagan: haqiqiy Xiaomi/HyperOS, haqiqiy Wi-Fi'da qayta ulanish, kirillcha yozish.
 
-## Kamera va mikrofon (2.2.0, `main`ga qo'shilmagan)
+## Kamera va mikrofon (2.2.0, `main`da)
 1. [x] **Windows qismi:** `native/` (virtual kamera, VB-CABLE jim o'rnatish/o'chirish). Windows Server 2025 x64 va Windows 11 ARM CI'da o'tdi.
 2. [x] **Telefon qismi:** yordamchi v4 (`CamService`, `Cam`, `Video`). Emulyator: Android 14 va 17 da oqim, Android 10 da «eski» xabari.
 3. [x] **Mantiq va sahifa:** `camera.py`, `qtui/camera.py`, ru/uz matnlar.
@@ -66,9 +66,35 @@ Versiya 2.2.0 RELIZ QILINDI (2026-12-25, teg `v2.2.0`, branch `claude/gallant-br
 - Qarorlar: faqat Windows 11; Wi‑Fi IP + kod bilan, video shifrlanmaydi; VB-CABLE muallifdan so'ralmay qo'shilgan (readme va sayt shartlari bir-biriga zid); foydalanuvchining o'z VB-CABLE'i o'chirilmaydi.
 - Tekshirilmagan: haqiqiy telefon, telefon → Windows to'liq zanjiri bitta joyda, haqiqiy Wi‑Fi, chiroq, UAC oynasi, Zoom/Teams/Telegram, Smart App Control, qayta yoqishdan keyingi holat.
 
+## 2.3.0 rejasi: ADB Helper yangi ko'rinishi va ilovalar qismi (branch `claude/gallant-brown-f0u474`)
+Hammasi foydalanuvchi bilan savol-javobda kelishilgan, qayta so'ralmasin. Bitta relizda chiqadi. Foydalanuvchi «Boshla» dedi, keyin limit sabab yangi sessiyaga ko'chdi: kod hali yozilmagan. 2.2.0 kamerasi uning haqiqiy telefonida ishladi.
+
+1. [ ] **«Ilovalar» maketi:** `kamera.html` uslubida (quyida) ro'yxat, filtrlar, belgilash, ruxsatlar ekranlari. Suratini ko'rsatib, TASDIQ KUTILADI, keyin kod.
+2. [ ] **Yangi dizayn va ikki bo'lim:** `docs/design/adb-helper/kamera.html` (ranglar, o'lchamlar, A–E holatlar ichida). Pastda ikki tugma: «Kamera» va «Ilovalar»; ilova Kamera'dan ochiladi. Dizayndan farqlar (tasdiqlangan):
+   - Kutish holatida tugma «To'xtatish» (xizmat allaqachon ishlayapti); to'xtatilganda IP va kod ko'rinmaydi; ruxsat xatosida katta «Ruxsat berish» tugmasi.
+   - Chiroq va Ko'zgu yonma-yon; eng kichik yozuv 12 sp; «o'chirse» emas «o'chirsa»; bir tarmoq haqidagi yozuv faqat Wi-Fi uchun.
+   - Yorug'/qorong'i mavzu telefonga qarab. Til hozirgidek telefonga qarab (uz, aks holda ru). Kutubxonasiz, oddiy Android Views, nomli klasslar (anonim klass d8'ni yiqitadi).
+3. [ ] **Kamera qo'shimchalari:**
+   - Bildirishnomada kamera va mikrofonni yoqish/o'chirish.
+   - Ishonchli kompyuter: birinchi to'g'ri koddan keyin telefon «eslab qolaymi?» deydi, keyin kodsiz; muddatsiz, telefonda ro'yxat va «Unutish». ADB Helper ishlab turmasa ulanib bo'lmaydi.
+   - Holat kartasida kompyuter nomi, USB yoki Wi-Fi, uzatish vaqti.
+   - Tezkor sozlamalar tugmasi (Quick Settings): faqat Kamera oynasini ochadi.
+   - Zoom, yorug'lik, fokusni qotirish: yig'iladigan «Tasvir sozlamalari» kartasida, ADB Manager'da ham; ikki tomon mos (`set`, `CONTRACT.md`).
+4. [ ] **Ilovalar, telefonda:** ikonkali ro'yxat, qidiruv, hajm, oxirgi ishlatilgan vaqt; bosilsa Android sozlamasi ochiladi.
+   - Boshida faqat foydalanuvchi o'rnatganlari; tizim ilovalari alohida filtrda, muhimlari ogohlantirish bilan.
+   - Ishlatilmayotganlar: 1, 3 yoki 6 oy (boshida 3).
+   - Belgilash: telefonda faqat belgilanadi; o'chirish yoki muzlatish ADB Manager'da tanlanadi va tasdiqlanadi.
+   - Ruxsatlar nazorati: kamera, mikrofon, joylashuv, SMS ruxsatini olgan ilovalar; bosilsa Android sozlamasi ochiladi.
+   - «Foydalanish ma'lumotlari» ruxsatini kompyuter bir marta so'rab, ADB orqali beradi; bo'lmasa telefon yo'l ko'rsatadi (emulyatorda tekshirilsin).
+5. [ ] **Ilovalar, kompyuterda:** hajm, kesh, o'rnatilgan sana, manba, oxirgi ishlatilgan vaqt va saralash; ishlatilmayotganlar; tiniq ikonkalar (hozir 48 px, `Dump.SIZE`); telefonda ilova o'zgarsa, ro'yxat o'zi yangilanadi; telefonda belgilanganlar.
+   - Ruxsatni bir bosishda olish: ruxsat turi tanlanadi, olgan ilovalar belgilangan holda chiqadi (tizim ilovalari belgilanmagan), keraksiz belgi olinadi, bitta tugma; qaytarish Jurnalda.
+6. [ ] **Sinov:** testlar, emulyator (telefondagi tugmalar bosib), Windows yig'ilishi. `HELPER_VER` 4 → 5.
+7. [ ] **Relizdan oldin:** doimiy imzo kaliti (hozir har yig'ilishda yangi, ilova o'chirilib qayta o'rnatiladi). Foydalanuvchi GitHub Secrets'ga o'zi qo'shadi, qadamma-qadam ko'rsatiladi, kalit chatga yozilmaydi. Reliz tegini sessiya qo'ya olmaydi (403): relizni foydalanuvchi GitHub'da yaratadi, **Target**: ish branchi.
+- Qo'shilmaydi (kelishilgan): telefonda jonli ko'rinish, qizish ogohlantirishi, fayl yuborish, chat, akkaunt.
+
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: 2.3.0 (ADB Helper dizayni va ilovalar qismi) savol-javobda kelishildi, reja va dizayn fayli saqlandi. Holat: 0/7. Keyingi: «Ilovalar» maketini chizib, tasdiqlatish.
 - Qilindi: 2.2.0 reliz chiqdi, fayllar va 2.1.0 dan yangilanish yuklanishi tekshirildi. Holat: 3/3. Keyingi: haqiqiy telefonda sinash; so'ralsa `main`ga qo'shish.
 - Qilindi: kamerani telefondan boshqarish (ADB Helper), ikki tomon mos; 349 test o'tdi. Holat: 6/6. Keyingi: haqiqiy telefonda sinash, reliz faqat so'ralsa.
 - Qilindi: telefon kamera va mikrofon o'rnida; testlar, 4 emulyator, Windows x64 va ARM, yig'ilgan dastur CI'da o'tdi. Holat: 5/5. Keyingi: haqiqiy telefonda sinash, reliz faqat so'ralsa.
 - Qilindi: 2.1.0 reliz chiqdi, 5 ta fayl, nazorat summalari va 2.0.0 dan yangilanish yuklanishi (1.2 MB) tekshirildi. Holat: 3/3. Keyingi: haqiqiy telefonda sinash, so'ralsa `main`ga qo'shish.
-- Qilindi: 2.1.0 to'liq sinaldi: Windows CI (komponentlar, yorliq, 2.0.0 va 1.10.0 dan yangilanish, o'rnatgich), Android 10, 14, 17 emulyatorlari 19/19. Tekshirilmagan: haqiqiy telefon, Xiaomi, Wi-Fi, kirillcha yozish. Bir marta (Android 17) ilova oynasi qayta ochilganda bo'sh qoldi, 32 urinishda qaytarilmadi. Holat: reliz qoldi: sessiyaga ruxsat yo'q (403), foydalanuvchi `v2.1.0` relizini shu branch'dan yaratadi. Keyingi: reliz fayllari va yangilanish yuklanishini tekshirish, so'ralsa `main`ga qo'shish.
