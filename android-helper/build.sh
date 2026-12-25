@@ -24,5 +24,5 @@ if [ -z "$KS" ]; then
     -validity 10000 -dname CN=adb-helper -noprompt
 fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --out out/adb-helper.apk out/aligned.apk
-"$BT/apksigner" verify out/adb-helper.apk
+"$BT/apksigner" verify --print-certs out/adb-helper.apk | grep -i "SHA-256 digest" | head -1  # which key
 echo "built: $(pwd)/out/adb-helper.apk"

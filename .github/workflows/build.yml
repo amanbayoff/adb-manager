@@ -20,7 +20,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" > /dev/null
-      - run: android-helper/build.sh
+      - name: Helper, signed with the permanent key (secrets HELPER_KEYSTORE_B64 and HELPER_KEYSTORE_PASS)
+        env:
+          KEY: ${{ secrets.HELPER_KEYSTORE_B64 }}
+          HELPER_KEYSTORE_PASS: ${{ secrets.HELPER_KEYSTORE_PASS }}
+          TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+        run: |
+          if [ -n "$KEY" ]; then
+            printf %s "$KEY" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/helper.p12"
+            export HELPER_KEYSTORE="$RUNNER_TEMP/helper.p12"
+          elif [ -n "$TAG" ]; then
+            echo "::error::No permanent key in the secrets: a release must not be signed with a one-time key"; exit 1
+          else
+            echo "::warning::One-time key: the helper of the next build will not install over this one"; unset HELPER_KEYSTORE_PASS
+          fi
+          android-helper/build.sh
+          rm -f "$RUNNER_TEMP/helper.p12"
       - uses: actions/upload-artifact@v4
         with:
           name: adb-helper
