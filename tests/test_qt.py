@@ -1558,6 +1558,19 @@ def test_camera_buttons_of_the_phone_are_seen_here(cam, tmp_path):
     assert c.on and p.pause.isHidden() and c.host.setups[-1][2] == i18n.t("cam.off")  # the next start shows the picture
 
 
+@pytest.mark.parametrize("lang", ["ru", "uz"])
+def test_camera_page_fits_a_narrow_window(cam, lang):
+    w = cam(lang=lang)
+    w.resize(w.minimumWidth(), 700)
+    p = w.pages["camera"]
+    w.cam.phase, w.cam.video = "live", dict(w=1920, h=1080, has_torch=True)
+    for on in (True, False):  # every button of the running camera is there
+        w.cam.on = on
+        w.cam.paint()
+        QTest.qWait(50)
+        assert p.area.widget().minimumSizeHint().width() <= p.area.viewport().width()
+
+
 def test_camera_preview_only_while_the_page_is_open(cam):
     w = cam()
     assert w.cam.host.setups[-1][1] is True

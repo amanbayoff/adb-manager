@@ -320,7 +320,7 @@ class CameraPage(Page):
         self.usb = win.btn(t("cam.usb"), "usb", "acc", cam.start_adb)
         self.pause = button(t("cam.pause"), "video", click=cam.pause)
         self.halt = button(t("cam.stop"), "stop", click=cam.stop)
-        add(s, self.state, label(t("cam.choose"), "dim", wrap=True), flow_row(self.usb, self.halt, self.pause), None)
+        add(s, self.state, label(t("cam.choose"), "dim", wrap=True), flow_row(self.usb, self.halt), flow_row(self.pause), None)
         add(h, self.view, side)
         h.setStretch(1, 1)
         v.addWidget(f)
@@ -353,7 +353,8 @@ class CameraPage(Page):
         f, w = box(name="card", m=(20, 16, 20, 16), gap=8)
         add(w, label(t("cam.drivers"), "b"), self.drivers, flow_row(self.install, self.remove), cable_note())
         add(v, 6, f, None)
-        self.lay.addWidget(scroll(inner), 1)
+        self.area = scroll(inner)
+        self.lay.addWidget(self.area, 1)
         self.paint()
 
     def combo(self, key, items, name):
