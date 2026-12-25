@@ -111,6 +111,13 @@ def test_permissions_of_system_apps_too(fake):
     assert tools.permissions("S", every=True) == {"sys.app": {"android.permission.RECORD_AUDIO": True}}  # a fixed one cannot be taken
 
 
+def test_a_cut_list_of_permissions_is_read_again(fake):
+    full = "  Package [a.b] (1):\n    User 0: x\n      android.permission.CAMERA: granted=true\n"
+    answers = ["", full]
+    fake[1].extend([("pm list packages", (True, "package:a.b\n")), ("dumpsys package packages", lambda a: (True, answers.pop(0)))])
+    assert tools.permissions("S") == {"a.b": {"android.permission.CAMERA": True}} and not answers
+
+
 def test_taken_permission_comes_back_from_the_history(fake):
     calls, rules = fake
     fine, back = "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_BACKGROUND_LOCATION"

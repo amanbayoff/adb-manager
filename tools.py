@@ -172,7 +172,10 @@ def permissions(serial, every=False):
     """{package: {permission: granted}} of the normal (installed by the user) apps, only the groups above.
     every: of system apps too, but without what Android does not let anybody take."""
     own = core._pm(serial, *([] if every else ["-3"]))
-    out = _sh(serial, "dumpsys package packages | grep -E 'Package \\[|^ *User [0-9]+:|android\\.permission\\.[A-Z_0-9]+: granted='", 120)
+    for _ in range(3):  # seen once on Android 17: a dump without some of the apps
+        out = _sh(serial, "dumpsys package packages | grep -E 'Package \\[|^ *User [0-9]+:|android\\.permission\\.[A-Z_0-9]+: granted='", 120)
+        if own <= set(re.findall(r"Package \[([^\]]+)\]", out)):
+            break
     res, pkg, user = {}, None, "0"
     for line in _lines(out):
         m = re.search(r"Package \[([^\]]+)\]", line)

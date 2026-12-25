@@ -103,7 +103,11 @@ def app_changes_and_permissions():
     assert had[core.HELPER][cam] and len(had) > 3, had
     assert tools.set_permissions(A, core.HELPER, [cam], False) == (True, "", [cam])
     tools.history_add(A, "revoke", core.HELPER, perms=[cam])
-    assert not tools.permissions(A, every=True)[core.HELPER][cam]
+    for _ in range(5):  # once the helper was missing here
+        now = tools.permissions(A, every=True)
+        if core.HELPER not in now:
+            print("missing:", len(now), "of", len(had), sh(f"dumpsys package {core.HELPER} | grep -E 'Package \\[|User|granted='"))
+        assert not now[core.HELPER][cam]
     ok, out = tools.undo(A, tools.history()[-1])
     assert ok and tools.permissions(A, every=True)[core.HELPER][cam], out
     sys_one = next(((p, x) for p, xs in had.items() if p not in core._pm(A, "-3") for x, on in xs.items() if on), None)
