@@ -58,7 +58,7 @@ def load():
 def update():
     """Download the list if there is none or it is a week old. True: a list is there (perhaps an old one)."""
     try:
-        fresh = 0 <= time.time() - os.path.getmtime(path()) < MAX_AGE
+        fresh = -60 < time.time() - os.path.getmtime(path()) < MAX_AGE  # the clock of Windows may be a little behind a new file
     except OSError:
         fresh = False
     if not (fresh and load()):
