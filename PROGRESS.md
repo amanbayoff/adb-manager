@@ -56,9 +56,19 @@ Versiya 2.0.0 RELIZ QILINDI (2026-12-25, teg `v2.0.0`): CI yashil, fayllar yukla
 3. [x] **Tuzatish:** A (`core.hide`), B (`scrcpy_uhid`), C (`core.input_blocked`), D (`tools.wifi_look`, `find_known`) qilindi. E (`shortcut.py`) ham qilindi; F (mikrofon) yo'q: kompyuterga drayver kerak. `device.yml`ga Android 17 (37.2) va scrcpy 5.2 qo'shildi.
    - Tekshirilmagan: haqiqiy Xiaomi/HyperOS, haqiqiy Wi-Fi'da qayta ulanish, kirillcha yozish.
 
+## Kamera va mikrofon (branch `claude/gallant-brown-f0u474`, relizsiz, `main`ga qo'shilmagan)
+1. [x] **Windows qismi:** `native/` (virtual kamera, VB-CABLE jim o'rnatish/o'chirish). Windows Server 2025 x64 va Windows 11 ARM CI'da o'tdi.
+2. [x] **Telefon qismi:** yordamchi v4 (`CamService`, `Cam`, `Video`). Emulyator: Android 14 va 17 da oqim, Android 10 da «eski» xabari.
+3. [x] **Mantiq va sahifa:** `camera.py`, `qtui/camera.py`, ru/uz matnlar.
+4. [x] **Yig'ish:** exe, zip, o'rnatgich; dastur o'chirilganda drayverlar ham o'chadi (`tests/camera_packed_check.py`).
+5. [x] **Sinov va hujjatlar.**
+- Qarorlar: faqat Windows 11; Wi‑Fi IP + kod bilan, video shifrlanmaydi; VB-CABLE muallifdan so'ralmay qo'shilgan (readme va sayt shartlari bir-biriga zid); foydalanuvchining o'z VB-CABLE'i o'chirilmaydi.
+- Tekshirilmagan: haqiqiy telefon, telefon → Windows to'liq zanjiri bitta joyda, haqiqiy Wi‑Fi, chiroq, UAC oynasi, Zoom/Teams/Telegram, Smart App Control, qayta yoqishdan keyingi holat.
+- Relizda: `VERSION`, `WHATS_NEW`, `CHANGELOG.md`ga kamera yozilsin.
+
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: telefon kamera va mikrofon o'rnida; testlar, 4 emulyator, Windows x64 va ARM, yig'ilgan dastur CI'da o'tdi. Holat: 5/5. Keyingi: haqiqiy telefonda sinash, reliz faqat so'ralsa.
 - Qilindi: 2.1.0 reliz chiqdi, 5 ta fayl, nazorat summalari va 2.0.0 dan yangilanish yuklanishi (1.2 MB) tekshirildi. Holat: 3/3. Keyingi: haqiqiy telefonda sinash, so'ralsa `main`ga qo'shish.
 - Qilindi: 2.1.0 to'liq sinaldi: Windows CI (komponentlar, yorliq, 2.0.0 va 1.10.0 dan yangilanish, o'rnatgich), Android 10, 14, 17 emulyatorlari 19/19. Tekshirilmagan: haqiqiy telefon, Xiaomi, Wi-Fi, kirillcha yozish. Bir marta (Android 17) ilova oynasi qayta ochilganda bo'sh qoldi, 32 urinishda qaytarilmadi. Holat: reliz qoldi: sessiyaga ruxsat yo'q (403), foydalanuvchi `v2.1.0` relizini shu branch'dan yaratadi. Keyingi: reliz fayllari va yangilanish yuklanishini tekshirish, so'ralsa `main`ga qo'shish.
 - Qilindi: 3-bosqich, A–D tuzatishlari. Holat: 3/3. Keyingi: emulyator natijasi, keyin reliz haqida so'rash.
 - Qilindi: raqobatchilar tahlili. Holat: 2/3. Keyingi: foydalanuvchi A–F dan tanlaydi, 3-bosqich.
-- Qilindi: komponentlarni yangilash oynasi, 306 test o'tdi. Holat: 1/3. Keyingi: 2-bosqich — raqobatchilar tahlili.
