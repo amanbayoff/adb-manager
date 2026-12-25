@@ -1,25 +1,32 @@
-"""Main window: title bar, navigation, phone picker, pages and background work."""
+"""Main window: title bar, navigation, phone picker, pages, messages and background work."""
+import os
 import shutil
 import threading
 
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QKeySequence, QPalette, QShortcut
-from PySide6.QtWidgets import QApplication, QCompleter, QHBoxLayout, QLineEdit, QMenu, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QApplication, QCompleter, QFileDialog, QHBoxLayout, QLineEdit, QMenu, QPushButton, QStackedWidget,
+                               QVBoxLayout, QWidget)
 
 import adbcore as core
 import i18n
+import tools
 from common import res
 from i18n import t
 from qtui import config, theme
-from qtui.pages import SettingsPage, SoonPage
-from qtui.widgets import NO_SAFE, Dialog, NavItem, SidePanel, add, box, button, icon, label, line
+from qtui.devices import DevicesPage
+from qtui.overview import OverviewPage
+from qtui.pages import SoonPage
+from qtui.phone import PhoneMixin
+from qtui.settings import SettingsPage
+from qtui.widgets import NO_SAFE, Dialog, NavItem, SidePanel, add, bar, box, button, icon, label, line
 
 POLL = 2000  # ms between background "adb devices" checks; 0 = off
 NARROW = 1000  # px: below this the navigation shows icons only
 NAV = [("overview", "home"), ("devices", "phone"), ("apps", "apps"), ("files", "folder"), ("mirror", "desktop"),
        ("transfer", "phone_arrow_right"), ("tools", "wrench"), ("diag", "heart_pulse"), ("journal", "document_text"),
        ("settings", "settings")]
-PAGES = {"settings": SettingsPage}  # stage 3 adds the others; until then SoonPage
+PAGES = {"overview": OverviewPage, "devices": DevicesPage, "settings": SettingsPage}  # the others: SoonPage for now
 
 
 class TitleBar(QWidget):
@@ -39,14 +46,19 @@ class TitleBar(QWidget):
             w.showNormal() if w.isMaximized() else w.showMaximized()
 
 
-class Window(QWidget):
+class Window(PhoneMixin, QWidget):
     done = Signal(object, object)  # (callback, result) from a worker thread to the window's thread
 
     def __init__(self):
         super().__init__()
         self.cfg = config.load()
+        self.known = []
         self.devs, self.serial, self.polling, self.page, self.overlay, self.dead = [], None, False, "overview", None, False
         self.dev_error = ""
+        self.dialog, self.queue = None, []  # message on screen; the ones waiting behind it
+        self.busy, self.hint, self.pending = 0, "", False  # running tasks; status line text; a new look waits for them
+        self.loglines, self.kept, self.pages, self.rec = [], {}, {}, None  # self.rec: (serial, process) of a screen recording
+        self.phone_state()
         self.setObjectName("win")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setAttribute(NO_SAFE, False)
@@ -61,6 +73,8 @@ class Window(QWidget):
         self.root.setContentsMargins(0, 0, 0, 0)
         self.main = None
         self.done.connect(self._finished)
+        self.setAcceptDrops(True)
+        core.on_log = lambda line: self.later(self.add_log, line)
         self.apply()
         QShortcut(QKeySequence("Ctrl+K"), self, activated=lambda: self.search.setFocus())
         QGuiApplication.styleHints().colorSchemeChanged.connect(self.system_theme)
@@ -76,6 +90,16 @@ class Window(QWidget):
 
     def system_theme(self):
         if self.cfg["theme"] == "system":
+            self.apply_soon()
+
+    def apply_soon(self):
+        """apply() rebuilds every page: not under an open panel or question, and not while a task will still report to a page."""
+        self.pending = True
+        QTimer.singleShot(0, self._settle)  # not inside the clicked control either: apply() deletes it
+
+    def _settle(self):
+        if self.pending and not (self.dead or self.busy or self.overlay or self.dialog or self.queue):
+            self.pending = False
             self.apply()
 
     def apply(self):
@@ -97,11 +121,11 @@ class Window(QWidget):
         if self.cfg[key] != value:
             self.cfg[key] = value
             config.save(self.cfg)
-            QTimer.singleShot(0, self.apply)  # not inside the clicked control: apply() deletes it
+            self.apply_soon()
 
     def build(self):
-        if self.overlay:
-            self.overlay.dismiss()
+        for key, p in self.pages.items():
+            self.kept[key] = p.keep()
         if self.main:
             self.main.hide()
             self.main.deleteLater()
@@ -111,11 +135,18 @@ class Window(QWidget):
         body, h = box(QHBoxLayout)
         v.addWidget(body, 1)
         h.addWidget(self.build_nav())
-        layer, inner = box(name="layer", m=(28, 20, 28, 20))
+        layer, inner = box(name="layer", m=(28, 20, 28, 8))
         h.addWidget(layer, 1)
         self.stack = QStackedWidget()
         self.stack.setObjectName("clear")
-        inner.addWidget(self.stack)
+        inner.addWidget(self.stack, 1)
+        foot, fv = box(m=(0, 8, 0, 0), gap=6)
+        self.progress = bar()
+        self.status = label("", "dim")
+        self.status.setSizePolicy(self.status.sizePolicy().Policy.Ignored, self.status.sizePolicy().verticalPolicy())
+        add(fv, self.progress, self.status)
+        inner.addWidget(foot)
+        self.paint_busy()
         self.pages = {}
         self.narrow = None
         self.fit()
@@ -209,27 +240,65 @@ class Window(QWidget):
         if key not in self.pages:
             self.pages[key] = PAGES.get(key, SoonPage)(self, key)
             self.stack.addWidget(self.pages[key])
+            self.pages[key].restore(self.kept.pop(key, None))
+            self.paint_busy()  # the new page's buttons
         self.stack.setCurrentWidget(self.pages[key])
+        self.pages[key].shown()
 
-    # --- overlays ---
-    def _overlay(self, make):
+    # --- messages, questions, side panel ---
+    def panel(self, title, width=420, closed=None):
+        """The one side panel; opening another closes the first."""
         if self.overlay:
             self.overlay.dismiss()
-        o = self.overlay = make()
 
         def gone():
-            if self.overlay is o:
-                self.overlay = None
-        o.destroyed.connect(gone)
-        old = o.closed
-        o.closed = lambda: (gone(), old and old())
-        return o
+            self.overlay = None
+            if closed:
+                closed()
+            self._settle()
+        self.overlay = SidePanel(self, title, width, gone)
+        return self.overlay
 
-    def panel(self, title, width=420, closed=None):
-        return self._overlay(lambda: SidePanel(self, title, width, closed))
+    def _dialog(self, *a, **k):
+        """One message at a time; the next waits until this one is answered."""
+        self.queue.append((a, k))
+        if not self.dialog:
+            self._next_dialog()
+
+    def _next_dialog(self):
+        if self.dead or not self.queue:
+            return self._settle()
+        a, k = self.queue.pop(0)
+
+        def gone():
+            self.dialog = None
+            QTimer.singleShot(0, lambda: None if self.dialog else self._next_dialog())  # after the pressed button's action
+        self.dialog = Dialog(self, *a, closed=gone, **k)
+
+    def info(self, title, text):
+        self._dialog(title, text, [(t("ok"), "acc", None)])
+
+    error = info
 
     def ask(self, title, text, yes_text, yes, danger=False):
-        return self._overlay(lambda: Dialog(self, title, text, yes_text, yes, danger))
+        """yes() runs only after the main button. A dangerous question starts on "Cancel": Enter must not confirm it."""
+        self._dialog(title, text, [(t("cancel"), "", None), (yes_text, "danger" if danger else "acc", yes)], focus=0 if danger else 1)
+
+    def choose_from(self, title, text, options):
+        """options: [(text, action)], the last one is the main button; "Cancel" is added."""
+        self._dialog(title, text, [(t("cancel"), "", None)] + [(tx, "acc" if i == len(options) - 1 else "", fn) for i, (tx, fn) in enumerate(options)])
+
+    def open_files(self, title, flt=""):
+        return QFileDialog.getOpenFileNames(self, title, "", flt)[0]
+
+    def open_file(self, title, flt=""):
+        return QFileDialog.getOpenFileName(self, title, "", flt)[0]
+
+    def save_file(self, title, name, flt=""):
+        return QFileDialog.getSaveFileName(self, title, name, flt)[0]
+
+    def pick_folder(self, title):
+        return QFileDialog.getExistingDirectory(self, title)
 
     def guide(self):
         p = self.panel(t("guide.title"))
@@ -241,8 +310,15 @@ class Window(QWidget):
         p.body.addStretch(1)
 
     # --- background work ---
+    def later(self, fn, *a):
+        """fn(*a) in the window's thread; callable from any thread."""
+        try:
+            self.done.emit(lambda _: fn(*a), None)
+        except RuntimeError:  # window already closed
+            pass
+
     def run(self, fn, then):
-        """fn() in a thread, then(result) in the window's thread. An exception is logged and arrives as the result."""
+        """Quiet work: fn() in a thread, then(result) in the window's thread. An exception arrives as the result."""
         def work():
             try:
                 r = fn()
@@ -258,9 +334,66 @@ class Window(QWidget):
         if not self.dead:
             then(r)
 
+    def task(self, work, done=None, busy=""):
+        """Work the user waits for: action buttons are off and the status line shows busy. done(result) only after success."""
+        self.busy += 1
+        if busy:
+            core.log(t("busy", what=busy))
+            self.hint = t("busy", what=busy)
+        self.paint_busy()
+
+        def fin(r):
+            self.busy -= 1
+            self.hint = ""
+            if isinstance(r, Exception):
+                self.hint = str(r) if str(r).startswith(t("error")) else t("error.x", e=r)
+                core.log(self.hint)
+            self.paint_busy()
+            if done and not isinstance(r, Exception):
+                done(r)
+            self._settle()
+        self.run(work, fin)
+
+    def btn(self, text, ic=None, name="", click=None):
+        """Button of an adb action: off while a task runs (see enable)."""
+        b = button(text, ic, name, click)
+        b.setProperty("act", True)
+        b.setEnabled(not self.busy)
+        return b
+
+    def enable(self, b, on):
+        """Turn an action button on or off; a running task still keeps it off."""
+        b.setProperty("off", not on)
+        b.setEnabled(on and not self.busy)
+
+    def paint_busy(self):
+        for b in self.findChildren(QPushButton):
+            if b.property("act"):
+                b.setEnabled(not self.busy and not b.property("off"))
+        self.progress.setRange(0, 0 if self.busy else 100)
+        self.progress.setVisible(bool(self.busy))
+        self.say(self.hint)
+
+    def say(self, text):
+        """Status line under the page."""
+        self.status.setText(text)
+        self.status.setToolTip(text)
+
+    def step(self, i, n, text=""):
+        """Progress of a running task."""
+        self.progress.setRange(0, max(n, 1))
+        self.progress.setValue(i)
+        if text:
+            self.say(text)
+
+    def add_log(self, line):
+        self.loglines = self.loglines[-999:] + [line]
+        for p in self.pages.values():
+            p.log_line(line)
+
     # --- phones ---
     def poll(self):
-        if self.polling:
+        if self.polling or self.busy:
             return
         if not core.ADB:
             core.ADB = core.find_adb()
@@ -273,7 +406,7 @@ class Window(QWidget):
     def polled(self, r):
         self.polling = False
         if isinstance(r, Exception):
-            self.set_devices([], str(r))
+            self.set_devices([], t("adb.server", e=r))
         else:
             self.set_devices(r)
 
@@ -283,6 +416,13 @@ class Window(QWidget):
         if error and error != self.dev_error:
             core.log(error)
         self.devs, self.dev_error = devs, error
+        old, new = {d[0] for d in self.known}, {d[0] for d in devs}
+        for x in sorted(new - old):
+            core.log(t("poll.on", s=x))
+        for x in sorted(old - new):
+            core.log(t("poll.off", s=x))
+        self.forget([d[0] for d in self.known if d not in devs])
+        self.known = devs
         if self.serial not in [d[0] for d in devs]:  # keep the choice; else the first ready phone
             self.serial = next((d[0] for d in devs if d[1] == "device"), devs[0][0] if devs else None)
         self.paint_device()
@@ -295,13 +435,31 @@ class Window(QWidget):
         """(serial, state, model) of the chosen phone or None."""
         return next((d for d in self.devs if d[0] == self.serial), None)
 
+    def ready(self):
+        """Serial of the chosen phone if adb can work with it, else None."""
+        d = self.device()
+        return d[0] if d and d[1] == "device" else None
+
+    def need(self):
+        """ready(), telling the user what to do when there is none."""
+        s = self.ready()
+        if not s:
+            self.info("ADB Manager", self.device_hint())
+        return s
+
+    def device_hint(self):
+        st = (self.device() or (0, None))[1]
+        if self.dev_error:
+            return t("adb.missing.text", dir=core.base_dir()) if not core.ADB else self.dev_error
+        return t("hint." + (st or "none")) if st in (None, "device", "unauthorized", "offline") else t("hint.other", st=st)
+
     @staticmethod
     def state_text(st):
         return (t("state." + st) if f"state.{st}" in i18n.T else st or t("state.none")).capitalize()
 
     def paint_device(self):
         d = self.device()
-        name = d and (d[2] or d[0]) or t("state.none").capitalize()
+        name = d and self.phone_name(d) or t("state.none").capitalize()
         state = self.state_text(d[1]) + " · " + core.conn_type(d[0]) if d else self.dev_error or t("guide.btn")
         self.pick.setToolTip(f"{name}\n{state}")
         self.pick_state.setObjectName("ok" if d and d[1] == "device" else "warn" if d else "err" if self.dev_error else "dim")
@@ -311,25 +469,59 @@ class Window(QWidget):
         for p in self.pages.values():
             p.device_changed(d)
 
-    def device_menu(self):
+    def menu(self):
+        """Empty rounded menu; pop(menu) shows it under anchor or at a global point."""
         m = QMenu(self)
         m.setWindowFlags(m.windowFlags() | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         m.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        for s, st, model in self.devs:
-            a = m.addAction(f"{model or s}   {self.state_text(st)} · {core.conn_type(s)}".replace("&", "&&"), lambda s=s: self.choose(s))
+        m.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.popup = m
+        return m
+
+    @staticmethod
+    def pop(m, anchor):
+        m.popup(anchor.mapToGlobal(QPoint(0, anchor.height() + 4)) if isinstance(anchor, QWidget) else anchor)
+
+    def device_menu(self):
+        m = self.menu()
+        for d in self.devs:
+            s, st, _ = d
+            a = m.addAction(f"{self.phone_name(d)}   {self.state_text(st)} · {core.conn_type(s)}".replace("&", "&&"), lambda s=s: self.choose(s))
             if s == self.serial:
                 a.setIcon(QIcon(theme.pix("checkmark", "acc", 16)))
         if self.devs:
             m.addSeparator()
         m.addAction(QIcon(theme.pix("arrow_sync", size=16)), t("find.phone"), self.poll)
         m.addAction(QIcon(theme.pix("question_circle", size=16)), t("guide.btn"), self.guide)
-        m.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.menu = m
-        m.popup(self.pick.mapToGlobal(QPoint(0, self.pick.height() + 4)))
+        self.pop(m, self.pick)
+
+    # --- files dropped on the window ---
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        paths = [u.toLocalFile() for u in e.mimeData().urls()]
+        QTimer.singleShot(50, lambda: self.dropped(paths))  # the drag source must not wait for our question
+
+    def dropped(self, paths):
+        good = [p for p in paths if p.lower().endswith((".apk",) + tools.BUNDLE_EXT) and os.path.isfile(p)]
+        if not good:
+            return self.info(t("title.apk"), t("drop.bad"))
+        s = self.need()
+        if s:
+            self.ask_install(s, good)
 
     def closeEvent(self, e):
         self.dead = True
         self.timer.stop()
+        if self.overlay:
+            self.overlay.dismiss()
+        for p in self.pages.values():
+            p.closing()
+        if self.rec:  # the adb client only; the phone stops screenrecord itself within 3 minutes
+            self.rec[1].kill()
+        core.on_log = None
         QApplication.instance().removeEventFilter(self)
         if self.cfg["kill_adb"] and core.ADB:
             core.run(["kill-server"], timeout=5)

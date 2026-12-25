@@ -299,6 +299,13 @@ def key(serial, code):
 
 
 WAKE = 224  # KEYCODE_WAKEUP: turns the screen on, never off
+SLEEP = 223  # KEYCODE_SLEEP: turns the screen off, never on
+
+
+def power_off(serial):
+    """Switch the phone off (no root needed). The link breaks while the command runs, so adb may report a failure without a reason."""
+    ok, out = run(["-s", serial, "shell", "reboot", "-p"], timeout=30)
+    return ok or not out, out
 
 
 def clear_cache(serial):

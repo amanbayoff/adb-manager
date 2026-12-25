@@ -1,12 +1,9 @@
 """Pages of the main window. A page is Page(window, key); device_changed(phone) comes on every phone change."""
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout
+from shiboken6 import isValid
 
-import adbcore as core
-import i18n
-from common import ACCENTS, CHOICES, LIMITS
 from i18n import t
-from qtui import theme
-from qtui.widgets import NO_SAFE, Combo, Swatch, add, box, button, icon, label, scroll, setting
+from qtui.widgets import NO_SAFE, add, box, button, icon, label
 
 
 class Page(QFrame):
@@ -20,18 +17,47 @@ class Page(QFrame):
         self.lay = QVBoxLayout(self)
         self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(12)
-        self.lay.addWidget(label(t("nav." + key), "title"))
+        row, self.head = box(QHBoxLayout, gap=8)  # build() adds the page's buttons at the right
+        self.title, tl = box(gap=0)
+        self.subtitle = label("", "dim")
+        self.subtitle.hide()
+        add(tl, label(t("nav." + key), "title"), self.subtitle)
+        add(self.head, self.title, None)
+        self.lay.addWidget(row)
         self.build()
+
+    def set_sub(self, text):
+        self.subtitle.setText(text)
+        self.subtitle.setVisible(bool(text))
+
+    def run(self, fn, then):
+        """Window.run whose result is dropped if this page was rebuilt meanwhile (another language or theme)."""
+        self.win.run(fn, lambda r: then(r) if isValid(self) else None)
 
     def build(self):
         pass
 
+    def shown(self):
+        """The user opened the page (also when it was open already)."""
+
     def device_changed(self, d):
         pass
 
+    def log_line(self, line):
+        """A new line of the action log."""
+
+    def keep(self):
+        """What the page must remember when the window is rebuilt; given to restore() of the new page."""
+
+    def restore(self, state):
+        pass
+
+    def closing(self):
+        """The window closes: stop what still runs."""
+
 
 class SoonPage(Page):
-    """Stands in for the pages that move to the new window in stage 3."""
+    """Stands in for the pages that come with a later stage."""
     def build(self):
         f, v = box(name="card", m=(24, 24, 24, 24), gap=8)
         row, h = box(QHBoxLayout, gap=8)
@@ -40,45 +66,7 @@ class SoonPage(Page):
         self.hint = label("", wrap=True)
         add(v, icon("wrench", "acc", 28), label(t("soon.title"), "h2"), label(t("soon.text"), "dim", wrap=True), 6, self.hint, 6, row)
         add(self.lay, f, None)
-        self.device_changed(self.win.device())
+        self.device_changed(None)
 
     def device_changed(self, d):
-        st = d and d[1]
-        self.hint.setText(self.win.dev_error or (t("hint." + (st or "none")) if st in (None, "device", "unauthorized", "offline")
-                                                 else t("hint.other", st=st)))
-
-
-class SettingsPage(Page):
-    """Language and look (stage 2); the other settings follow in stage 3. Every change works at once."""
-    def combo(self, key, items):
-        c = Combo()
-        for value, text in items:
-            c.addItem(text, value)
-        c.setCurrentIndex(c.findData(self.win.cfg[key]))
-        c.currentIndexChanged.connect(lambda i: self.win.set(key, c.itemData(i)))
-        c.setAccessibleName(t("font" if key == "font_size" else key).rstrip(":"))
-        return c
-
-    def build(self):
-        inner, v = box(gap=4)
-        name = lambda k: t(k).rstrip(":")  # noqa: E731
-        self.lang = self.combo("lang", i18n.LANGS.items())
-        self.theme = self.combo("theme", [(m, t("theme." + m)) for m in CHOICES["theme"]])
-        lo, hi = LIMITS["font_size"]
-        self.size = self.combo("font_size", [(n, str(n)) for n in range(lo, hi + 1)])
-        colors, h = box(QHBoxLayout, gap=2)
-        self.swatches = {}
-        for a in ACCENTS:
-            s = self.swatches[a] = Swatch(theme.accent(a, self.win.dark())[0], a == self.win.cfg["accent"], lambda a=a: self.win.set("accent", a))
-            s.setAccessibleName(f"{name('accent')} {ACCENTS.index(a) + 1}")
-            h.addWidget(s)
-        add(v, label(t("set.general"), "b"), 2, setting("local_language", name("lang"), "", self.lang), 10,
-            label(t("set.look"), "b"), 2, setting("dark_theme", name("theme"), t("theme.help"), self.theme),
-            setting("color", name("accent"), "", colors), setting("text_font_size", name("font"), "", self.size), 10,
-            label(t("set.about"), "b"), 2,
-            setting("info", f"ADB Manager {core.VERSION}", t("about.desc"), button(t("lic.btn"), click=self.licenses)), None)
-        self.lay.addWidget(scroll(inner), 1)
-
-    def licenses(self):
-        p = self.win.panel(t("lic.btn"))
-        add(p.body, label(t("lic.text"), wrap=True), None)
+        self.hint.setText(self.win.device_hint())

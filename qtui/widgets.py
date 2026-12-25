@@ -1,8 +1,8 @@
 """Fluent building blocks shared by the pages. Everything here works in Qt's own layouts."""
 from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen
-from PySide6.QtWidgets import (QAbstractButton, QComboBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QPushButton, QScrollArea,
-                               QSizePolicy, QVBoxLayout)
+from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtWidgets import (QAbstractButton, QComboBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea,
+                               QSizePolicy, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from i18n import t
 from qtui.theme import C, pix
@@ -77,6 +77,13 @@ def scroll(widget):
     return a
 
 
+def flow_row(*items, gap=8):
+    """Buttons side by side, left aligned."""
+    f, h = box(QHBoxLayout, gap=gap)
+    add(h, *items, None)
+    return f
+
+
 def shadow(w):
     e = QGraphicsDropShadowEffect(w)
     e.setBlurRadius(32)
@@ -148,6 +155,231 @@ class NavItem(QAbstractButton):
             p.drawText(r, Qt.AlignmentFlag.AlignVCenter, p.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, r.width()))
 
 
+class Tabs(QFrame):
+    """Fluent selector bar: texts in a row, a short accent line under the current one."""
+    def __init__(self, items, change, current=None):
+        super().__init__()
+        self.setObjectName("clear")
+        self.setAttribute(NO_SAFE, False)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(4)
+        self.change, self.items = change, {}
+        for key, text in items:
+            b = self.items[key] = TabItem(text, lambda k=key: self.pick(k))
+            h.addWidget(b)
+        h.addStretch(1)
+        self.current = current or next(iter(self.items))
+        self.items[self.current].setChecked(True)
+
+    def pick(self, key, tell=True):
+        self.current = key
+        for k, b in self.items.items():
+            b.setChecked(k == key)
+        if tell:
+            self.change(key)
+
+
+class TabItem(QAbstractButton):
+    def __init__(self, text, click):
+        super().__init__()
+        self.setText(text)
+        self.setCheckable(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.clicked.connect(lambda: click())
+
+    def bold(self):
+        f = self.font()
+        f.setWeight(f.Weight.DemiBold)
+        return f
+
+    def sizeHint(self):
+        from PySide6.QtGui import QFontMetrics
+        return QSize(QFontMetrics(self.bold()).horizontalAdvance(self.text()) + 18, 36)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.underMouse() or self.hasFocus() and self.window().property("keys"):
+            p.setPen(QPen(QColor(C["fg"])) if self.hasFocus() and self.window().property("keys") else Qt.PenStyle.NoPen)
+            p.setBrush(QColor(C["hover"]))
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -3.5), 4, 4)
+        if self.isChecked():
+            p.setFont(self.bold())
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(C["acc"]))
+            p.drawRoundedRect(QRectF(self.width() / 2 - 9, self.height() - 3, 18, 3), 1.5, 1.5)
+        p.setPen(QColor(C["fg"]))
+        p.drawText(self.rect().adjusted(0, 0, 0, -4), Qt.AlignmentFlag.AlignCenter, self.text())
+
+
+class Switch(QAbstractButton):
+    """Fluent toggle switch; change(bool) on every user click."""
+    def __init__(self, on, change, name=""):
+        super().__init__()
+        self.setCheckable(True)
+        self.setChecked(bool(on))
+        self.setFixedSize(44, 24)
+        self.setAccessibleName(name)
+        self.clicked.connect(lambda: change(self.isChecked()))
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        on = self.isChecked()
+        if not self.isEnabled():
+            p.setOpacity(0.45)
+        p.setPen(QPen(QColor(C["fg"] if self.hasFocus() else C["acc"] if on else C["dim"]), 1))
+        p.setBrush(QColor(C["acc"] if on else C["card"]))
+        p.drawRoundedRect(QRectF(1.5, 2.5, 40, 19), 9.5, 9.5)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(C["onacc"] if on else C["dim"]))
+        p.drawEllipse(QRectF(26 if on else 5, 6, 12, 12))
+
+
+class Table(QTreeWidget):
+    """Rows with an id each. checks: a box in the first column, a click on the row toggles it. cols: (text, width; 0 = the rest)."""
+    def __init__(self, cols, checks=False, multi=True, change=None):
+        super().__init__()
+        self.checks, self.marks, self.change = checks, set(), change
+        self.setRootIsDecorated(False)
+        self.setUniformRowHeights(True)
+        self.setAllColumnsShowFocus(True)
+        self.setIconSize(QSize(20, 20))
+        self.setSelectionMode(self.SelectionMode.NoSelection if checks else self.SelectionMode.ExtendedSelection if multi
+                              else self.SelectionMode.SingleSelection)
+        self.setHeaderLabels([c[0] for c in cols])
+        h = self.header()
+        h.setStretchLastSection(False)
+        h.setMinimumSectionSize(40)
+        for i, (_, w) in enumerate(cols):
+            h.setSectionResizeMode(i, h.ResizeMode.Interactive if w else h.ResizeMode.Stretch)
+            if w:
+                self.setColumnWidth(i, w)
+        if checks:
+            self.itemClicked.connect(lambda it, _: self.toggle(it))
+        elif change:
+            self.itemSelectionChanged.connect(change)
+
+    def put(self, rows):
+        """rows: (id, [texts], color name or None, QPixmap or None)."""
+        sel, top = set(self.ids()), self.verticalScrollBar().value()
+        self.blockSignals(True)
+        self.clear()
+        for id_, texts, *more in rows:
+            it = QTreeWidgetItem([str(x) for x in texts])
+            it.setData(0, Qt.ItemDataRole.UserRole, id_)
+            for i, x in enumerate(texts):
+                it.setToolTip(i, str(x))
+                if more and more[0]:
+                    it.setForeground(i, QColor(C[more[0]]))
+            if len(more) > 1 and more[1]:
+                it.setIcon(0, QIcon(more[1]))
+            self.addTopLevelItem(it)
+            if self.checks:
+                self.paint(it)
+            elif id_ in sel:
+                it.setSelected(True)
+        self.marks &= {self.id(i) for i in self.rows()}
+        self.blockSignals(False)
+        self.verticalScrollBar().setValue(top)
+
+    @staticmethod
+    def id(it):
+        return it.data(0, Qt.ItemDataRole.UserRole)
+
+    def rows(self):
+        return [self.topLevelItem(i) for i in range(self.topLevelItemCount())]
+
+    def ids(self):
+        """Ids of the checked (or selected) rows, in the shown order."""
+        return [self.id(i) for i in self.rows() if (self.id(i) in self.marks if self.checks else i.isSelected())]
+
+    def paint(self, it):
+        on = self.id(it) in self.marks
+        it.setIcon(0, QIcon(pix("checkbox_checked" if on else "checkbox_unchecked", "acc" if on else "dim")))
+        it.setData(0, Qt.ItemDataRole.AccessibleTextRole, ("☑ " if on else "☐ ") + it.text(0))
+
+    def toggle(self, it):
+        self.marks ^= {self.id(it)}
+        self.paint(it)
+        if self.change:
+            self.change()
+
+    def check(self, ids):
+        self.marks = set(ids)
+        for it in self.rows():
+            self.paint(it)
+        if self.change:
+            self.change()
+
+    def keyPressEvent(self, e):
+        if self.checks and e.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return) and self.currentItem():
+            return self.toggle(self.currentItem())
+        super().keyPressEvent(e)
+
+
+class Phone(QWidget):
+    """Phone outline; shows shot (a QPixmap of the screen) or a soft wallpaper."""
+    def __init__(self, w=92, h=184, shot=None, click=None):
+        super().__init__()
+        self.setFixedSize(w, h)
+        self.shot, self.click = shot, click
+        if click:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mousePressEvent(self, e):
+        if self.click:
+            self.click()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        w, h, r = self.width(), self.height(), self.width() * 0.13
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#15171c"))
+        p.drawRoundedRect(QRectF(0, 0, w, h), r, r)
+        clip = QPainterPath()
+        clip.addRoundedRect(QRectF(4, 4, w - 8, h - 8), r - 3, r - 3)
+        p.setClipPath(clip)
+        if self.shot:
+            p.drawPixmap(QRectF(4, 4, w - 8, h - 8), self.shot, QRectF(self.shot.rect()))
+            return
+        p.fillRect(self.rect(), QColor("#5b8def"))
+        p.setBrush(QColor("#a06bd6"))
+        p.drawEllipse(QRectF(-w * 0.4, h * 0.45, w * 1.5, h))
+        p.setBrush(QColor(255, 255, 255, 45))
+        p.drawEllipse(QRectF(w * 0.3, h * 0.62, w * 1.2, h * 0.7))
+
+
+def bar(value=0, top=100):
+    b = QProgressBar()
+    b.setTextVisible(False)
+    b.setRange(0, top)
+    b.setValue(value)
+    b.setFixedHeight(4)
+    return b
+
+
+def picture(path, size):
+    """QPixmap of a file, at most size px (logical), or None if it cannot be read."""
+    from PySide6.QtGui import QGuiApplication
+    p = QPixmap(path)
+    if p.isNull():
+        return None
+    r = QGuiApplication.primaryScreen().devicePixelRatio()
+    p = p.scaled(QSize(int(size * r), int(size * r)), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    p.setDevicePixelRatio(r)
+    return p
+
+
+def badge(text, kind):
+    w = label(text)
+    w.setStyleSheet(f'background:{C[kind + "bg"]}; color:{C[kind]}; border-radius:10px; padding:3px 9px; font-weight:600;')
+    w.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+    return w
+
+
 class Swatch(QAbstractButton):
     """Round color button of the accent choice."""
     def __init__(self, shown, on, click):
@@ -176,7 +408,7 @@ class Overlay(QFrame):
         super().__init__(win)
         self.setObjectName("smoke")
         self.setAttribute(NO_SAFE, False)
-        self.closed, self.back = closed, win.focusWidget()
+        self.closed, self.back, self.gone = closed, win.focusWidget(), False
         self.setGeometry(win.rect())
         win.installEventFilter(self)
 
@@ -190,7 +422,7 @@ class Overlay(QFrame):
         pass
 
     def focusNextPrevChild(self, forward):  # Tab stays inside the overlay
-        w = [x for x in self.findChildren(QPushButton) if x.isVisible() and x.isEnabled()]
+        w = [x for x in self.findChildren(QWidget) if x.isVisible() and x.isEnabled() and x.focusPolicy() & Qt.FocusPolicy.TabFocus]
         if w:
             i = w.index(self.focusWidget()) if self.focusWidget() in w else -1
             w[(i + (1 if forward else -1)) % len(w)].setFocus(Qt.FocusReason.TabFocusReason)
@@ -203,6 +435,9 @@ class Overlay(QFrame):
             super().keyPressEvent(e)
 
     def dismiss(self):
+        if self.gone:
+            return
+        self.gone = True
         self.parent().removeEventFilter(self)
         self.hide()
         self.deleteLater()
@@ -216,26 +451,42 @@ class Overlay(QFrame):
 
 
 class Dialog(Overlay):
-    """Question in the middle of the window. yes() runs only after the main button; Escape and Cancel do nothing."""
-    def __init__(self, win, title, text, yes_text, yes, danger=False):
-        super().__init__(win)
+    """Message or question in the middle of the window. buttons: [(text, style name, action or None)], the main one last.
+    Escape does the same as closing: no action runs. focus: index of the button that Enter presses."""
+    def __init__(self, win, title, text, buttons, focus=-1, closed=None):
+        super().__init__(win, closed)
+        self.title, self.text = title, text
         self.f, v = box(name="flyout", m=(24, 22, 24, 22), gap=10)
         self.f.setParent(self)
-        self.f.setFixedWidth(440)
+        self.f.setFixedWidth(480)
         row, h = box(QHBoxLayout, gap=8)
-        self.no = button(t("cancel"), click=self.dismiss)
-        self.yes = button(yes_text, name="danger" if danger else "acc", click=lambda: (self.dismiss(), yes()))
-        h.addWidget(self.no, 1)
-        h.addWidget(self.yes, 1)
-        add(v, label(title, "h2", wrap=True), label(text, wrap=True), 10, row)
+        self.buttons = [button(tx, name=name, click=lambda act=act: self.press(act)) for tx, name, act in buttons]
+        if len(self.buttons) == 1:
+            h.addStretch(1)
+        for b in self.buttons:
+            h.addWidget(b, 1)
+        inner, iv = box(m=(0, 0, 10, 0))
+        body = label(text, wrap=True)
+        body.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        add(iv, body, None)
+        self.scr = scroll(inner)
+        self.body = body
+        add(v, label(title, "h2", wrap=True), self.scr, 6, row)
         shadow(self.f)
         self.show()
         self.place()
-        (self.no if danger else self.yes).setFocus()
+        self.buttons[focus].setFocus()
+
+    def press(self, act):
+        self.dismiss()
+        if act:
+            act()
 
     def place(self):
+        need = self.body.heightForWidth(480 - 48 - 12) + 4  # long lists scroll: the buttons always stay in view
+        self.scr.setFixedHeight(max(24, min(need, self.height() - 190)))
         self.f.adjustSize()
-        self.f.move((self.width() - self.f.width()) // 2, (self.height() - self.f.height()) // 2)
+        self.f.move((self.width() - self.f.width()) // 2, max(0, (self.height() - self.f.height()) // 2))
 
 
 class SidePanel(Overlay):

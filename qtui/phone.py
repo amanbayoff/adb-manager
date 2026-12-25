@@ -1,0 +1,276 @@
+"""Window methods that work with the chosen phone: actions, power menu, installing, names and pictures."""
+import os
+import re
+import time
+
+from PySide6.QtGui import QIcon
+
+import adbcore as core
+import tools
+from i18n import t
+from qtui.theme import pix
+
+
+def gone(out):
+    """adb's answer means that the phone is no longer there."""
+    return "not found" in out or "offline" in out
+
+
+def why(out):
+    """adb's error in words for the user."""
+    return t("phone.gone") if gone(out) else t("act.timeout") if "timed out" in out else t("fail.short", e=core.short(out))
+
+
+class PhoneMixin:
+    def phone_state(self):
+        """Everything read from phones this session, by serial."""
+        self.info_of = {}  # serial: ([(label, value)], battery %, (used, total) bytes)
+        self.names = {}  # serial: the commercial name
+        self.pics = {}  # serial: ("wait" | "ok" | "live" | "none" | "offline" | "error", path)
+        self.vers, self.sizes = {}, {}  # serial: {pkg: version}; (serial, pkg): bytes
+        self.labels = {}  # serial: ({pkg: label}, {pkg: icon path}) from the helper
+
+    def forget(self, serials):
+        """Phones that went away: another state may come back with the same serial."""
+        for s in serials:
+            for d in (self.info_of, self.vers, self.pics):
+                d.pop(s, None)
+            self.sizes = {k: v for k, v in self.sizes.items() if k[0] != s}
+
+    def phone_name(self, d):
+        return self.names.get(d[0]) or d[2] or d[0]
+
+    def app_label(self, pkg):
+        return self.labels.get(self.serial, ({}, {}))[0].get(pkg) or core.app_name(pkg)
+
+    def load_info(self, s, then=None):
+        """Model, battery and storage of a phone, quietly in the background."""
+        def done(r):
+            if isinstance(r, Exception):
+                core.log(t("error.x", e=r))
+            elif s in [d[0] for d in self.devs]:
+                self.info_of[s] = r
+                name = dict(zip((k for k, _ in core.PROPS), (v for _, v in r[0]))).get("model")
+                if name and name != "—":
+                    self.names[s] = name
+                self.paint_device()
+            if then:
+                then()
+        self.run(lambda: (core.device_info(s), core.battery(s), core.storage(s)), done)
+
+    # --- one action ---
+    @staticmethod
+    def result(title, ok, out):
+        """Log line of one action."""
+        core.log(f"{title}: " + ("OK" if ok else t("fail", e=core.short(out))))
+
+    def run_act(self, title, fn, *a, done=None):
+        """One adb action, fn(*a) -> (ok, output): log it, show the error, optional done()."""
+        def work():
+            ok, out = fn(*a)
+            self.result(title, ok, out)
+            return ok, out
+
+        def fin(r):
+            if not r[0]:
+                self.error(title, why(r[1]))
+                if gone(r[1]):
+                    self.poll()
+            elif done:
+                done()
+        self.task(work, fin, busy=title)
+
+    def report(self, title, fails):
+        """Failures of an action on several things: [(name, adb output)]."""
+        if any(gone(out) for _, out in fails):
+            self.poll()
+        if fails:
+            self.error(title, t("fail.n", n=len(fails)) + "\n\n" + "\n".join(f"{n}: {core.short(out)}" for n, out in fails[:10]))
+
+    # --- «Действия с телефоном» ---
+    def power_menu(self, anchor):
+        if not self.need():
+            return
+        m = self.menu()
+
+        def group(key):
+            m.addAction(t(key)).setEnabled(False)
+
+        def item(key, ic, fn, color="fg"):
+            return m.addAction(QIcon(pix(ic, color, 16)), t(key), fn)
+        group("pw.screen")
+        item("pw.on", "eye", lambda: self.press("pw.on", core.WAKE))
+        item("pw.off", "eye_off", lambda: self.press("pw.off", core.SLEEP))
+        m.addSeparator()
+        group("reboot.title")
+        for mode, ic in (("", "arrow_clockwise"), ("recovery", "wrench"), ("bootloader", "window_console"), ("fastboot", "usb")):
+            item("reboot." + (mode or "normal"), ic, lambda mode=mode: self.reboot(mode))
+        m.addSeparator()
+        m.setDefaultAction(item("pw.shutdown", "power", self.shutdown, "err"))  # :default is red in the style sheet
+        self.pop(m, anchor)
+
+    def press(self, key, code):
+        """Send one key press; key: i18n name of the action."""
+        s = self.need()
+        if s:
+            self.run_act(t(key), core.key, s, code)
+
+    def reboot(self, mode):
+        s, name = self.need(), t("reboot." + (mode or "normal"))
+        if s:
+            self.ask(t("reboot.title"), t("reboot.ask", mode=name) + ("\n\n" + t("reboot.back") if mode else ""), t("reboot.do"),
+                     lambda: self.run_act(t("reboot.log", mode=name), core.reboot, s, mode, done=self.poll), danger=True)
+
+    def shutdown(self):
+        s = self.need()
+        if s:
+            self.ask(t("pw.ask"), t("pw.ask.text", name=self.phone_name(self.device())), t("pw.do"),
+                     lambda: self.run_act(t("pw.shutdown"), core.power_off, s, done=self.poll), danger=True)
+
+    # --- things used on several pages ---
+    def screenshot(self):
+        s = self.need()
+        dest = s and self.save_file(t("shot.save"), time.strftime("screen_%Y%m%d_%H%M%S.png"), "PNG (*.png)")
+        if dest:
+            def done():
+                core.log(t("shot.saved", p=dest))
+                self.say(t("shot.saved", p=dest))
+            self.run_act(t("screenshot"), core.screenshot, s, dest, done=done)
+
+    def clear_cache(self):
+        """All apps' caches; the report compares the used space before and after."""
+        s, title, m = self.need(), t("cache.clear"), {}
+        if not s:
+            return
+
+        def work():
+            ok, out, *m["r"] = core.clear_all_caches(s)
+            return ok, out
+
+        def done():
+            freed, before, after = m["r"]
+            text = t("cache.nodf") if freed is None else t("cache.report", x=t("mb", n=freed / 1e6), y=t("gb", n=before / 1e9),
+                                                             z=t("gb", n=after / 1e9))
+            core.log(f"{title}: {text}")
+            self.info(title, text)
+            self.load_info(s)
+        self.ask(title, t("cache.ask"), t("do.clear"), lambda: self.run_act(title, work, done=done))
+
+    def dump_log(self):
+        s = self.need()
+        path = s and self.save_file(t("dump.save"), time.strftime("logcat-%Y%m%d-%H%M%S.txt"), "TXT (*.txt)")
+        if path:
+            self.run_act(t("dump.save"), core.log_dump, s, path, done=lambda: self.info(t("dump.save"), t("dump.done", path=path)))
+
+    def write_file(self, path, text):
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        except OSError as e:
+            return self.error("ADB Manager", t("error.x", e=e))
+        core.log(t("dump.done", path=path))
+        self.say(t("dump.done", path=path).replace("\n", " "))
+
+    # --- installing apps ---
+    def install(self):
+        s = self.need()
+        paths = s and self.open_files(t("apk.pick"), "APK, XAPK, APKS (*.apk *.xapk *.apks *.apkm)")
+        if not paths:
+            return
+        one, many = [list(paths)], [[p] for p in paths]
+        if len(paths) > 1 and all(p.lower().endswith(".apk") for p in paths):  # parts of one app, or several apps?
+            self.choose_from(t("title.apk"), t("apk.which", n=len(paths)), [
+                (t("apk.parts"), lambda: self.install_paths(s, one)), (t("apk.separate"), lambda: self.install_paths(s, many))])
+        else:
+            self.install_paths(s, many)
+
+    def install_folder(self):
+        s = self.need()
+        folder = s and self.pick_folder(t("apk.folder"))
+        if not folder:
+            return
+        try:
+            paths = tools.folder_apps(folder)
+        except OSError as e:
+            return self.error(t("title.apk"), t("error.x", e=e))
+        if not paths:
+            return self.info(t("title.apk"), t("apk.folder.none"))
+        self.ask_install(s, paths)
+
+    def ask_install(self, s, paths):
+        names = "\n".join(os.path.basename(p) for p in paths[:15]) + (t("more", n=len(paths) - 15) if len(paths) > 15 else "")
+        self.ask(t("title.apk"), t("apk.folder.ask", n=len(paths)) + "\n\n" + names, t("do.install"),
+                 lambda: self.install_paths(s, [[p] for p in paths]))
+
+    def install_paths(self, s, groups):
+        """groups: lists of files that make one app (one bundle file, one APK, or split parts)."""
+        def work():
+            res = []
+            for i, g in enumerate(groups, 1):
+                name = ", ".join(os.path.basename(p) for p in g)
+                if len(groups) > 1:
+                    self.later(self.step, i - 1, len(groups), t("apk.progress", i=i, n=len(groups), name=name))
+                ok, out = tools.install_file(s, g[0]) if len(g) == 1 else core.install_apk(s, *g)
+                self.result(f"{t('title.install')} {name}", ok, out)
+                res.append((name, ok, out))
+            return res
+
+        def done(res):  # new or updated apps: ask versions and sizes again
+            self.vers.pop(s, None)
+            self.sizes = {k: v for k, v in self.sizes.items() if k[0] != s}
+            fails = [(name, out) for name, ok, out in res if not ok]
+            if len(res) == 1:
+                self.report(t("title.apk"), fails)
+                if not fails:
+                    self.info(t("title.apk"), t("apk.done", name=res[0][0]))
+            else:  # one line per file
+                if any(gone(out) for _, out in fails):
+                    self.poll()
+                lines = [f"✓ {name}" if ok else f"✗ {name}: {core.short(out, 120)}" for name, ok, out in res]
+                self.info(t("title.apk"), t("apk.report", ok=len(res) - len(fails), n=len(res)) + "\n\n" + "\n".join(lines[:30]))
+            self.reload_apps()
+        self.task(work, done, busy=t("title.apk"))
+
+    def reload_apps(self):
+        """The app list is out of date: the open page reads it now, else when the user comes back to it."""
+        p = self.pages.get("apps")
+        if p:
+            p.loaded = None
+            if self.page == "apps":
+                p.shown()
+
+    # --- picture of the phone ---
+    def load_picture(self, s, then):
+        """Picture of the model from Wikipedia, asked once per phone this session; without one, its screen."""
+        if s in self.pics:
+            return
+        self.pics[s] = ("wait", None)
+
+        def work():
+            try:
+                r = core.device_image(s)
+            except Exception as e:  # the phone is gone, a cut-off download, a disk error
+                core.log(t("error.x", e=e))
+                r = ("error", None)
+            return r if r[0] == "ok" else self.grab_screen(s) or r
+        self.run(work, lambda r: self.got_picture(s, r, then))
+
+    def got_picture(self, s, r, then):
+        if isinstance(r, Exception):
+            r = ("error", None)
+        if r and s in [d[0] for d in self.devs]:
+            self.pics[s] = r
+        then()
+
+    def refresh_screen(self, s, then):
+        self.run(lambda: self.grab_screen(s), lambda r: self.got_picture(s, r, then))
+
+    @staticmethod
+    def grab_screen(s):
+        """("live", png of the phone's screen) or None."""
+        dest = os.path.join(core.cache_dir("images"), "screen-" + re.sub(r"[^\w.-]", "_", s) + ".png")
+        try:
+            ok, _ = core.screen_png(s, dest)
+        except OSError:
+            return None
+        return ("live", dest) if ok and os.path.isfile(dest) else None

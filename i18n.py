@@ -96,6 +96,37 @@ T = {
     "gb": ("{n:.1f} ГБ", "{n:.1f} GB"),
     "storage.of": ("{used} из {total}", "{used} / {total}"),
 
+    # 2.0 window
+    "ok": ("Понятно", "Tushunarli"),
+    "do.install": ("Установить", "O'rnatish"),
+    "do.clear": ("Очистить", "Tozalash"),
+    "ov.sub2": ("Состояние телефона и быстрые действия", "Telefon holati va tezkor amallar"),
+    "ov.free": ("Свободно {n}", "Bo'sh: {n}"),
+    "pw.title": ("Действия с телефоном", "Telefon amallari"),
+    "pw.screen": ("Экран", "Ekran"),
+    "pw.on": ("Включить экран", "Ekranni yoqish"),
+    "pw.off": ("Выключить экран", "Ekranni o'chirish"),
+    "pw.shutdown": ("Выключить телефон", "Telefonni o'chirish"),
+    "pw.ask": ("Выключить телефон?", "Telefon o'chirilsinmi?"),
+    "pw.ask.text": ("{name} будет выключен, связь с компьютером прервётся. Несохранённые данные на телефоне могут пропасть.\n\n"
+                    "Включить его с компьютера нельзя: только кнопкой питания на самом телефоне.",
+                    "{name} o'chadi, kompyuter bilan aloqa uziladi. Telefondagi saqlanmagan ma'lumotlar yo'qolishi mumkin.\n\n"
+                    "Uni kompyuterdan yoqib bo'lmaydi: faqat telefonning o'zidagi quvvat tugmasi bilan yoqiladi."),
+    "pw.do": ("Выключить", "O'chirish"),
+    "reboot.do": ("Перезагрузить", "Qayta yuklash"),
+    "reboot.fastboot": ("Fastbootd", "Fastbootd"),
+    "reboot.back": ("Это служебный режим. Чтобы вернуться в Android, выберите на телефоне «Reboot system» или подержите кнопку питания.",
+                    "Bu xizmat rejimi. Android'ga qaytish uchun telefonda «Reboot system» ni tanlang yoki quvvat tugmasini bosib turing."),
+    "apk.which": ("Выбрано файлов APK: {n}.\n\nЭто части одного приложения (split APK) или разные приложения?",
+                  "Tanlangan APK fayllar: {n}.\n\nBular bitta ilovaning qismlarimi (split APK) yoki har xil ilovalarmi?"),
+    "apk.parts": ("Части одного", "Bitta ilova"),
+    "apk.separate": ("Разные", "Har xil"),
+    "apk.done": ("Установлено: {name}", "O'rnatildi: {name}"),
+    "dev.sub": ("Подключение по кабелю и Wi‑Fi", "Kabel va Wi‑Fi orqali ulash"),
+    "dev.wifi": ("Без кабеля", "Kabelsiz"),
+    "dev.use": ("Выбрать", "Tanlash"),
+    "dev.current": ("Выбран", "Tanlangan"),
+
     # devices and Wi-Fi
     "col.device": ("Устройство", "Qurilma"),
     "col.serial": ("Серийный номер / адрес", "Seriya raqami / manzil"),

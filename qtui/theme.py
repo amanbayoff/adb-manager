@@ -98,10 +98,24 @@ def qss(size):
     QComboBox::drop-down {{ border: 0; width: 28px; }}
     QAbstractItemView {{ background: {flyout}; border: 1px solid {stroke}; outline: 0; selection-background-color: {sel}; selection-color: {fg}; }}
     QAbstractItemView::item {{ min-height: 30px; padding-left: 8px; }}
+    QTreeWidget, QPlainTextEdit, QListWidget {{ background: {card}; border: 1px solid {border}; border-radius: 8px; padding: 4px; outline: 0;
+        selection-background-color: {sel}; selection-color: {fg}; }}
+    QPlainTextEdit {{ selection-background-color: {acc}; selection-color: {onacc}; }}
+    QTreeWidget::item {{ min-height: 32px; border: 0; border-bottom: 1px solid {card2}; }}
+    QTreeWidget::item:hover {{ background: {card2}; }}
+    QTreeWidget::item:selected {{ background: {sel}; color: {fg}; }}
+    QHeaderView, QHeaderView::section {{ background: {card}; color: {dim}; border: 0; }}
+    QHeaderView::section {{ border-bottom: 1px solid {border}; padding: 6px 4px; font-size: {small}px; }}
+    QListView#apps {{ background: transparent; border: 0; }}
+    QProgressBar {{ background: {track}; border: 0; border-radius: 2px; }}
+    QProgressBar::chunk {{ background: {acc}; border-radius: 2px; }}
+    QPushButton#tile {{ text-align: left; padding: 10px 12px; }}
+    QMenu::item:default {{ color: {err}; }}
+    QMenu::item:disabled {{ color: {dim}; }}
+    QMenu::separator {{ height: 1px; background: {border}; margin: 4px 6px; }}
     QMenu {{ padding: 4px; }}
     QMenu::item {{ padding: 7px 24px 7px 10px; border-radius: 4px; }}
     QMenu::item:selected {{ background: {hover}; }}
-    QMenu::item:disabled {{ color: {dim}; }}
     QToolTip {{ background: {flyout}; color: {fg}; border: 1px solid {stroke}; padding: 4px; }}
     QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}
     QScrollBar::handle:vertical {{ background: {stroke}; border-radius: 3px; min-height: 30px; margin: 2px; }}
