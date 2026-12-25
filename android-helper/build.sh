@@ -8,8 +8,9 @@ BT=$SDK/build-tools/${BUILD_TOOLS:-34.0.0}
 JAR=$SDK/platforms/android-34/android.jar
 
 rm -rf out && mkdir -p out/classes
-"$BT/aapt2" link -o out/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml
-javac --release 8 -Xlint:-options -classpath "$JAR" -d out/classes *.java
+"$BT/aapt2" compile --dir res -o out/res.zip
+"$BT/aapt2" link -o out/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml --java out/gen out/res.zip
+javac --release 8 -Xlint:-options -classpath "$JAR" -d out/classes *.java $(find out/gen -name '*.java')
 "$BT/d8" --release --min-api 21 --lib "$JAR" --output out $(find out/classes -name '*.class')
 (cd out && zip -q unsigned.apk classes.dex)
 "$BT/zipalign" -f 4 out/unsigned.apk out/aligned.apk

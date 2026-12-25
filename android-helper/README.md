@@ -1,6 +1,8 @@
 # ADB Helper (yordamchi Android ilova)
 
-ADB Manager telefondagi ilovalarning nomi va ikonkasini shu kichik ilova orqali oladi. Oynasi yo'q: kompyuter `am start` bilan ishga tushiradi, u `Android/data/io.github.amanbayoff.adbhelper/files/` ga `<paket>.png` (96×96) va oxirida `index.json` yozadi. Batafsil: [CONTRACT.md](CONTRACT.md).
+ADB Manager telefondagi ilovalarning nomi va ikonkasini shu kichik ilova orqali oladi. Bu qismning oynasi yo'q: kompyuter `am start` bilan ishga tushiradi, u `Android/data/io.github.amanbayoff.adbhelper/files/` ga `<paket>.png` (96×96) va oxirida `index.json` yozadi. Batafsil: [CONTRACT.md](CONTRACT.md).
+
+Oynasi (`Cam`, ikki bo'lim: «Kamera» va «Ilovalar») dizayni: `docs/design/adb-helper/`. Vidjetlar `Ui.java`, ranglar `res/values` va `res/values-night`.
 
 ## Build
 Gradle va kutubxonasiz, faqat Android SDK build-tools (aapt2, javac, d8, zipalign, apksigner) va JDK:

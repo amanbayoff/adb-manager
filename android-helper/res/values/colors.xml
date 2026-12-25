@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#EEF2F8</color>
+    <color name="card">#FFFFFF</color>
+    <color name="card2">#F4F6F9</color>
+    <color name="border">#E3E6EA</color>
+    <color name="text">#1A1A1A</color>
+    <color name="muted">#5F6368</color>
+    <color name="accent">#0067C0</color>
+    <color name="ink">#FFFFFF</color>
+    <color name="success">#0F7B0F</color>
+    <color name="warning">#8A5A00</color>
+    <color name="error">#C42B1C</color>
+    <color name="track">#C3CAD5</color>
+    <color name="line">#747B84</color>
+    <color name="icon_bg">#05070F</color>
+</resources>

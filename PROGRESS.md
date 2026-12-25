@@ -69,8 +69,8 @@ Versiya 2.2.0 RELIZ QILINDI (2026-12-25, teg `v2.2.0`, branch `claude/gallant-br
 ## 2.3.0 rejasi: ADB Helper yangi ko'rinishi va ilovalar qismi (branch `claude/gallant-brown-f0u474`)
 Hammasi foydalanuvchi bilan savol-javobda kelishilgan, qayta so'ralmasin. Bitta relizda chiqadi. Foydalanuvchi «Boshla» dedi, keyin limit sabab yangi sessiyaga ko'chdi: kod hali yozilmagan. 2.2.0 kamerasi uning haqiqiy telefonida ishladi.
 
-1. [ ] **«Ilovalar» maketi:** `kamera.html` uslubida (quyida) ro'yxat, filtrlar, belgilash, ruxsatlar ekranlari. Suratini ko'rsatib, TASDIQ KUTILADI, keyin kod. **Holat:** maket chizildi (`docs/design/adb-helper/ilovalar.html`, yorug'i `#light`, 6 ekran), foydalanuvchiga ko'rsatildi, javob kutilyapti. Kod yozilmagan; tasdiqdan keyin 2-banddan boshlansin.
-2. [ ] **Yangi dizayn va ikki bo'lim:** `docs/design/adb-helper/kamera.html` (ranglar, o'lchamlar, A–E holatlar ichida). Pastda ikki tugma: «Kamera» va «Ilovalar»; ilova Kamera'dan ochiladi. Dizayndan farqlar (tasdiqlangan):
+1. [x] **«Ilovalar» maketi:** `kamera.html` uslubida (quyida) ro'yxat, filtrlar, belgilash, ruxsatlar ekranlari. Suratini ko'rsatib, TASDIQ KUTILADI, keyin kod. **Tasdiqlandi:** `docs/design/adb-helper/ilovalar.html` (yorug'i `#light`, 6 ekran).
+2. [x] **Yangi dizayn va ikki bo'lim:** (`Cam.java`, qismlari `Ui.java`, ranglar `res/values*`; «Ilovalar» bo'limi hozircha bo'sh, 4-bandda to'ladi) `docs/design/adb-helper/kamera.html` (ranglar, o'lchamlar, A–E holatlar ichida). Pastda ikki tugma: «Kamera» va «Ilovalar»; ilova Kamera'dan ochiladi. Dizayndan farqlar (tasdiqlangan):
    - Kutish holatida tugma «To'xtatish» (xizmat allaqachon ishlayapti); to'xtatilganda IP va kod ko'rinmaydi; ruxsat xatosida katta «Ruxsat berish» tugmasi.
    - Chiroq va Ko'zgu yonma-yon; eng kichik yozuv 12 sp; «o'chirse» emas «o'chirsa»; bir tarmoq haqidagi yozuv faqat Wi-Fi uchun.
    - Yorug'/qorong'i mavzu telefonga qarab. Til hozirgidek telefonga qarab (uz, aks holda ru). Kutubxonasiz, oddiy Android Views, nomli klasslar (anonim klass d8'ni yiqitadi).
@@ -93,7 +93,7 @@ Hammasi foydalanuvchi bilan savol-javobda kelishilgan, qayta so'ralmasin. Bitta 
 - Qo'shilmaydi (kelishilgan): telefonda jonli ko'rinish, qizish ogohlantirishi, fayl yuborish, chat, akkaunt.
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
-- Qilindi: «Ilovalar» maketi chizildi (6 ekran, yorug' va qorong'i). Holat: 0/7, 1-band tasdiq kutyapti. Keyingi: tasdiqdan keyin 2-band (yangi dizayn va ikki bo'lim).
+- Qilindi: ADB Helper'ning yangi Kamera ekrani va pastki ikki tugma (yorug'/qorong'i, uz/ru). Holat: 2/7. Keyingi: 3-band, kamera qo'shimchalari.
 - Qilindi: 2.3.0 (ADB Helper dizayni va ilovalar qismi) savol-javobda kelishildi, reja va dizayn fayli saqlandi. Holat: 0/7. Keyingi: «Ilovalar» maketini chizib, tasdiqlatish.
 - Qilindi: 2.2.0 reliz chiqdi, fayllar va 2.1.0 dan yangilanish yuklanishi tekshirildi. Holat: 3/3. Keyingi: haqiqiy telefonda sinash; so'ralsa `main`ga qo'shish.
 - Qilindi: kamerani telefondan boshqarish (ADB Helper), ikki tomon mos; 349 test o'tdi. Holat: 6/6. Keyingi: haqiqiy telefonda sinash, reliz faqat so'ralsa.

@@ -360,16 +360,19 @@ def frames(packets, name):
 
 
 def press(text):
-    """A finger on the button with this text."""
-    for _ in range(6):
+    """A finger on the button with this text; it may be below the edge of the screen."""
+    q = re.escape(text)
+    for n in range(6):
         xml = sh("uiautomator dump /sdcard/adbm_ui.xml >/dev/null 2>&1; cat /sdcard/adbm_ui.xml; rm -f /sdcard/adbm_ui.xml")
-        m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), xml)
+        m = re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % q, xml)
         if m:
             x1, y1, x2, y2 = map(int, m.groups())
-            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
-            return
+            if y2 - y1 > 60:  # else only its edge is seen
+                sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+                return
+        sh("input swipe 540 1200 540 700 300" if n < 3 else "input swipe 540 700 540 1200 300")
         time.sleep(1)
-    raise AssertionError(f"no button {text}: " + ", ".join(re.findall(r'text="([^"]+)"', xml)))
+    raise AssertionError(f"no button {text}: " + ", ".join(re.findall(r'(?:text|content-desc)="([^"]+)"', xml)))
 
 
 def phone_buttons(s, sink, note):
@@ -379,33 +382,38 @@ def phone_buttons(s, sink, note):
     s.set(cam="back", h=720, mic=True)
     assert said("mic", True) and until(lambda: note("video")[-1].get("cam") == "back")
     core.screenshot(A, os.path.join(OUT, "camera-phone.png"))
-    press("Камера включена")
+    press("Камера: Включена")
     assert said("on", False) and until(lambda: note("video")[-1] == {"on": False})
     time.sleep(1)
     k = kinds(3)
     assert camera.VIDEO not in k and camera.AUDIO in k, k  # no picture, the sound goes on
     core.screenshot(A, os.path.join(OUT, "camera-phone-off.png"))
     n = len(sink.got)
-    press("Камера выключена")
+    press("Камера: Выключена")
     assert said("on", True) and until(lambda: any(p[1] == camera.START for p in sink.got[n:]))
-    press("Микрофон включён")
+    press("Микрофон: Включён")
     assert said("mic", False)
     time.sleep(1)
     k = kinds(3)
     assert camera.AUDIO not in k and camera.VIDEO in k, k
-    press("Микрофон выключен")
+    press("Микрофон: Выключен")
     assert said("mic", True) and until(lambda: note("mic")[-1] == "on")
     press("Передняя")
     assert said("cam", "front") and until(lambda: note("video")[-1].get("cam") == "front")
     press("1080p")
     assert said("h", 1080) and until(lambda: note("video")[-1].get("h") == 1080)
-    press("Зеркало")
+    press("Зеркало: Выкл.")
     assert said("mirror", True)
     press("Задняя")
     assert until(lambda: note("video")[-1].get("cam") == "back" and note("video")[-1].get("has_torch"))
     time.sleep(1)
-    press("Фонарик")
+    press("Фонарик: Выкл.")
     assert said("torch", True) and until(lambda: note("video")[-1].get("torch") is True)
+    sh("cmd uimode night yes")  # the window is made anew, the camera goes on
+    press("Приложения")
+    press("Камера")
+    core.screenshot(A, os.path.join(OUT, "camera-phone-dark.png"))
+    sh("cmd uimode night no")
     s.set(h=720)  # and the computer again
     assert said("h", 720) and note("set")[-1] == dict(cam="back", h=720, on=True, mic=True, torch=True, mirror=True), note("set")[-1]
 
@@ -483,6 +491,10 @@ def camera_asks_on_the_phone():
     sh(f"am start -W -n {core.HELPER}/.Cam")
     assert until(lambda: "GrantPermissionsActivity" in sh("dumpsys activity activities | grep -i resumed")), sh("dumpsys activity activities | grep -i resumed")
     core.screenshot(A, os.path.join(OUT, "camera-ask.png"))
+    press_deny = lambda: core.key(A, "KEYCODE_BACK")  # noqa: E731
+    press_deny()
+    time.sleep(2)
+    core.screenshot(A, os.path.join(OUT, "camera-denied.png"))
     sh(f"am force-stop {core.HELPER}")
 
 

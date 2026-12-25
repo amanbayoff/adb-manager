@@ -18,7 +18,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <application android:label="ADB Helper" android:allowBackup="false">
+    <application android:label="ADB Helper" android:icon="@mipmap/icon" android:allowBackup="false">
         <!-- exported: started by `am start -n` from the shell (API 31+ requires it explicit) -->
         <activity android:name=".Dump"
             android:exported="true"
@@ -30,12 +30,11 @@
             android:exported="true"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
-        <!-- the camera for the PC; with an icon: over Wi-Fi it is opened by hand -->
+        <!-- the window: camera for the PC and the apps of the phone; over Wi-Fi it is opened by hand -->
         <activity android:name=".Cam"
             android:exported="true"
-            android:icon="@android:drawable/ic_menu_camera"
             android:launchMode="singleTask"
-            android:theme="@android:style/Theme.Material.NoActionBar">
+            android:theme="@style/App">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
