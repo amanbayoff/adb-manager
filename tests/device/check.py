@@ -1,6 +1,7 @@
 """Functions of the program on real Android (emulators in CI, see device.yml). Run by hand: python tests/device/check.py
 Not collected by pytest. It changes the phones: never run it with a phone you need."""
 import os
+import re
 import subprocess
 import sys
 import time
@@ -358,6 +359,60 @@ def frames(packets, name):
     return [int(x) for x in out.split(",")]
 
 
+def press(text):
+    """A finger on the button with this text."""
+    for _ in range(6):
+        xml = sh("uiautomator dump /sdcard/adbm_ui.xml >/dev/null 2>&1; cat /sdcard/adbm_ui.xml; rm -f /sdcard/adbm_ui.xml")
+        m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), xml)
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+            return
+        time.sleep(1)
+    raise AssertionError(f"no button {text}: " + ", ".join(re.findall(r'text="([^"]+)"', xml)))
+
+
+def phone_buttons(s, sink, note):
+    """The same controls on the phone itself."""
+    said = lambda k, v: until(lambda: note("set") and note("set")[-1][k] == v)  # noqa: E731
+    kinds = lambda sec: {p[1] for p in sink.take(sec)}  # noqa: E731
+    s.set(cam="back", h=720, mic=True)
+    assert said("mic", True) and until(lambda: note("video")[-1].get("cam") == "back")
+    core.screenshot(A, os.path.join(OUT, "camera-phone.png"))
+    import base64  # TEMPORARY LOOK
+    j = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(OUT, "camera-phone.png"), "-vf", "scale=420:-1", "-q:v", "6", "-f", "mjpeg", "-"], capture_output=True).stdout  # TEMPORARY LOOK
+    print("LOOK " + base64.b64encode(j).decode(), flush=True)  # TEMPORARY LOOK
+    press("Камера включена")
+    assert said("on", False) and until(lambda: note("video")[-1] == {"on": False})
+    time.sleep(1)
+    k = kinds(3)
+    assert camera.VIDEO not in k and camera.AUDIO in k, k  # no picture, the sound goes on
+    core.screenshot(A, os.path.join(OUT, "camera-phone-off.png"))
+    n = len(sink.got)
+    press("Камера выключена")
+    assert said("on", True) and until(lambda: any(p[1] == camera.START for p in sink.got[n:]))
+    press("Микрофон включён")
+    assert said("mic", False)
+    time.sleep(1)
+    k = kinds(3)
+    assert camera.AUDIO not in k and camera.VIDEO in k, k
+    press("Микрофон выключен")
+    assert said("mic", True) and until(lambda: note("mic")[-1] == "on")
+    press("Передняя")
+    assert said("cam", "front") and until(lambda: note("video")[-1].get("cam") == "front")
+    press("1080p")
+    assert said("h", 1080) and until(lambda: note("video")[-1].get("h") == 1080)
+    press("Зеркало")
+    assert said("mirror", True)
+    press("Задняя")
+    assert until(lambda: note("video")[-1].get("cam") == "back" and note("video")[-1].get("has_torch"))
+    time.sleep(1)
+    press("Фонарик")
+    assert said("torch", True) and until(lambda: note("video")[-1].get("torch") is True)
+    s.set(h=720)  # and the computer again
+    assert said("h", 720) and note("set")[-1] == dict(cam="back", h=720, on=True, mic=True, torch=True, mirror=True), note("set")[-1]
+
+
 @check
 def phone_camera():
     sdk = int(sh("getprop ro.build.version.sdk"))
@@ -382,13 +437,13 @@ def phone_camera():
     try:
         assert until(lambda: any(p[1] == camera.VIDEO for p in sink.got)), events
         a = sink.take(5)
-        core.screenshot(A, os.path.join(OUT, "camera-phone.png"))
         first = next(p for p in sink.got if p[1] == camera.START)[4]
         size = [first[0] << 8 | first[1], first[2] << 8 | first[3]]
         shown = frames(sink.got, "camera-back")
         assert size == shown[:2] == [1280, 720] and shown[2] > 30, (size, shown)
         sound = sum(len(p[4]) for p in a if p[1] == camera.AUDIO)
-        s.set(mic=False)
+        phone_buttons(s, sink, note)
+        s.set(mic=False, torch=False)
         time.sleep(1)
         b = sink.take(3)
         assert not any(p[1] == camera.AUDIO for p in b) and any(p[1] == camera.VIDEO for p in b)  # no microphone: the picture goes on

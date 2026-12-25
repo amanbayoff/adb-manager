@@ -33,7 +33,6 @@
         <!-- the camera for the PC; with an icon: over Wi-Fi it is opened by hand -->
         <activity android:name=".Cam"
             android:exported="true"
-            android:label="ADB Manager Camera"
             android:icon="@android:drawable/ic_menu_camera"
             android:launchMode="singleTask"
             android:theme="@android:style/Theme.Material.NoActionBar">

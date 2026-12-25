@@ -1473,6 +1473,9 @@ class FakeStream:
     def set(self, **w):
         self.sets.append(w)
 
+    def follow(self, said):
+        self.followed = said
+
     def stop(self, close_phone=False):
         self.stopped = close_phone
 
@@ -1506,7 +1509,7 @@ def test_camera_runs_over_usb_and_changes_live(cam, tmp_path):
     QTest.mouseClick(p.usb, Qt.MouseButton.LeftButton)
     assert wait(lambda: c.phase == "live", 2000)
     st = c.stream
-    assert st.sets == [dict(cam="back", h=720, mic=False, torch=False)] and p.usb.isHidden() and not p.halt.isHidden()
+    assert st.sets == [dict(cam="back", h=720, on=True, mic=False, torch=False, mirror=False)] and p.usb.isHidden() and not p.halt.isHidden()
     assert not p.torch.isEnabled()
     st.event("status", {"video": {"cam": "back", "w": 1280, "h": 720, "has_torch": True}})
     assert wait(lambda: p.torch.isEnabled(), 2000) and "1280×720" in p.state.text()
@@ -1514,7 +1517,7 @@ def test_camera_runs_over_usb_and_changes_live(cam, tmp_path):
     p.facing.setCurrentIndex(0)
     QTest.mouseClick(p.mic, Qt.MouseButton.LeftButton)
     QTest.mouseClick(p.torch, Qt.MouseButton.LeftButton)
-    assert st.sets[-1] == dict(cam="front", h=1080, mic=True, torch=True)
+    assert st.sets[-1] == dict(cam="front", h=1080, on=True, mic=True, torch=True, mirror=False)
     QTest.mouseClick(p.mirror, Qt.MouseButton.LeftButton)
     assert c.host.setups[-1][0] is True
     s = saved(tmp_path)
@@ -1531,6 +1534,28 @@ def test_camera_runs_over_usb_and_changes_live(cam, tmp_path):
     st.event("end", "late")  # of a stopped stream: no message
     QTest.qWait(50)
     assert not w.dialog
+
+
+def test_camera_buttons_of_the_phone_are_seen_here(cam, tmp_path):
+    w = cam(cam_facing="back", cam_mic=True)
+    p, c = w.pages["camera"], w.cam
+    w.serial, w.devs = "A", [A]
+    c.start_adb()
+    assert wait(lambda: c.phase == "live", 2000)
+    st, n = c.stream, len(c.stream.sets)
+    st.event("status", {"set": dict(cam="front", h=1080, on=False, mic=False, torch=False, mirror=True)})
+    assert wait(lambda: p.state.text() == i18n.t("cam.paused"), 2000)
+    assert (p.facing.currentData(), p.quality.currentData(), p.mic.isChecked(), p.mirror.isChecked()) == ("front", 1080, False, True)
+    assert c.host.setups[-1][0] is True and c.host.setups[-1][2] == i18n.t("cam.paused")
+    assert len(st.sets) == n and st.followed["cam"] == "front"  # the phone is not told its own words
+    s = saved(tmp_path)
+    assert (s["cam_facing"], s["cam_quality"], s["cam_mic"], s["cam_mirror"]) == ("front", 1080, False, True)
+    QTest.mouseClick(p.pause, Qt.MouseButton.LeftButton)
+    assert st.sets[-1]["on"] is True and p.pause.text().strip() == i18n.t("cam.pause")
+    st.event("status", {"set": dict(on=False)})
+    assert wait(lambda: not c.on, 2000)
+    c.stop()
+    assert c.on and p.pause.isHidden() and c.host.setups[-1][2] == i18n.t("cam.off")  # the next start shows the picture
 
 
 def test_camera_preview_only_while_the_page_is_open(cam):

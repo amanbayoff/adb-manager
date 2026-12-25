@@ -214,8 +214,13 @@ public class CamService extends Service implements Runnable {
         volatile boolean closed;
         int frames; // video packets in the queue
         boolean skip; // frames are dropped until the next key frame
-        Video video;
+        volatile Video video;
         Mic mic;
+        // what both sides see; changed here by the phone's window and by the computer, then told to the computer
+        String cam = "back";
+        int height = 720;
+        boolean on = true, sound, torch, mirror;
+        volatile String micState = "off";
         PowerManager.WakeLock wake;
         WifiManager.WifiLock wifi;
 
@@ -288,9 +293,27 @@ public class CamService extends Service implements Runnable {
                     own.stopSelf();
                     return;
                 }
-                video.want(j.optString("cam", "back"), j.optInt("h", 720), j.optBoolean("torch"));
-                microphone(j.optBoolean("mic"));
+                change(j);
             }
+        }
+
+        /** Only the given keys change. The answer is always the whole state: the last change wins on both sides. */
+        synchronized void change(JSONObject j) {
+            Video v = video;
+            if (closed || v == null) return;
+            cam = j.optString("cam", cam).equals("front") ? "front" : "back";
+            height = j.optInt("h", height) >= 1080 ? 1080 : 720;
+            on = j.optBoolean("on", on);
+            sound = j.optBoolean("mic", sound);
+            torch = j.optBoolean("torch", torch);
+            mirror = j.optBoolean("mirror", mirror); // the computer turns the picture
+            try {
+                status("set", new JSONObject().put("cam", cam).put("h", height).put("on", on).put("mic", sound).put("torch", torch).put("mirror", mirror));
+            } catch (org.json.JSONException e) {
+                // never with these values
+            }
+            v.want(on ? cam : "", height, torch);
+            microphone(sound);
         }
 
         void microphone(boolean on) {
@@ -298,15 +321,20 @@ public class CamService extends Service implements Runnable {
             if (!on) {
                 mic.off = true;
                 mic = null;
-                status("mic", "off");
+                heard("off");
                 return;
             }
             if (!own.allowed(Manifest.permission.RECORD_AUDIO)) {
-                status("mic", "denied");
+                heard("denied");
                 return;
             }
             mic = new Mic(this);
             mic.start();
+        }
+
+        void heard(String s) {
+            micState = s;
+            status("mic", s);
         }
 
         void status(String key, Object value) {
@@ -345,8 +373,10 @@ public class CamService extends Service implements Runnable {
                 out.notifyAll();
             }
             close(sock);
-            if (video != null) video.want(null, 0, false);
-            if (mic != null) mic.off = true;
+            synchronized (this) {
+                if (video != null) video.want(null, 0, false);
+                if (mic != null) mic.off = true;
+            }
             if (wake != null) wake.release();
             if (wifi != null && wifi.isHeld()) wifi.release();
             synchronized (own) {
@@ -406,7 +436,7 @@ public class CamService extends Service implements Runnable {
                 r = new AudioRecord(MediaRecorder.AudioSource.MIC, 48000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 1920 * 5));
                 r.startRecording();
                 if (r.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IllegalStateException("busy");
-                if (!off) c.status("mic", "on");
+                if (!off) c.heard("on");
                 byte[] b = new byte[1920];
                 while (!off && !c.closed) {
                     int n = r.read(b, 0, b.length);
@@ -414,7 +444,7 @@ public class CamService extends Service implements Runnable {
                     if (n > 0 && !off) c.put(new Packet(AUDIO, 0, 0, System.nanoTime() / 1000, java.util.Arrays.copyOf(b, n)));
                 }
             } catch (RuntimeException e) {
-                c.status("mic", "error");
+                if (!off) c.heard("error");
             } finally {
                 if (r != null) r.release();
             }

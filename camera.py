@@ -286,6 +286,12 @@ def first(link, seconds, stop=lambda: False, pause=1.0):
         time.sleep(pause)
 
 
+def chosen(value):
+    """Usable part of the state the phone told."""
+    good = dict(cam=("front", "back"), h=(720, 1080), on=(True, False), mic=(True, False), torch=(True, False), mirror=(True, False))
+    return {k: v for k, v in value.items() if k in good and v in good[k]} if isinstance(value, dict) else {}
+
+
 class Stream:
     """Passes the phone's packets to the host. on_event(kind, value): "status" dict, "live", "retry", "end" text ("" after stop())."""
     RETRY = 30  # s: how long a broken connection is tried again
@@ -298,9 +304,15 @@ class Stream:
         threading.Thread(target=self._alive, daemon=True).start()
 
     def set(self, **wishes):
-        """cam "front"/"back", h 720/1080, mic, torch: works while the picture runs."""
-        self.wishes.update(wishes)
-        self._say(self.wishes)
+        """cam "front"/"back", h 720/1080, on (the picture), mic, torch, mirror: works while the picture runs."""
+        new = {k: v for k, v in wishes.items() if self.wishes.get(k) != v}  # the rest may just be changing on the phone
+        self.wishes.update(new)
+        if new:
+            self._say(new)
+
+    def follow(self, said):
+        """The state the phone told ("set" of a status): also what a new connection starts with."""
+        self.wishes.update(said)
 
     def _say(self, obj=None):
         try:
@@ -358,7 +370,10 @@ class Stream:
                 if not self.host.send(kind, data, flags, turn, pts):
                     raise ValueError("adbm-cam.exe")
             elif kind == STATUS:
-                self.on_event("status", json.loads(data))
+                said = json.loads(data)
+                if isinstance(said.get("video"), dict) and said["video"].get("on") is False:
+                    self.host.send(IDLE)  # its last picture must not stay
+                self.on_event("status", said)
 
     def stop(self, close_phone=False):
         """close_phone: the helper on the phone ends too (it was started from here)."""

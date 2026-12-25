@@ -52,10 +52,10 @@ Chapda bo'limlar, tepada qidiruv (Ctrl+K), chap yuqorida telefon tanlanadi.
 ### Telefon kamera va mikrofon o'rnida
 
 1. **Камера** sahifasida **Установить** ni bosing: Windows'ga kamera va (xohlasangiz) VB-CABLE mikrofon drayveri o'rnatiladi. VB-CABLE'dan keyin kompyuterni qayta yoqing.
-2. Telefonni USB yoki QR orqali ulab, **Включить камеру** ni bosing. Telefonga kichik «ADB Manager Camera» ilovasi o'rnatiladi.
+2. Telefonni USB yoki QR orqali ulab, **Включить камеру** ni bosing. Telefonga kichik «ADB Helper» ilovasi o'rnatiladi.
 3. Zoom, Teams, Telegram yoki brauzerda «ADB Manager (Windows Virtual Camera)» kamerasini va «CABLE Output» mikrofonini tanlang. Kamera ADB Manager ochiq paytda ko'rinadi.
 
-Kabelsiz: telefonda «ADB Manager Camera»ni oching, ekrandagi IP va kodni kompyuterga kiriting (bitta Wi‑Fi). Video tarmoqda shifrlanmaydi. Old/orqa kamera, 720p/1080p, mikrofon, ko'zgu va chiroq uzatish paytida almashadi.
+Kabelsiz: telefonda «ADB Helper»ni oching, ekrandagi IP va kodni kompyuterga kiriting (bitta Wi‑Fi). Video tarmoqda shifrlanmaydi. Old/orqa kamera, 720p/1080p, tasvir, mikrofon, ko'zgu va chiroq uzatish paytida ham kompyuterdan, ham telefondagi ADB Helper oynasidan boshqariladi.
 
 ### Telefonni ko'chirish
 

@@ -151,7 +151,7 @@ def test_stream_passes_packets_and_live_changes(phone, host):
     assert not any(n.startswith(("got 5", "got 4")) for n in host.news)
     assert until(lambda: ("status", {"video": {"cam": "back", "w": 1280, "h": 720}}) in events)
     s.set(cam="front", mic=False)
-    assert until(lambda: phone.wishes()[-1] == dict(cam="front", h=720, mic=False, torch=False))
+    assert until(lambda: phone.wishes()[-1] == dict(cam="front", mic=False))  # only what changed
     s.stop(close_phone=True)
     assert until(lambda: events[-1] == ("end", "")) and link.closed == 1
     assert until(lambda: phone.wishes()[-1] == {"quit": True})
@@ -194,6 +194,30 @@ def test_silent_phone_is_connected_again(phone, host, monkeypatch):
     s = camera.Stream(link(), link, host, dict(cam="back"), lambda k, v: events.append(k))
     assert until(lambda: events[:3] == ["live", "retry", "live"])
     s.stop()
+
+
+def test_picture_off_on_the_phone(phone, host):
+    events, link = [], Link(phone)
+    s = camera.Stream(link(), link, host, dict(cam="back", on=True), lambda k, v: events.append((k, v)))
+    assert until(lambda: phone.wishes())
+    phone.send(camera.VIDEO, b"last")
+    phone.send(camera.STATUS, b'{"video": {"on": false}}')
+    phone.send(camera.AUDIO, b"sound")
+    assert until(lambda: any(n.startswith("got 3") for n in host.news))
+    kinds = [n.split()[1] for n in host.news if n.startswith("got")]
+    assert kinds == ["2", "11", "3"]  # the idle picture replaces the last one, the sound goes on
+    s.follow(dict(cam="front", on=False))
+    phone.socks[0].shutdown(socket.SHUT_RDWR)
+    assert until(lambda: len(phone.wishes()) == 2) and phone.wishes()[-1] == dict(cam="front", on=False)  # the phone's choice survives
+    s.set(cam="front", on=False)  # nothing new: nothing said
+    s.set(on=True)
+    assert until(lambda: len(phone.wishes()) == 3) and phone.wishes()[-1] == dict(on=True)
+    s.stop()
+
+
+def test_only_sane_choices_are_taken():
+    assert camera.chosen(dict(cam="front", h=1080, on=False, x=1)) == dict(cam="front", h=1080, on=False)
+    assert camera.chosen(dict(cam="side", h=5, mic="yes", torch=[1])) == {} == camera.chosen("text")
 
 
 def test_stream_gives_up_when_the_phone_is_gone(phone, host, monkeypatch):

@@ -7,6 +7,9 @@ T = {
     "nav.camera": ("Камера", "Kamera"),
     "cam.sub": ("Телефон вместо веб-камеры и микрофона компьютера", "Telefon kompyuterning veb-kamerasi va mikrofoni o'rnida"),
     "cam.off": ("Остановлено", "To'xtatilgan"),
+    "cam.paused": ("Камера выключена", "Kamera o'chirilgan"),
+    "cam.pause": ("Выключить изображение", "Tasvirni o'chirish"),
+    "cam.resume": ("Включить изображение", "Tasvirni yoqish"),
     "cam.start": ("Подключение… Если телефон просит разрешения, нажмите «Разрешить».", "Ulanmoqda… Telefon ruxsat so'rasa, «Ruxsat berish»ni bosing."),
     "cam.live": ("Камера передаётся", "Kamera uzatilmoqda"),
     "cam.retry": ("Связь прервалась, подключаюсь снова…", "Aloqa uzildi, qayta ulanmoqda…"),
@@ -18,9 +21,9 @@ T = {
                    "USB yoki QR orqali ulangan telefon uchun. Zoom, Teams, Telegram yoki brauzerda «ADB Manager (Windows Virtual Camera)» kamerasi va «CABLE Output» mikrofonini tanlang."),
     "cam.preview": ("Предпросмотр", "Jonli ko'rinish"),
     "cam.wifi": ("По Wi‑Fi без кабеля", "Wi‑Fi orqali, kabelsiz"),
-    "cam.wifi.help": ("Откройте на телефоне «ADB Manager Camera» и введите адрес и код с его экрана. Приложение появляется после первого включения камеры по USB или QR. "
+    "cam.wifi.help": ("Откройте на телефоне «ADB Helper» и введите адрес и код с его экрана. Приложение появляется после первого включения камеры по USB или QR. "
                       "Видео в сети не шифруется: используйте только свою сеть.",
-                      "Telefonda «ADB Manager Camera»ni oching va ekranidagi manzil bilan kodni kiriting. Ilova kamera birinchi marta USB yoki QR orqali yoqilgach paydo bo'ladi. "
+                      "Telefonda «ADB Helper»ni oching va ekranidagi manzil bilan kodni kiriting. Ilova kamera birinchi marta USB yoki QR orqali yoqilgach paydo bo'ladi. "
                       "Video tarmoqda shifrlanmaydi: faqat o'z tarmog'ingizda ishlating."),
     "cam.wifi.bad": ("Введите IP-адрес (например, 192.168.1.5) и 6 цифр кода с экрана телефона.", "Telefon ekranidagi IP manzil (masalan, 192.168.1.5) va 6 xonali kodni kiriting."),
     "cam.ip": ("IP-адрес телефона", "Telefonning IP manzili"),
@@ -81,8 +84,8 @@ T = {
                               "ADB Manager kamerasi Windows'dan o'chirilsinmi? VB-CABLE'ni bu dastur o'rnatmagan, shuning uchun u qoladi."),
     "cam.remove.busy": ("Удаление камеры", "Kamera o'chirilmoqda"),
     "cam.removed": ("Удалено.", "O'chirildi."),
-    "cam.helper.new": ("На телефон будет установлено небольшое приложение «ADB Manager Camera». Оно передаёт камеру и микрофон только этому компьютеру или по коду с экрана.",
-                       "Telefonga kichik «ADB Manager Camera» ilovasi o'rnatiladi. U kamera va mikrofonni faqat shu kompyuterga yoki ekrandagi kod bo'yicha uzatadi."),
+    "cam.helper.new": ("На телефон будет установлено небольшое приложение «ADB Helper». Оно передаёт камеру и микрофон только этому компьютеру или по коду с экрана.",
+                       "Telefonga kichik «ADB Helper» ilovasi o'rnatiladi. U kamera va mikrofonni faqat shu kompyuterga yoki ekrandagi kod bo'yicha uzatadi."),
     "cam.helper.old": ("На телефоне старая версия помощника ADB Manager. Она будет удалена, и установится новая. Ваши данные не затрагиваются.",
                        "Telefonda ADB Manager yordamchisining eski versiyasi bor. U o'chirilib, yangisi o'rnatiladi. Ma'lumotlaringizga tegilmaydi."),
     "cam.no_apk": ("нет файла helper\\adb-helper.apk", "helper\\adb-helper.apk fayli yo'q"),
@@ -90,7 +93,7 @@ T = {
     "cam.err.android": ("Камера работает на Android 12 и новее.", "Kamera Android 12 va undan yuqorida ishlaydi."),
     "cam.err.helper": ("Не удалось подготовить телефон: {e}", "Telefonni tayyorlab bo'lmadi: {e}"),
     "cam.err.wait": ("Камера на телефоне не запустилась. Разблокируйте телефон, разрешите доступ к камере и попробуйте снова.", "Telefonda kamera ishga tushmadi. Telefon qulfini oching, kameraga ruxsat bering va yana urinib ko'ring."),
-    "cam.err.net": ("Телефон не отвечает. Проверьте, что на нём открыто «ADB Manager Camera», а телефон и компьютер в одной сети.", "Telefon javob bermayapti. Unda «ADB Manager Camera» ochiqligini, telefon va kompyuter bitta tarmoqda ekanini tekshiring."),
+    "cam.err.net": ("Телефон не отвечает. Проверьте, что на нём открыто «ADB Helper», а телефон и компьютер в одной сети.", "Telefon javob bermayapti. Unda «ADB Helper» ochiqligini, telefon va kompyuter bitta tarmoqda ekanini tekshiring."),
     "cam.err.code": ("Неверный код. Посмотрите его на экране телефона ещё раз: он мог измениться.", "Kod noto'g'ri. Uni telefon ekranidan yana qarang: u o'zgargan bo'lishi mumkin."),
     "cam.err.busy": ("К телефону уже подключён другой компьютер.", "Telefonga boshqa kompyuter ulangan."),
     "cam.err.lost": ("телефон отключился", "telefon uzildi"),

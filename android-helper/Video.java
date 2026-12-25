@@ -38,7 +38,8 @@ class Video implements Runnable, Executor {
 
     String cam;
     int height;
-    boolean torch, front, hasTorch;
+    boolean torch, front;
+    volatile boolean hasTorch; // also for the phone's window
     int sensor;
     volatile int device; // degrees clockwise the phone is held at
     Shot shot;
@@ -52,7 +53,7 @@ class Video implements Runnable, Executor {
         tilt.enable();
     }
 
-    /** cam null: turn everything off. */
+    /** cam "": no picture for now, the sound goes on; null: the end. */
     void want(String cam, int height, boolean torch) {
         wantCam = cam;
         wantHeight = height >= 1080 ? 1080 : 720;
@@ -77,6 +78,18 @@ class Video implements Runnable, Executor {
         if (c == null) {
             tilt.disable();
             stop();
+            return;
+        }
+        if (c.isEmpty()) {
+            if (c.equals(cam)) return;
+            stop();
+            cam = c;
+            hasTorch = false;
+            try {
+                client.status("video", new JSONObject().put("on", false)); // after the last picture
+            } catch (org.json.JSONException e) {
+                // never with these values
+            }
             return;
         }
         if (shot != null && c.equals(cam) && wantHeight == height) {
@@ -108,7 +121,7 @@ class Video implements Runnable, Executor {
         stop();
         client.status("error", why);
         work.removeCallbacks(this);
-        if (wantCam != null) work.postDelayed(this, 2000);
+        if (wantCam != null && !wantCam.isEmpty()) work.postDelayed(this, 2000);
     }
 
     void tell(Size s) {

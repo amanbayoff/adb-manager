@@ -33,6 +33,7 @@ Android 11+ da `adb pull` `Android/data` dan o'qiy olishi (shell foydalanuvchisi
 - `.Cam` oynasi IP manzil va 6 xonali kodni ko'rsatadi va `CamService`ni (fon xizmati) ishga tushiradi. Ekran o'chsa ham ishlaydi. 15 daqiqa hech kim ulanmasa, o'zi tugaydi.
 - Port: TCP 47123. Kod har ishga tushganda yangi; 5 marta xato kiritilsa, almashadi. USB'da kompyuter uni `files/cam.json` dan o'qiydi: `{"port": 47123, "code": "123456"}` (boshqa ilovalar bu papkani ko'rmaydi).
 - Salomlashuv: telefon `ADBMCAM4` + 16 bayt tasodifiy son; kompyuter HMAC-SHA256(kod, son); telefon 1 bayt: 1 ruxsat, 0 kod xato, 2 band.
-- Keyin telefon paketlar yuboradi (`native/README.md` dagi jadval), kompyuter esa JSON qatorlar: `{"cam": "front"|"back", "h": 720|1080, "mic": true, "torch": false}`. Bo'sh qator: aloqa bor (har 2 s). `{"quit": true}`: xizmat tugasin.
-- Holat paketlari: `{"video": {"cam", "w", "h", "torch", "has_torch"}}`, `{"mic": "on"|"off"|"denied"|"error"}`, `{"error": "busy"|matn}`.
+- Keyin telefon paketlar yuboradi (`native/README.md` dagi jadval), kompyuter esa JSON qatorlar: `{"cam": "front"|"back", "h": 720|1080, "on": true, "mic": true, "torch": false, "mirror": false}`; faqat berilgan kalitlar o'zgaradi. `on: false`: tasvir yo'q, ovoz va aloqa davom etadi. Bo'sh qator: aloqa bor (har 2 s). `{"quit": true}`: xizmat tugasin.
+- Holatning egasi telefon: kompyuter yoki telefondagi tugma nimani o'zgartirsa ham, `{"set": {...oltita kalit}}` keladi va kompyuter shunga moslanadi. `mirror`ni kompyuter bajaradi.
+- Boshqa holat paketlari: `{"video": {"on": false}}` (oxirgi kadrdan keyin), `{"video": {"cam", "w", "h", "torch", "has_torch"}}`, `{"mic": "on"|"off"|"denied"|"error"}`, `{"error": "busy"|matn}`.
 - Kod tarmoqda ochiq ketmaydi, lekin video va ovoz shifrlanmaydi.

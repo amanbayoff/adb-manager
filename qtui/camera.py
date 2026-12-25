@@ -22,7 +22,7 @@ class Cam:
         self.win = win
         self.pc = None  # camera.state(): what is installed; None: not looked yet
         self.host = self.stream = self.token = None  # token: the attempt that runs now; older ones are ignored
-        self.phase, self.usb, self.torch = "off", False, False  # phase: off, start, retry, live
+        self.phase, self.usb, self.torch, self.on = "off", False, False, True  # phase: off, start, retry, live
         self.camera = self.mic = self.trouble = ""  # last news of the host and trouble of the phone
         self.video, self.phone_mic, self.preview = {}, "", False
 
@@ -72,7 +72,7 @@ class Cam:
 
     def send_setup(self):
         if self.host:
-            self.host.setup(self.win.cfg["cam_mirror"], self.preview, t("cam.off"))
+            self.host.setup(self.win.cfg["cam_mirror"], self.preview, t("cam.off" if self.on else "cam.paused"))
 
     def news(self, line):
         core.log("camera: " + line)
@@ -152,7 +152,23 @@ class Cam:
     # --- phone side ---
     def wishes(self):
         c = self.win.cfg
-        return dict(cam=c["cam_facing"], h=c["cam_quality"], mic=c["cam_mic"], torch=self.torch)
+        return dict(cam=c["cam_facing"], h=c["cam_quality"], on=self.on, mic=c["cam_mic"], torch=self.torch, mirror=c["cam_mirror"])
+
+    def followed(self, said):
+        """Somebody used the buttons on the phone (or it confirms ours): the same here."""
+        if self.stream:
+            self.stream.follow(said)
+        self.on, self.torch = said.get("on", self.on), said.get("torch", self.torch)
+        for key, name in (("cam", "cam_facing"), ("h", "cam_quality"), ("mic", "cam_mic"), ("mirror", "cam_mirror")):
+            if key in said and said[key] != self.win.cfg[name]:
+                self.win.put(name, said[key])
+        self.send_setup()
+
+    def pause(self):
+        """The picture off or on; the sound and the connection stay."""
+        self.on = not self.on
+        self.changed()
+        self.paint()
 
     def changed(self):
         """A control was moved: at once, also while the picture runs."""
@@ -228,8 +244,11 @@ class Cam:
             if isinstance(value.get("video"), dict):
                 self.video = value["video"]
             self.phone_mic = str(value.get("mic", self.phone_mic))
+            if "set" in value:
+                self.followed(camera.chosen(value["set"]))
         elif kind == "end":
             self.token, self.stream, self.phase = None, None, "off"
+            self.torch, self.on = False, True
             if value:
                 self.win.error(t("nav.camera"), value)
         else:
@@ -239,7 +258,8 @@ class Cam:
     def stop(self):
         if self.stream:
             self.stream.stop(close_phone=self.usb)
-        self.token, self.stream, self.phase, self.torch = None, None, "off", False
+        self.token, self.stream, self.phase, self.torch, self.on = None, None, "off", False, True
+        self.send_setup()
         self.paint()
 
     def close(self):
@@ -253,6 +273,8 @@ class Cam:
     def status(self):
         """(text, color name) of the status line."""
         if self.phase == "live":
+            if not self.on:
+                return t("cam.paused"), "warn"
             if self.trouble:
                 return t("cam.busy") if self.trouble == "busy" else t("cam.trouble", e=self.trouble), "err"
             return (t("cam.live") + (f" · {self.video['w']}×{self.video['h']}" if self.video.get("w") else ""), "ok") if self.video else (t("cam.start"), "dim")
@@ -296,8 +318,9 @@ class CameraPage(Page):
         side, s = box(gap=8)
         self.state = label("", "b", wrap=True)
         self.usb = win.btn(t("cam.usb"), "usb", "acc", cam.start_adb)
+        self.pause = button(t("cam.pause"), "video", click=cam.pause)
         self.halt = button(t("cam.stop"), "stop", click=cam.stop)
-        add(s, self.state, label(t("cam.choose"), "dim", wrap=True), flow_row(self.usb, self.halt), None)
+        add(s, self.state, label(t("cam.choose"), "dim", wrap=True), flow_row(self.usb, self.halt, self.pause), None)
         add(h, self.view, side)
         h.setStretch(1, 1)
         v.addWidget(f)
@@ -387,6 +410,14 @@ class CameraPage(Page):
         on = cam.phase != "off"
         self.usb.setVisible(not on)
         self.halt.setVisible(on)
+        self.pause.setVisible(cam.phase == "live")
+        self.pause.setText("  " + t("cam.pause" if cam.on else "cam.resume"))
+        for c, key in ((self.facing, "cam_facing"), (self.quality, "cam_quality")):  # may be changed on the phone
+            c.blockSignals(True)
+            c.setCurrentIndex(max(0, c.findData(win.cfg[key])))
+            c.blockSignals(False)
+        self.mic.setChecked(win.cfg["cam_mic"])
+        self.mirror.setChecked(win.cfg["cam_mirror"])
         win.enable(self.wifi, not on)
         if cam.phase in ("off", "start"):
             self.view.setText(t("cam.preview"))
