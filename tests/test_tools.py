@@ -171,3 +171,26 @@ def test_packages_lists_run_together(fake):
     fake[1].append(("pm list packages -d", (False, "error: device offline")))
     with pytest.raises(RuntimeError):
         core.packages("S")
+
+
+def test_known_wifi_phone_comes_back(monkeypatch):
+    net, tried = [("adb-R58-ab", "_adb-tls-connect._tcp", "192.168.1.5:41000"), ("adb-R58", "_adb._tcp", "192.168.1.5:5555"),
+                  ("adb-NEW-x", "_adb-tls-connect._tcp", "192.168.1.9:4000"), ("adb-Q", "_adb-tls-pairing._tcp", "192.168.1.5:1")], []
+    monkeypatch.setattr(tools, "mdns_services", lambda: net)
+    answer = [True]
+    monkeypatch.setattr(core, "connect", lambda a: (tried.append(a), (answer[0], ""))[1])
+    assert tools.moved("192.168.1.5:37000") == "192.168.1.5:41000" and tools.moved("192.168.1.7") is None
+    for serial in ("192.168.1.5:41000", "R58", "adb-R58-ab._adb-tls-connect._tcp"):  # Wi-Fi, cable, connected by adb itself
+        assert tools.wifi_look(["adb-R58-ab", "adb-R58"], [serial], {}) == (["adb-R58-ab", "adb-R58"], []) and not tried
+    seen, names = {}, ["adb-R58-ab", "adb-R58"]
+    assert tools.wifi_look(names, [], seen) == ([], []) and not tried  # first look: adb may do it by itself
+    assert tools.wifi_look(names, [], seen) == ([], ["192.168.1.5:41000"]) and tried == ["192.168.1.5:41000"]  # once per phone, never a stranger
+    answer[0], seen = False, {}
+    tried.clear()
+    for _ in range(9):
+        tools.wifi_look(names[:1], [], seen)
+    assert len(tried) == 3  # it does not want: left alone
+    net[0] = ("adb-R58-ab", "_adb-tls-connect._tcp", "192.168.1.5:42000")
+    for _ in range(2):
+        tools.wifi_look(names[:1], [], seen)
+    assert tried[-1] == "192.168.1.5:42000"

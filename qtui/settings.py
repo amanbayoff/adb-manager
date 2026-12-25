@@ -63,6 +63,7 @@ class SettingsPage(Page):
             setting("eye", t("alpha").split(",")[0], "", self.alpha), 10,
             label(t("set.work"), "b"), 2, self.switch("chat", "quiet", t("quiet.help")), self.switch("save", "backup_apk", "", t("apkcopy.setting")),
             setting("usb", t("set.adb.src"), "", self.adb), self.switch("power", "kill_adb"), self.switch("history", "keep_history"),
+            self.switch("phone_link_setup", "wifi_auto", t("wifi_auto.help")),
             setting("delete", t("set.wifi"), "", button(t("clear_history"), click=self.clear_history)), 10,
             label(t("set.cache"), "b"), 2)
         f, c = box(name="card", m=(16, 12, 16, 14), gap=8)
@@ -123,6 +124,7 @@ class SettingsPage(Page):
 
     def clear_history(self):
         self.win.put("history", [])
+        self.win.put("wifi_names", [])
         if "devices" in self.win.pages:
             self.win.pages["devices"].fill_history()
         core.log(t("history.cleared"))

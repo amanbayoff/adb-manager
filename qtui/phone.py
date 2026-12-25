@@ -20,7 +20,7 @@ def gone(out):
 
 def why(out):
     """adb's error in words for the user."""
-    return t("phone.gone") if gone(out) else t("act.timeout") if "timed out" in out else t("fail.short", e=core.short(out))
+    return t("input.short") if "INJECT_EVENTS" in out else t("phone.gone") if gone(out) else t("act.timeout") if "timed out" in out else t("fail.short", e=core.short(out))
 
 
 class PhoneMixin:
@@ -30,6 +30,7 @@ class PhoneMixin:
         self.names = {}  # serial: the commercial name
         self.pics = {}  # serial: ("wait" | "ok" | "live" | "none" | "offline" | "error", path)
         self.images = {}  # (serial, pkg, size): QPixmap
+        self.input_told, self.finding, self.wifi_off, self.wifi_seen = set(), False, False, {}  # wifi_off: the user disconnected
         self.appwins = []  # (serial, process) of the apps open in a window
         self.vers, self.sizes = {}, {}  # serial: {pkg: version}; (serial, pkg): bytes
         self.labels = {}  # serial: ({pkg: label}, {pkg: icon path}) from the helper
@@ -96,6 +97,43 @@ class PhoneMixin:
             self.poll()
         if fails:
             self.error(title, t("fail.n", n=len(fails)) + "\n\n" + "\n".join(f"{n}: {core.short(out)}" for n, out in fails[:10]))
+
+    def check_input(self, s):
+        """A window of the phone is open: if the phone ignores mouse and keyboard, say which switch is missing."""
+        def done(blocked):
+            if blocked is True and s not in self.input_told:
+                self.input_told.add(s)
+                core.log(t("input.short"))
+                self.ask(t("input.title"), t("input.text"), t("input.open"),
+                         lambda: self.run_act(t("input.open"), core.open_settings, s, "APPLICATION_DEVELOPMENT_SETTINGS"))
+        self.run(lambda: core.input_blocked(s), done)
+
+    # --- known phones on Wi-Fi ---
+    def find_known(self):
+        """Every few seconds: a phone used over Wi-Fi before comes back by itself, also with a new port."""
+        cfg = self.cfg
+        if self.finding or self.busy or self.wifi_off or not (core.ADB and cfg["wifi_auto"] and cfg["keep_history"]):
+            return
+        old = cfg.get("wifi_names")
+        names = [x for x in old if isinstance(x, str)] if isinstance(old, list) else []
+        serials = [d[0] for d in self.devs]
+        if not names and not any(core.conn_type(x) != "USB" for x in serials):
+            return
+        self.finding = True
+
+        def done(r):
+            self.finding = False
+            if isinstance(r, Exception) or self.wifi_off:
+                return
+            here, new = r
+            wifi = [n for n in here if n not in names and not any(core.conn_type(x) == "USB" and x in n for x in serials)]
+            if wifi and cfg["keep_history"] and cfg.get("wifi_names") is old:  # else the list was cleared meanwhile
+                self.put("wifi_names", (wifi + names)[:10])
+            for a in new:
+                core.log(t("wifi.back", a=a))
+            if new:
+                self.poll()
+        self.run(lambda: tools.wifi_look(names, serials, self.wifi_seen), done)
 
     # --- «Действия с телефоном» ---
     def power_menu(self, anchor):

@@ -103,6 +103,41 @@ def debloat_scan_and_undo():
 
 
 @check
+def system_app_is_hidden_and_returns():
+    """Android 17 lets only root uninstall them: then the app must be turned off instead."""
+    pkg = next(a["pkg"] for a in debloat.scan(A) if a["risk"] in ("safe", "care"))
+    raw = core.uninstall(A, pkg)
+    if raw[0]:
+        core.restore(A, pkg)
+    ok, out, how = core.hide(A, pkg)
+    assert ok and pkg not in core._pm(A, "-e"), (raw, out, how)
+    ok, out = core.restore(A, pkg) if how == "uninstall" else core.enable(A, pkg)
+    assert ok and pkg in core._pm(A, "-e"), out
+    return pkg, how, core.short(raw[1])
+
+
+@check
+def keyboard_of_the_pc():
+    assert core.input_blocked(A) is False
+    exe = core.find_tool("scrcpy")
+    p = subprocess.Popen([exe, "-s", A, "--no-audio", *core.scrcpy_args(exe, {"scrcpy_uhid": True})], env=dict(os.environ, ADB=core.ADB))
+    try:
+        end = time.time() + 25
+        while "scrcpy" not in sh("dumpsys input | grep -i scrcpy").lower() and time.time() < end:
+            time.sleep(1)
+        assert p.poll() is None and "scrcpy" in sh("dumpsys input | grep -i scrcpy").lower(), "no keyboard on the phone"
+        for screen in ("HARD_KEYBOARD_SETTINGS", "APPLICATION_DEVELOPMENT_SETTINGS"):
+            ok, out = core.open_settings(A, screen)
+            assert ok, out
+            time.sleep(3)
+            core.screenshot(A, os.path.join(OUT, screen + ".png"))
+    finally:
+        p.kill()
+        p.wait()
+        sh("input keyevent 3")
+
+
+@check
 def diagnostics():
     s1 = tools.sample(A)
     time.sleep(2)

@@ -427,11 +427,11 @@ class AppsPage(AppWindows, Page):
         title, fn = t("title." + key), ACTIONS[key]
         system = system if system is not None else {p["name"] for p in self.pkgs if p["system"]}
         copy = key == "uninstall" and win.cfg["backup_apk"]
-        if key == "uninstall":  # normal apps go for good, system ones are only hidden for user 0
-            fn = lambda s, p: core.uninstall(s, p, full=p not in system)  # noqa: E731
+        if key == "uninstall":  # normal apps go for good
+            fn = lambda s, p: core.uninstall(s, p, full=True)  # noqa: E731
 
         def work():
-            fails = []
+            fails, off = [], []
             for i, p in enumerate(pkgs):
                 win.later(win.step, i, len(pkgs), f"{title}: {p}")
                 full, files = key == "uninstall" and p not in system, []
@@ -441,17 +441,26 @@ class AppsPage(AppWindows, Page):
                         core.log(f"{title} {p}: " + t("apkcopy.fail", e=core.short(out)))
                         fails.append((p, t("apkcopy.fail", e=core.short(out))))
                         continue
-                ok, out = fn(s, p)
-                win.result(f"{title} {p}", ok, out)
+                how = key
+                if key == "uninstall" and not full:  # system apps are only hidden for user 0, or turned off
+                    ok, out, how = core.hide(s, p)
+                else:
+                    ok, out = fn(s, p)
+                win.result(f"{title if how == key else t('title.' + how)} {p}", ok, out)
                 if ok:
-                    tools.history_add(s, "full" if full else key, p, files)
+                    tools.history_add(s, "full" if full else how, p, files)
+                    if how != key:
+                        off.append(p)
                 else:
                     fails.append((p, out))
             core.log(t("log.summary", title=title, ok=len(pkgs) - len(fails), n=len(pkgs)))
-            return fails
+            return fails, off
 
-        def done(fails):
+        def done(r):
+            fails, off = r
             win.report(title, fails)
+            if off:
+                win.info(title, t("hide.off", n=len(off)) + "\n\n" + self.names(off))
             self.after()
         go = lambda: win.task(work, done, busy=title)  # noqa: E731
         crit = [p for p in pkgs if core.is_critical(p)]

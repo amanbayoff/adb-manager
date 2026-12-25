@@ -1335,3 +1335,39 @@ def test_scrcpy_app_old_version_and_bad_name(fake_scrcpy):
     fake_scrcpy("pass", major=3)
     assert "--flex-display" not in core.scrcpy_app_args(3, "com.x.app", "A", {})
     assert core.scrcpy_app("S", "bad name", "A", {})[1] is None and not started
+
+
+def test_system_app_is_turned_off_where_only_root_may_uninstall(fake_run):
+    table, calls = fake_run
+    un, off, sdk = "-s S shell pm uninstall -k --user 0 com.x", "-s S shell pm disable-user --user 0 com.x", "-s S shell getprop ro.build.version.sdk"
+    table[un] = (True, "Success")
+    assert core.hide("S", "com.x") == (True, "Success", "uninstall")
+    table[un], table[off] = (False, "Error: Only root can delete system app for a particular user"), (True, "Package com.x new state: disabled-user")
+    assert core.hide("S", "com.x")[::2] == (True, "disable")
+    table[un], table[sdk] = (True, "Failure [something new]"), (True, "37\n")
+    assert core.hide("S", "com.x")[::2] == (True, "disable")
+    table[off] = (False, "java.lang.SecurityException: Cannot disable")  # the maker forbids that too
+    ok, out, _ = core.hide("S", "com.x")
+    assert not ok and "root" in out and "Cannot disable" in out
+    calls.clear()
+    table[sdk] = (True, "34\n")  # an ordinary failure on an older Android stays a failure
+    assert core.hide("S", "com.x") == (False, "Failure [something new]", "uninstall") and off.split() not in calls
+    table[un], table[sdk] = (True, "Failure [not installed for 0]"), (True, "37\n")
+    assert core.hide("S", "com.x")[0] is False and off.split() not in calls
+
+
+def test_phone_that_refuses_input(fake_run):
+    table, _ = fake_run
+    cmd = "-s S shell input keyevent 0"
+    table[cmd] = (True, "")
+    assert not core.input_blocked("S")
+    table[cmd] = (False, "java.lang.SecurityException: Injecting input events requires the caller to have the INJECT_EVENTS permission.")
+    assert core.input_blocked("S")
+
+
+def test_scrcpy_keyboard_flag(monkeypatch):
+    monkeypatch.setattr(core, "scrcpy_major", lambda exe: 5)
+    assert core.scrcpy_args("x", {"scrcpy_uhid": True}) == ["--keyboard=uhid"]
+    assert "--keyboard=uhid" in core.scrcpy_app_args(5, "com.x", "X", {"scrcpy_uhid": True})
+    monkeypatch.setattr(core, "scrcpy_major", lambda exe: 2)
+    assert core.scrcpy_args("x", {"scrcpy_uhid": True}) == []

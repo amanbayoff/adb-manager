@@ -45,7 +45,9 @@ class MirrorPage(Page):
             v.addWidget(setting(ic, t(key), "", box_))
         for key, cfg, ic in SWITCHES:
             v.addWidget(setting(ic, t(key), "", Switch(win.cfg[cfg], lambda on, cfg=cfg: win.put(cfg, on), t(key))))
-        add(v, None)
+        add(v, setting("keyboard", t("scrset.uhid"), t("scrset.uhid.help"),
+                       flow_row(win.btn(t("scrset.layouts"), click=self.layouts),
+                                Switch(win.cfg["scrcpy_uhid"], self.set_uhid, t("scrset.uhid")))), None)
         self.lay.addWidget(scroll(inner), 1)
         self.shown()
 
@@ -61,7 +63,21 @@ class MirrorPage(Page):
     def start(self):
         win, s = self.win, self.win.need()
         if s:  # returns error text or None
-            win.task(lambda: core.scrcpy(s, win.cfg), lambda err: win.error("scrcpy", err) if err else core.log(t("scrcpy.started")),
-                     busy=t("nav.mirror"))
+            def done(err):
+                if err:
+                    return win.error("scrcpy", err)
+                core.log(t("scrcpy.started"))
+                win.check_input(s)
+            win.task(lambda: core.scrcpy(s, win.cfg), done, busy=t("nav.mirror"))
+
+    def set_uhid(self, on):
+        self.win.put("scrcpy_uhid", on)
+        if on:
+            self.win.info(t("scrset.uhid"), t("scrset.uhid.steps"))
+
+    def layouts(self):
+        s = self.win.need()
+        if s:
+            self.win.run_act(t("scrset.layouts"), core.open_settings, s, "HARD_KEYBOARD_SETTINGS")
 
 

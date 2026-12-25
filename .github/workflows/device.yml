@@ -20,7 +20,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [29, 34]
+        include:  # both the scrcpy we ship and the one offered as an update
+          - {api: "29", scrcpy: v5.0.1}
+          - {api: "34", scrcpy: v5.2}
+          - {api: "37.2", scrcpy: v5.0.1}
     env:
       ANDROID_AVD_HOME: /home/runner/avd  # avdmanager and the emulator look in different default folders
       IMG: system-images;android-${{ matrix.api }};google_apis;x86_64
@@ -39,8 +42,8 @@ jobs:
           (yes || true) | "$SM" "build-tools;34.0.0" "platforms;android-34" emulator platform-tools "$IMG" > /dev/null
           android-helper/build.sh
           mkdir -p helper && cp android-helper/out/adb-helper.apk helper/
-          curl -sSfL https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-linux-x86_64-v5.0.1.tar.gz | tar xz
-          mv scrcpy-linux-x86_64-v5.0.1 scrcpy && rm -f scrcpy/adb
+          curl -sSfL https://github.com/Genymobile/scrcpy/releases/download/${{ matrix.scrcpy }}/scrcpy-linux-x86_64-${{ matrix.scrcpy }}.tar.gz | tar xz
+          mv scrcpy-linux-x86_64-${{ matrix.scrcpy }} scrcpy && rm -f scrcpy/adb
           sudo apt-get update -qq && sudo apt-get install -yqq xvfb imagemagick > /dev/null
       - name: Two phones
         run: |

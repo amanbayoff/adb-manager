@@ -82,7 +82,7 @@ class DevicesPage(Page):
             add(h, icon("usb", "dim", 24), label(win.device_hint(), wrap=True))
             h.setStretch(1, 1)
             self.list_lay.addWidget(f)
-        self.wireless.setToolTip("" if win.serial and ":" not in win.serial else t("wifi.need_usb"))
+        self.wireless.setToolTip("" if win.serial and core.conn_type(win.serial) == "USB" else t("wifi.need_usb"))
 
     # --- addresses used before ---
     def fill_history(self):
@@ -92,10 +92,12 @@ class DevicesPage(Page):
         self.addr.setCurrentIndex(-1)
         self.addr.setEditText(text)
 
-    def remember(self, addr):
+    def remember(self, addr, moved=False):
+        self.win.wifi_off = False
         cfg = self.win.cfg
         if cfg["keep_history"]:
-            cfg["history"] = ([addr] + [h for h in cfg.get("history", []) if h != addr])[:10]
+            old = addr.split(":")[0]  # the same phone with an old port goes
+            cfg["history"] = ([addr] + [h for h in cfg.get("history", []) if h != addr and not (moved and str(h).split(":")[0] == old)])[:10]
             config.save(cfg)
             self.fill_history()
 
@@ -116,15 +118,27 @@ class DevicesPage(Page):
         if not addr:
             return self.win.info("Wi‑Fi", t("wifi.help"))
 
+        used = [addr]
+
+        def go():
+            ok, out = core.connect(addr)
+            new = None if ok else tools.moved(addr)  # "Wireless debugging" takes another port each time
+            if new:
+                core.log(t("wifi.moved", a=addr, b=new))
+                ok, out = core.connect(new)
+                used[0] = new
+            return ok, out
+
         def done(ok, out):
             if ok:
-                self.remember(addr)
+                self.remember(used[0], moved=used[0] != addr)
             else:
                 self.win.error("Wi‑Fi", t("wifi.fail", a=addr, e=core.short(out)))
-        self.act(t("log.connect", a=addr), lambda: core.connect(addr), done)
+        self.act(t("log.connect", a=addr), go, done)
 
     def disconnect_(self):
         addr = self.addr.currentText().strip()
+        self.win.wifi_off = True  # do not bring it back against the user's will
         self.act(t("log.disconnect", a=addr or t("wifi.all")), lambda: core.disconnect(addr),
                  lambda ok, out: None if ok else self.win.error("Wi‑Fi", why(out)))
 
@@ -136,7 +150,7 @@ class DevicesPage(Page):
         s = self.win.need()
         if not s:
             return
-        if ":" in s:  # already a Wi‑Fi device
+        if core.conn_type(s) != "USB":  # already a Wi‑Fi device
             return self.win.info("Wi‑Fi", t("wifi.need_usb"))
 
         def done(ok, res):
@@ -182,6 +196,7 @@ class DevicesPage(Page):
             win.result(t("log.pair", a="QR"), ok, out)
             if ok:
                 p.dismiss()
+                win.wifi_off = False
                 win.info("Wi‑Fi", t("pair.ok"))
                 win.poll()
             else:

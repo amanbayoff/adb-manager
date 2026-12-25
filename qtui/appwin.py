@@ -35,6 +35,7 @@ class AppWinMixin:
             old = self.cfg.get("recent_apps")
             self.put("recent_apps", [pkg, *(x for x in (old if isinstance(old, list) else []) if x != pkg)][:RECENT])
             self.say(t("appwin.started", name=name))
+            self.check_input(s)
         self.task(work, done, busy=t("appwin.busy", name=name))
 
     def pick_app(self):

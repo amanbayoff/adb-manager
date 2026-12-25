@@ -1375,3 +1375,62 @@ def test_no_answer_is_not_remembered(make, tmp_path):
     assert w.nav["settings"].dot
     w.parts_seen([part("scrcpy", "error"), part("adb", "latest")])
     assert w.nav["settings"].dot and not w.cfg["comp_checked"]
+
+
+# --- what users of other programs complain about ---
+def test_android_17_turns_system_apps_off(apps, adb, monkeypatch):
+    w, p = apps, apps.pages["apps"]
+    monkeypatch.setattr(core, "hide", lambda s, x: (True, "", "disable"))
+    p.do("uninstall", ["com.maker.ads"], {"com.maker.ads"})
+    press(w)
+    idle(w)
+    assert i18n.t("hide.off", n=1) in w.dialog.text and "com.maker.ads" in w.dialog.text
+    assert [(e["action"], e["pkg"]) for e in window.tools.history()] == [("disable", "com.maker.ads")]
+
+
+def test_blocked_mouse_is_explained_once(page, monkeypatch):
+    w, p = page("mirror")
+    opened = []
+    monkeypatch.setattr(core, "find_tool", lambda n, base=None: "/x/" + n)
+    monkeypatch.setattr(core, "scrcpy", lambda s, cfg: None)
+    monkeypatch.setattr(core, "input_blocked", lambda s: True)
+    monkeypatch.setattr(core, "open_settings", lambda s, x: (opened.append(x), (True, ""))[1])
+    p.start()
+    assert wait(lambda: w.dialog, 2000) and w.dialog.text == i18n.t("input.text")
+    press(w)
+    assert wait(lambda: opened == ["APPLICATION_DEVELOPMENT_SETTINGS"], 2000)
+    idle(w)
+    p.start()
+    idle(w)
+    QTest.qWait(100)
+    assert not w.dialog
+    p.layouts()
+    assert wait(lambda: opened[-1] == "HARD_KEYBOARD_SETTINGS", 2000)
+    p.set_uhid(True)
+    assert w.dialog.text == i18n.t("scrset.uhid.steps") and w.cfg["scrcpy_uhid"]
+
+
+def test_known_wifi_phones(make, monkeypatch, tmp_path):
+    looks = []
+    monkeypatch.setattr(window.tools, "wifi_look", lambda names, serials, seen: (looks.append(names), (["adb-X"], []))[1])
+    w = make()
+    w.set_devices([A])
+    w.find_known()
+    assert not looks and not w.finding  # only a cable was ever used: the network is not searched
+    w.set_devices([B])
+    w.find_known()
+    assert wait(lambda: not w.finding, 2000) and saved(tmp_path)["wifi_names"] == ["adb-X"]
+    w.show_page("devices")
+    p = w.pages["devices"]
+    p.disconnect_()
+    idle(w)
+    n = len(looks)
+    w.find_known()
+    assert len(looks) == n  # disconnected by the user: stays so
+    monkeypatch.setattr(core, "connect", lambda a: (a.endswith(":42000"), "refused"))
+    monkeypatch.setattr(window.tools, "moved", lambda a: "10.0.0.5:42000")
+    w.cfg["history"] = ["10.0.0.5:41000", "10.0.0.9"]
+    p.addr.setEditText("10.0.0.5:41000")
+    p.connect_()
+    idle(w)
+    assert saved(tmp_path)["history"] == ["10.0.0.5:42000", "10.0.0.9"] and not w.wifi_off

@@ -91,8 +91,10 @@ class Window(PhoneMixin, UpdatesMixin, AppWinMixin, ScenarioMixin, QWidget):
         QGuiApplication.styleHints().colorSchemeChanged.connect(self.system_theme)
         QApplication.instance().installEventFilter(self)
         self.timer = QTimer(self, interval=POLL or 1000, timeout=self.poll)
+        self.finder = QTimer(self, interval=10_000, timeout=self.find_known)
         if POLL:
             self.timer.start()
+            self.finder.start()
             self.poll()
 
     # --- look ---
@@ -541,6 +543,7 @@ class Window(PhoneMixin, UpdatesMixin, AppWinMixin, ScenarioMixin, QWidget):
     def closeEvent(self, e):
         self.dead = True
         self.timer.stop()
+        self.finder.stop()
         if self.overlay:
             self.overlay.dismiss()
         for p in self.pages.values():

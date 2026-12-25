@@ -418,7 +418,7 @@ def undo(serial, e):
     if kind == "apk":
         return core.install_apk(serial, *e["apk"])
     if kind == "hide":
-        return core.uninstall(serial, pkg)
+        return core.hide(serial, pkg)[:2]
     return getattr(core, kind)(serial, pkg)
 
 
@@ -477,6 +477,41 @@ def mdns_services():
         if m:
             res.append(m.groups())
     return res
+
+
+def wifi_services():
+    """[(name, ip:port)] of phones that wait for a connection. The name stays when the port changes."""
+    return [(n, a) for n, kind, a in mdns_services() if kind in ("_adb-tls-connect._tcp", "_adb._tcp")]
+
+
+def moved(addr):
+    """The phone of this address with another port now, or None."""
+    ip = addr.strip().split(":")[0]
+    return next((a for _, a in wifi_services() if a.split(":")[0] == ip and a != addr.strip()), None)
+
+
+def wifi_look(names, serials, seen):
+    """One look for phones used before. names: known ones; serials: connected now; seen: {name: [address, looks]}, kept
+    between calls. A phone is connected at the second look (adb may do it by itself), after 3 failures it is left alone.
+    Returns (names of the connected phones, addresses connected now)."""
+    here, wait, new = [], [], []
+    for n, a in wifi_services():
+        ip = a.split(":")[0]
+        own = any(s.startswith(ip + ":") or s in n or n.startswith(s.split("._")[0]) or s.split("._")[0].startswith(n) for s in serials)
+        if own:
+            here.append(n)
+        elif n in names:
+            wait.append((n, a))
+    for n in set(seen) - {n for n, _ in wait}:
+        del seen[n]
+    for n, a in wait:
+        if seen.get(n, [None])[0] != a:
+            seen[n] = [a, 0]
+        elif seen[n][1] < 3 and a.split(":")[0] not in {x.split(":")[0] for x in new}:
+            seen[n][1] += 1
+            if core.connect(a)[0]:
+                new.append(a)
+    return here, new
 
 
 def qr_pair(name, password, seconds=60, stop=lambda: False, pause=1.0):

@@ -195,6 +195,13 @@ T = {
     "wifi.need_usb": ("Выберите телефон, подключённый по USB (не по Wi‑Fi).", "USB orqali ulangan telefonni tanlang (Wi‑Fi emas)."),
     "log.wifi_switch": ("Переход на Wi‑Fi", "Wi‑Fi'ga o'tish"),
     "keep_history": ("Сохранять историю Wi‑Fi", "Wi‑Fi tarixini saqlash"),
+    "wifi_auto": ("Подключать знакомые телефоны по Wi‑Fi", "Tanish telefonlarni Wi‑Fi orqali o'zi ulash"),
+    "wifi_auto.help": ("Телефон, который уже подключали, найдётся в сети сам, даже если порт изменился. "
+                       "На телефоне должна быть включена отладка по Wi‑Fi.",
+                       "Avval ulangan telefon tarmoqdan o'zi topiladi, porti o'zgargan bo'lsa ham. "
+                       "Telefonda Wi‑Fi orqali nosozliklarni tuzatish yoqilgan bo'lishi kerak."),
+    "wifi.back": ("Знакомый телефон найден и подключён: {a}", "Tanish telefon topildi va ulandi: {a}"),
+    "wifi.moved": ("{a} не отвечает, телефон найден по адресу {b}", "{a} javob bermadi, telefon {b} manzilida topildi"),
     "clear_history": ("Очистить историю", "Tarixni tozalash"),
     "history.cleared": ("История подключений очищена.", "Ulanishlar tarixi tozalandi."),
 
@@ -242,6 +249,12 @@ T = {
     "title.disable": ("Отключение", "Muzlatish"),
     "title.enable": ("Включение", "Yoqish"),
     "confirm.uninstall": ("Удалить выбранные приложения ({n})?", "Tanlangan ilovalar ({n}) o'chirilsinmi?"),
+    "hide.off": ("Этот Android не разрешает удалять системные приложения без root, поэтому они отключены: {n}. "
+                 "Они не работают и не видны в меню. Включить обратно можно во вкладке «Отключённые» или в «Истории».",
+                 "Bu Android tizim ilovalarini root'siz o'chirishga ruxsat bermaydi, shuning uchun ular muzlatildi: {n}. "
+                 "Ular ishlamaydi va menyuda ko'rinmaydi. «Muzlatilgan» bo'limida yoki «Tarix»da qayta yoqsa bo'ladi."),
+    "core.locked": ("Android не разрешает ни удалить, ни отключить это приложение без root: {e}",
+                    "Android bu ilovani root'siz o'chirishga ham, muzlatishga ham ruxsat bermadi: {e}"),
     "undo.uninstall": ("Системные приложения не удаляются, а скрываются: вернуть их можно во вкладке «Удалённые» "
                        "кнопкой «Восстановить».",
                        "Tizim ilovalari o'chmaydi, yashiriladi: «O'chirilgan» vkladkasida «Qaytarish» tugmasi bilan qaytadi."),
@@ -745,6 +758,28 @@ T = {
     "scrset.bitrate": ("Битрейт (Мбит/с)", "Bitreyt (Mbit/s)"),
     "scrset.off": ("Гасить экран телефона", "Telefon ekranini o'chirish"),
     "scrset.awake": ("Не давать телефону засыпать", "Telefon uxlab qolmasin"),
+    "scrset.uhid": ("Клавиатура для всех языков", "Barcha tillar uchun klaviatura"),
+    "scrset.uhid.help": ("Телефон видит клавиатуру компьютера как обычную подключённую: можно писать на русском, казахском, узбекском.",
+                         "Telefon kompyuter klaviaturasini oddiy ulangan klaviatura deb ko'radi: rus, qozoq, o'zbek tillarida yozsa bo'ladi."),
+    "scrset.uhid.steps": ("Настройте один раз:\n\n1. Запустите трансляцию экрана.\n2. Не закрывая её, нажмите «Раскладки на телефоне» "
+                          "и добавьте нужные языки для клавиатуры scrcpy.\n3. Язык переключается на телефоне, обычно Ctrl+Пробел.\n\n"
+                          "Если буквы перестали вводиться, выключите эту настройку.",
+                          "Bir marta sozlang:\n\n1. Ekran translyatsiyasini boshlang.\n2. Uni yopmasdan «Telefondagi tillar»ni bosing "
+                          "va scrcpy klaviaturasi uchun kerakli tillarni qo'shing.\n3. Til telefonda almashadi, odatda Ctrl+Probel.\n\n"
+                          "Harflar yozilmay qolsa, bu sozlamani o'chiring."),
+    "scrset.layouts": ("Раскладки на телефоне", "Telefondagi tillar"),
+    "input.title": ("Телефон не принимает мышь и клавиатуру", "Telefon sichqoncha va klaviaturani qabul qilmayapti"),
+    "input.text": ("Экран виден, но нажатия телефон блокирует. Включите в «Для разработчиков»:\n\n"
+                   "• Xiaomi, Redmi, POCO: «Отладка по USB (настройки безопасности)». Может понадобиться SIM-карта и Mi аккаунт.\n"
+                   "• Oppo, realme, OnePlus: «Отключить мониторинг разрешений».\n\n"
+                   "Затем закройте окно трансляции и запустите её снова. Если не помогло, перезагрузите телефон.",
+                   "Ekran ko'rinadi, lekin telefon bosishlarni bloklayapti. «Dasturchilar uchun» bo'limida yoqing:\n\n"
+                   "• Xiaomi, Redmi, POCO: «USB orqali nosozliklarni tuzatish (xavfsizlik sozlamalari)». SIM-karta va Mi akkaunt kerak bo'lishi mumkin.\n"
+                   "• Oppo, realme, OnePlus: «Ruxsatlar kuzatuvini o'chirish».\n\n"
+                   "Keyin translyatsiya oynasini yoping va qayta oching. Yordam bermasa, telefonni qayta yoqing."),
+    "input.open": ("Открыть на телефоне", "Telefonda ochish"),
+    "input.short": ("Телефон блокирует нажатия с компьютера: включите «Отладка по USB (настройки безопасности)» в «Для разработчиков».",
+                    "Telefon kompyuterdan bosishni bloklayapti: «Dasturchilar uchun»da «USB orqali nosozliklarni tuzatish (xavfsizlik sozlamalari)»ni yoqing."),
     "scrset.touches": ("Показывать касания", "Teginishlarni ko'rsatish"),
     "mirror.about": ("Экран телефона в окне на компьютере, управление мышью и клавиатурой (программа scrcpy).",
                      "Telefon ekrani kompyuterdagi oynada, sichqoncha va klaviatura bilan boshqarish (scrcpy dasturi)."),

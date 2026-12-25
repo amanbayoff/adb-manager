@@ -170,6 +170,20 @@ def uninstall(serial, pkg, full=False):
     return _act(serial, "shell", "pm", "uninstall", *(() if full else ("-k", "--user", "0")), pkg)
 
 
+def hide(serial, pkg):
+    """Hide a system app. Android 17 allows that only to root: there the app is turned off instead.
+    (ok, output, what was done: "uninstall" or "disable")."""
+    ok, out = uninstall(serial, pkg)
+    if ok or "not installed" in out:
+        return ok, out, "uninstall"
+    if "only root" not in out.lower():
+        got, sdk = run(["-s", serial, "shell", "getprop", "ro.build.version.sdk"], timeout=15)
+        if not (got and sdk.strip().isdigit() and int(sdk) >= 37):
+            return False, out, "uninstall"
+    ok, off = disable(serial, pkg)
+    return ok, off if ok else t("core.locked", e=short(off)), "disable"
+
+
 def restore(serial, pkg):
     return _act(serial, "shell", "cmd", "package", "install-existing", pkg)
 
@@ -303,6 +317,16 @@ WAKE = 224  # KEYCODE_WAKEUP: turns the screen on, never off
 SLEEP = 223  # KEYCODE_SLEEP: turns the screen off, never on
 
 
+def input_blocked(serial):
+    """The phone refuses clicks and keys from the PC (Xiaomi, Oppo and others need one more switch). Key 0 does nothing."""
+    return "INJECT_EVENTS" in run(["-s", serial, "shell", "input", "keyevent", "0"], timeout=15)[1]
+
+
+def open_settings(serial, screen):
+    """Open a settings screen of the phone: "APPLICATION_DEVELOPMENT_SETTINGS", "HARD_KEYBOARD_SETTINGS"."""
+    return _act(serial, "shell", "am", "start", "-a", "android.settings." + screen, timeout=15)
+
+
 def power_off(serial):
     """Switch the phone off (no root needed). The link breaks while the command runs, so adb may report a failure without a reason."""
     ok, out = run(["-s", serial, "shell", "reboot", "-p"], timeout=30)
@@ -365,6 +389,9 @@ def scrcpy_major(exe):
     return int(m.group(1)) if m else 2
 
 
+UHID = ["--keyboard=uhid"]  # the phone sees a real keyboard: any language, by the layouts chosen on the phone
+
+
 def scrcpy_args(exe, opts):
     """Command‑line flags from the saved options (0/False means "leave scrcpy's default")."""
     a = []
@@ -380,6 +407,8 @@ def scrcpy_args(exe, opts):
         a += ["--stay-awake"]
     if opts.get("scrcpy_touches"):
         a += ["--show-touches"]
+    if opts.get("scrcpy_uhid") and scrcpy_major(exe) >= 3:
+        a += UHID
     return a
 
 
@@ -405,6 +434,8 @@ def scrcpy_app_args(major, pkg, name, opts, scale=1.0, sound=True):
     a = [f"--new-display={w}x{h}/{round(160 * scale)}", "--start-app=" + pkg, "--window-title=" + name, "--no-vd-system-decorations"]
     if major >= 4:  # the app follows the size of the window; its keyboard opens in that window
         a += ["--flex-display", "--keep-active", "--display-ime-policy=local"]
+    if opts.get("scrcpy_uhid"):
+        a += UHID
     if not sound:
         a += ["--no-audio"]
     if opts.get("scrcpy_fps"):
