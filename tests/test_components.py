@@ -230,3 +230,21 @@ def test_cleanup_after_a_killed_update(pc):
 def test_weekly(monkeypatch):
     monkeypatch.setattr(c.time, "time", lambda: 10_000_000)
     assert c.due(0) and c.due(20_000_000) and c.due(10_000_000 - c.MAX_AGE) and not c.due(9_999_999)
+
+
+def test_busy_server_is_asked_again(monkeypatch):
+    calls, codes = [], [503, 502]
+    monkeypatch.setattr(c.time, "sleep", lambda s: None)
+
+    def fn():
+        calls.append(1)
+        if codes:
+            raise c.urllib.error.HTTPError("u", codes.pop(0), "busy", {}, None)
+        return "ok"
+    assert c.patient(fn) == "ok" and len(calls) == 3
+    for bad, n in (([404], 1), ([503] * 9, 3)):  # a missing file is not asked for again; nor forever
+        calls.clear()
+        codes[:] = bad
+        with pytest.raises(c.urllib.error.HTTPError):
+            c.patient(fn)
+        assert len(calls) == n

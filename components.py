@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -154,6 +155,17 @@ def due(last):
 
 
 # --- install ---
+def patient(fn, *a):
+    """A busy server (HTTP 5xx) often answers a moment later."""
+    for wait in (2, 5, 0):
+        try:
+            return fn(*a)
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or not wait:
+                raise
+            time.sleep(wait)
+
+
 def fetch(item, progress=None):
     """The checked zip."""
     adb = item["id"] == "adb"
@@ -270,10 +282,10 @@ def install(item, progress=None):
     """Raises with a text for the user; then the old version is still there and works."""
     id_, base = item["id"], core.base_dir()
     if id_ == "uad":
-        return debloat.download()
+        return patient(debloat.download)
     if mirroring():
         raise RuntimeError(t("comp.mirror"))
-    buf = fetch(item, progress)
+    buf = patient(fetch, item, progress)
     try:
         stage = tempfile.mkdtemp(prefix=STAGE, dir=base)  # same disk: the swap is a rename
     except OSError as e:
