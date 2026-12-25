@@ -1321,3 +1321,57 @@ def test_window_buttons_follow_the_theme(page):
         seen.append(theme.frame.now)
     S = window.Qt.ColorScheme
     assert seen == [S.Dark, S.Light, S.Unknown]
+
+
+# --- components panel ---
+def part(id_, state, now="5.0.1", new="5.1"):
+    return dict(id=id_, state=state, now=now, new=new, url="", sum="")
+
+
+def test_components_panel(make, qapp, monkeypatch, tmp_path):
+    from qtui import updates
+    c, got = updates.components, []
+    found = [part("scrcpy", "new"), part("adb", "untested", "37.0.3", "38.0.0"), part("uad", "missing", "", "2026-12-01"), part("helper", "app", "3", "")]
+    monkeypatch.setattr(c, "check", lambda ids=c.IDS: [dict(x) for x in found])
+    monkeypatch.setattr(c, "install_all", lambda items, step=None: (got.extend(x["id"] for x in items), step("scrcpy", 5, 10),
+                                                                    {"scrcpy": "", "uad": "no net"})[2])
+    w = make()
+    w.show_page("settings")
+    assert not w.nav["settings"].dot and not w.pages["settings"].parts_new.isVisibleTo(w)
+    p = w.parts()
+    assert wait(lambda: p.items, 2000)
+    assert w.nav["settings"].dot and w.pages["settings"].parts_new.isVisibleTo(w) and saved(tmp_path)["comp_new"] is True
+    assert p.marks == {"scrcpy"}  # neither the untested one nor the list nobody asked for
+    assert p.boxes["adb"].isEnabled() and not p.boxes["helper"].isEnabled()
+    assert not w.grab().isNull()
+    QTest.mouseClick(p.boxes["scrcpy"], Qt.MouseButton.LeftButton)
+    assert not p.go.isEnabled()
+    for k in ("scrcpy", "uad"):
+        QTest.mouseClick(p.boxes[k], Qt.MouseButton.LeftButton)
+    found[0]["state"] = "latest"
+    QTest.mouseClick(p.go, Qt.MouseButton.LeftButton)
+    assert wait(lambda: w.dialog, 2000)
+    assert got == ["scrcpy", "uad"] and "5.1" in w.dialog.text and "no net" in w.dialog.text
+    press(w)
+    assert wait(lambda: not w.nav["settings"].dot, 2000) and saved(tmp_path)["comp_checked"] > 0
+
+
+def test_components_closed_while_working(make, monkeypatch):
+    from qtui import updates
+    c, gate = updates.components, threading.Event()
+    monkeypatch.setattr(c, "check", lambda ids=c.IDS: [part("scrcpy", "new")])
+    monkeypatch.setattr(c, "install_all", lambda items, step=None: (gate.wait(5), step("scrcpy", 1, 2), {"scrcpy": ""})[2])
+    w = make()
+    p = w.parts()
+    assert wait(lambda: p.items, 2000)
+    QTest.mouseClick(p.go, Qt.MouseButton.LeftButton)
+    p.dismiss()
+    gate.set()
+    assert wait(lambda: w.dialog, 2000)
+
+
+def test_no_answer_is_not_remembered(make, tmp_path):
+    w = make(comp_new=True)
+    assert w.nav["settings"].dot
+    w.parts_seen([part("scrcpy", "error"), part("adb", "latest")])
+    assert w.nav["settings"].dot and not w.cfg["comp_checked"]

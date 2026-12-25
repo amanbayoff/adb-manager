@@ -235,6 +235,7 @@ class Window(PhoneMixin, UpdatesMixin, AppWinMixin, ScenarioMixin, QWidget):
                 add(v, None, line(), 3)
             self.nav[key] = NavItem(ic, t("nav." + key), lambda k=key: self.show_page(k))
             v.addWidget(self.nav[key])
+        self.paint_parts()
         return self.nav_box
 
     def fit(self):

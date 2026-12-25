@@ -79,6 +79,10 @@ jobs:
           Copy-Item third_party/qt pkg/qt -Recurse  # licences of the window library (LGPL)
           if ((Test-Path pkg/scrcpy/scrcpy.exe, pkg/scrcpy/scrcpy-server, pkg/scrcpy/LICENSE.txt) -contains $false) { throw "scrcpy layout changed" }
           Compress-Archive pkg/* adb-manager-windows.zip
+      - name: Components (scrcpy, adb) are updated for real, in a copy of the package
+        run: python tests/components_check.py pkg
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Installer (Inno Setup)
         shell: pwsh
         run: |

@@ -8,7 +8,7 @@ Windows uchun Android ADB dasturi (Python, PySide6). Foydalanuvchi tilida javob 
 - Telefon amallari menyusi: `qtui/phone.py`; ilova alohida oynada: `qtui/appwin.py`
 - Mantiq: `tools.py` (diagnostika, DNS, ruxsatlar, tarix, QR), `debloat.py`, `phonedata.py` (kontakt/SMS), `transfer.py`, `scenario.py`
 - adb, ikonka, batareya, rasm, versiya: `adbcore.py`
-- Matnlar (ru/uz): `i18n.py`; konstantalar: `common.py`; yangilanish: `updater.py`
+- Matnlar (ru/uz): `i18n.py`; konstantalar: `common.py`; yangilanish: `updater.py`; scrcpy/adb yangilash: `components.py`, oynasi `qtui/parts.py`
 - Telefondagi yordamchi kod: `android-helper/`
 
 ## Test

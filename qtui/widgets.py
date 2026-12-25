@@ -123,13 +123,19 @@ class NavItem(QAbstractButton):
     """Navigation entry: icon, text, accent pill when current."""
     def __init__(self, ic, text, click):
         super().__init__()
-        self.ic, self.compact = ic, False
+        self.ic, self.compact, self.dot = ic, False, False
         self.setText(text)
         self.setCheckable(True)
         self.setFixedHeight(38)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
         self.clicked.connect(lambda: click())
+
+    def set_dot(self, on, why=""):
+        """Small mark: something new waits on this page."""
+        self.dot = on
+        self.setAccessibleDescription(why if on else "")
+        self.update()
 
     def set_compact(self, on):
         self.compact = on
@@ -152,6 +158,10 @@ class NavItem(QAbstractButton):
             p.setBrush(QColor(C["acc"]))
             p.drawRoundedRect(QRectF(0, 10, 3, 18), 1.5, 1.5)
         p.drawPixmap(QPoint(12, 9), pix(self.ic, "acc" if on else "fg"))
+        if self.dot:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(C["acc"]))
+            p.drawEllipse(QRectF(27, 6, 8, 8))
         if not self.compact:
             f = self.font()
             f.setWeight(f.Weight.DemiBold if on else f.Weight.Normal)

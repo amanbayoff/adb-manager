@@ -2,6 +2,10 @@
 
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
+## [Chiqmagan]
+### Qo'shildi
+- «Настройки → Компоненты»: scrcpy, adb va keraksiz ilovalar ro'yxatini dasturning o'zidan yangilash. Yondan chiqadigan oynada sizdagi va yangi versiya ko'rinadi, keraklisi belgilanadi va bitta tugma bilan yangilanadi. Fayllar faqat rasmiy saytlardan olinadi, nazorat summasi tekshiriladi, yangisi ishga tushmasa eskisi qoladi. Haftada bir marta yangi versiya bor-yo'qligi tekshiriladi (o'rnatish faqat tugma bilan).
+
 ## [2.0.0] - 2026-12-25
 ### Qo'shildi
 - Butunlay yangi oyna: Windows 11 (Fluent) uslubi, yorug' va qorong'i mavzu, istalgan o'lchamda buzilmaydi. Ichki texnologiya Tkinter o'rniga PySide6 (Qt), shuning uchun dastur hajmi kattaroq (exe 15 MB o'rniga taxminan 38 MB).

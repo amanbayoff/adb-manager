@@ -3,14 +3,17 @@ import http.client
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 
 from PySide6.QtCore import QTimer
 
 import adbcore as core
+import components
 import i18n
 import updater
 from i18n import t
+from qtui.parts import PartsPanel
 
 
 def frozen():
@@ -34,8 +37,28 @@ class UpdatesMixin:
                 self.put("parts_asked", core.VERSION)
                 self.ask(t("parts.title"), t("parts.text", parts=", ".join(core.missing_parts())), t("do.install"),
                          lambda: self.task(core.run_setup, lambda _: self.close(), busy=t("parts.busy")))
+            components.cleanup()
+            if self.cfg["auto_update"] and components.due(self.cfg["comp_checked"]):
+                self.run(lambda: components.check(("scrcpy", "adb")), self.parts_seen)
         if self.cfg["auto_update"]:  # silent unless there is something new
             self.run(core.check_update, lambda r: self.offer_update(r) if isinstance(r, tuple) else None)
+
+    # --- scrcpy, adb and other parts ---
+    def parts_seen(self, items):
+        """Remember whether a newer part waits. No answer from a site: ask again at the next start."""
+        if isinstance(items, Exception) or any(x["state"] == "error" for x in items if x["id"] in ("scrcpy", "adb")):
+            return
+        self.cfg["comp_checked"] = int(time.time())
+        self.put("comp_new", any(x["state"] in ("new", "missing") for x in items if x["id"] in ("scrcpy", "adb")))
+        self.paint_parts()
+
+    def paint_parts(self):
+        self.nav["settings"].set_dot(self.cfg["comp_new"], t("comp.has"))
+        if "settings" in self.pages:
+            self.pages["settings"].paint_parts()
+
+    def parts(self):
+        return self.panel(t("comp.title"), width=520, kind=PartsPanel)
 
     def check_update(self):
         self.task(core.check_update, lambda r: self.offer_update(r) if isinstance(r, tuple)

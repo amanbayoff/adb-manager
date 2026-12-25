@@ -14,7 +14,7 @@ from common import ACCENTS, CHOICES, DEFAULTS, LIMITS, URL, autostart, human, re
 from i18n import t
 from qtui import config, theme
 from qtui.pages import Page
-from qtui.widgets import Combo, Swatch, Switch, add, box, button, flow_row, label, scroll, setting
+from qtui.widgets import Combo, Swatch, Switch, add, badge, box, button, flow_row, label, scroll, setting
 
 
 class SettingsPage(Page):
@@ -67,16 +67,23 @@ class SettingsPage(Page):
             label(t("set.cache"), "b"), 2)
         f, c = box(name="card", m=(16, 12, 16, 14), gap=8)
         add(c, label(t("own.help"), wrap=True), self.own, flow_row(win.btn(t("own.clear"), "broom", click=self.clear_own)))
+        self.parts_new = badge(t("comp.has"), "ok")
+        parts = setting("arrow_download", t("comp.title"), t("comp.sub"),
+                        flow_row(self.parts_new, win.btn(t("comp.open"), "arrow_sync", click=win.parts)))
+        self.paint_parts()
         add(v, f, 10, label(t("set.about"), "b"), 2,
             setting("info", f"ADB Manager {core.VERSION}", t("about.desc") + "\n" + t("about.license"),
                     flow_row(win.btn(t("check_now"), "arrow_sync", "acc", win.check_update))),
-            setting("globe", "GitHub", URL, button(t("open"), click=lambda: QDesktopServices.openUrl(QUrl(URL)))),
+            parts, setting("globe", "GitHub", URL, button(t("open"), click=lambda: QDesktopServices.openUrl(QUrl(URL)))),
             setting("document_text", t("lic.btn"), "", button(t("open"), click=self.licenses)),
             setting("heart_pulse", t("diag.file"), "", win.btn(t("save"), "save", click=self.save_diagnostics)),
             setting("arrow_reset", t("set.reset"), "", button(t("reset.btn"), click=self.reset)), None)
         self.scr = scroll(inner)
         self.lay.addWidget(self.scr, 1)
         self.fresh = True
+
+    def paint_parts(self):
+        self.parts_new.setVisible(self.win.cfg["comp_new"])
 
     def keep(self):
         return self.scr.verticalScrollBar().value()
@@ -124,7 +131,7 @@ class SettingsPage(Page):
     def reset(self):
         def go():
             for k, val in DEFAULTS.items():
-                if k != "lang":  # the user reads this language: keep it
+                if k not in ("lang", "comp_checked", "comp_new"):  # the user reads this language: keep it
                     self.win.cfg[k] = val
             config.save(self.win.cfg)
             self.win.apply_soon()

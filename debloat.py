@@ -55,6 +55,17 @@ def load():
     return True
 
 
+def download():
+    """Fetch the list now. Raises OSError, ValueError or HTTPException; the old list then stays."""
+    data = core._get(URL, MAX_SIZE, host=HOST)
+    parse(data)
+    os.makedirs(os.path.dirname(path()), exist_ok=True)
+    with open(path() + ".tmp", "wb") as f:
+        f.write(data)
+    os.replace(path() + ".tmp", path())
+    load()
+
+
 def update():
     """Download the list if there is none or it is a week old. True: a list is there (perhaps an old one)."""
     try:
@@ -63,12 +74,7 @@ def update():
         fresh = False
     if not (fresh and load()):
         try:
-            data = core._get(URL, MAX_SIZE, host=HOST)
-            parse(data)
-            os.makedirs(os.path.dirname(path()), exist_ok=True)
-            with open(path() + ".tmp", "wb") as f:
-                f.write(data)
-            os.replace(path() + ".tmp", path())
+            download()
         except (OSError, ValueError, http.client.HTTPException) as e:  # no internet, or not the list: the old one still serves
             core.log(f"UAD: {e}")
         load()
