@@ -93,7 +93,7 @@ Hammasi foydalanuvchi bilan savol-javobda kelishilgan, qayta so'ralmasin. Bitta 
 - Qo'shilmaydi (kelishilgan): telefonda jonli ko'rinish, qizish ogohlantirishi, fayl yuborish, chat, akkaunt.
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
-- Qilindi: 6-band sinovlari, helper v5, doimiy imzo kaliti (GitHub Secrets). Holat: 7/7. Keyingi: haqiqiy telefonda sinash; reliz faqat ruxsat bilan (versiya 2.3.0, `WHATS_NEW`, `CHANGELOG.md` hali yozilmagan).
+- Qilindi: 6-band sinovlari, helper v5, doimiy imzo kaliti (GitHub Secrets). Holat: 7/7. Keyingi: haqiqiy telefonda sinash; reliz faqat ruxsat bilan (versiya 2.3.0, `WHATS_NEW`, `CHANGELOG.md` tayyor, to'liq CI kutilmoqda).
 - Qilindi: kompyuterda ilovalar hajmi, keshi, sanalari, manbasi, saralash, ishlatilmaganlar (1/3/6 oy), telefonda belgilanganlar, ro'yxat o'zi yangilanadi, ruxsatni birdan olish va Jurnaldan qaytarish. Holat: 5/7. Keyingi: 6-band, `device.yml` va `build` natijasi.
 - Qilindi: telefonda «Ilovalar» bo'limi (ro'yxat, qidiruv, ishlatilmagan, tizim, belgilash, ruxsatlar), «Foydalanish ma'lumotlari» ruxsatini kompyuter bir marta so'rab beradi. Holat: 4/7. Keyingi: `device.yml` natijasi, keyin 5-band.
 - Qilindi: ishonchli kompyuter, bildirishnomadagi tugmalar, tezkor tugma, kompyuter nomi va vaqt, zoom/yorug'lik/fokus ikki tomonda. Holat: 3/7. Keyingi: emulyator natijasi (`device.yml`), keyin 4-band.

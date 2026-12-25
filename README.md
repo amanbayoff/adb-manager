@@ -41,7 +41,7 @@ Chapda bo'limlar, tepada qidiruv (Ctrl+K), chap yuqorida telefon tanlanadi.
 
 - **Обзор**: telefon holati, batareya, xotira, tezkor amallar, «Действия с телефоном» menyusi.
 - **Устройства**: ulangan telefonlar, Wi‑Fi (IP, juftlash kodi yoki QR), «Перейти на Wi‑Fi», «Несколько телефонов». Avval Wi‑Fi orqali ulangan telefon o'zi qayta ulanadi.
-- **Приложения**: ro'yxatdan ilovalarni belgilang va amalni tanlang; o'ng tugma menyusi ham bor. Oddiy ilova to'liq o'chadi (oldin APK nusxasi saqlanadi), tizim ilovasi yashiriladi va «Удалённые» → «Восстановить» orqali qaytadi (Android 17 va yangisida muzlatiladi: «Отключённые» → «Включить»).
+- **Приложения**: ro'yxatdan ilovalarni belgilang va amalni tanlang; o'ng tugma menyusi ham bor. Oddiy ilova to'liq o'chadi (oldin APK nusxasi saqlanadi), tizim ilovasi yashiriladi va «Удалённые» → «Восстановить» orqali qaytadi (Android 17 va yangisida muzlatiladi: «Отключённые» → «Включить»). Hajm, kesh, sana va oxirgi ochilgan vaqt bo'yicha saralanadi. «Ещё» → «Разрешения»: bitta ruxsatni ko'p ilovadan birdan olish (qaytarish «Журнал»da).
 - **Лишние приложения** (Приложения ichida): «Безопасные» ro'yxatini bitta tugma bilan belgilash mumkin. Ro'yxat internetdan olinadi ([Universal Android Debloater](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)).
 - **Файлы**: telefon xotirasi, ikki tomonga nusxalash, xotira tahlili, rasm va videolar nusxasi.
 - **Трансляция экрана**: ekranni boshqarish va ilovani alohida oynada ochish (Android 10+), «Клавиатура для всех языков» (kirill harflari uchun). Ilovani o'ng tugma → «Ярлык на рабочем столе» bilan ish stoliga chiqarish mumkin.
@@ -55,7 +55,7 @@ Chapda bo'limlar, tepada qidiruv (Ctrl+K), chap yuqorida telefon tanlanadi.
 2. Telefonni USB yoki QR orqali ulab, **Включить камеру** ni bosing. Telefonga kichik «ADB Helper» ilovasi o'rnatiladi.
 3. Zoom, Teams, Telegram yoki brauzerda «ADB Manager (Windows Virtual Camera)» kamerasini va «CABLE Output» mikrofonini tanlang. Kamera ADB Manager ochiq paytda ko'rinadi.
 
-Kabelsiz: telefonda «ADB Helper»ni oching, ekrandagi IP va kodni kompyuterga kiriting (bitta Wi‑Fi). Video tarmoqda shifrlanmaydi. Old/orqa kamera, 720p/1080p, tasvir, mikrofon, ko'zgu va chiroq uzatish paytida ham kompyuterdan, ham telefondagi ADB Helper oynasidan boshqariladi.
+Kabelsiz: telefonda «ADB Helper»ni oching, ekrandagi IP va kodni kompyuterga kiriting (bitta Wi‑Fi). Video tarmoqda shifrlanmaydi. Old/orqa kamera, 720p/1080p, tasvir, mikrofon, ko'zgu va chiroq uzatish paytida ham kompyuterdan, ham telefondagi ADB Helper oynasidan boshqariladi. Telefon kompyuterni eslab qolsa, keyingi safar kod kerak emas.
 
 ### Telefonni ko'chirish
 

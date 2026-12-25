@@ -25,6 +25,14 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "2.3.0": {"ru": "• ADB Helper на телефоне: новый вид и раздел «Приложения»: размер, давно не открытые, системные, кому разрешены камера, микрофон, место и SMS.\n"
+                    "• «Приложения» на компьютере: размер, кэш, даты, источник и сортировка. Список сам обновляется и показывает отмеченное на телефоне.\n"
+                    "• «Разрешения»: забрать камеру, микрофон и другое сразу у многих приложений, вернуть можно в «Журнале».\n"
+                    "• «Камера»: телефон запоминает компьютер и больше не просит код. Приближение, яркость, фиксация фокуса, кнопки в уведомлении телефона.",
+              "uz": "• Telefondagi ADB Helper: yangi ko'rinish va «Ilovalar» bo'limi: hajmi, ko'pdan beri ochilmaganlari, tizim ilovalari, kamera, mikrofon, joylashuv va SMS kimga ruxsat etilgani.\n"
+                    "• Kompyuterdagi «Ilovalar»: hajm, kesh, sanalar, manba va saralash. Ro'yxat o'zi yangilanadi va telefonda belgilanganlarni ko'rsatadi.\n"
+                    "• «Ruxsatlar»: kamera, mikrofon va boshqasini birdaniga ko'p ilovadan olish, «Jurnal»dan qaytarish mumkin.\n"
+                    "• «Kamera»: telefon kompyuterni eslab qoladi va kod so'ramaydi. Yaqinlashtirish, yorug'lik, fokusni qotirish, telefon bildirishnomasidagi tugmalar."},
     "2.2.0": {"ru": "• Новый раздел «Камера»: телефон вместо веб-камеры и микрофона в Zoom, Teams, Telegram и браузере (Windows 11, Android 12 и новее).\n"
                     "• Подключение по USB, QR или Wi‑Fi с кодом. Камеру и микрофон Windows программа установит одной кнопкой, с вашего согласия.\n"
                     "• Передняя и задняя камера, 720p и 1080p, микрофон, зеркало, фонарик: управление с компьютера и с телефона, прямо во время передачи.",

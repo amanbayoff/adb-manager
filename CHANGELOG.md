@@ -2,6 +2,18 @@
 
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
+## [2.3.0] - 2026-12-25
+### Qo'shildi
+- ADB Helper (telefonda) «Ilovalar» bo'limi: ikonkali ro'yxat, qidiruv, hajm va oxirgi ochilgan vaqt, 1/3/6 oydan beri ochilmaganlar, tizim ilovalari (muhimlari ogohlantirish bilan), kamera, mikrofon, joylashuv va SMS ruxsatini olganlar. Ilova bosilsa, Android sozlamasi ochiladi. Telefonda faqat belgilanadi, o'chirish yoki muzlatish kompyuterda tasdiqlanadi.
+- «Приложения» (kompyuterda): hajm, kesh, o'rnatilgan va yangilangan sana, manba, oxirgi ochilgan vaqt va saralash. Telefonda ilova o'rnatilsa yoki o'chirilsa, ro'yxat o'zi yangilanadi. Telefonda belgilangan ilovalar bitta tugma bilan ko'rsatiladi.
+- «Разрешения»: bitta turdagi ruxsatni ko'p ilovadan birdan olish. Tizim ilovalari o'zi belgilanmaydi. Qaytarish: «Журнал» → «История действий».
+- «Камера»: birinchi to'g'ri koddan keyin telefon kompyuterni eslab qoladi (telefonda «Unutish» mumkin). Yaqinlashtirish, yorug'lik va fokusni qotirish ikki tomonda, telefon bildirishnomasida kamera va mikrofon tugmalari, tezkor sozlamalar tugmasi, holatda kompyuter nomi va vaqt.
+### O'zgardi
+- ADB Helper yangi ko'rinishda: ikki bo'lim, yorug' va qorong'i mavzu.
+- Ishlatilmayotgan ilovalar haqiqiy oxirgi ochilgan vaqt bo'yicha topiladi (telefon buni aytmasa, avvalgidek Android bahosi bo'yicha).
+- Ilova ikonkalari tiniqroq.
+- ADB Helper endi doimiy kalit bilan imzolanadi: 2.3.0 da eskisi oxirgi marta o'chirilib o'rnatiladi, keyin o'rniga yangilanadi. Hajm va vaqt uchun «Foydalanish ma'lumotlari» ruxsatini dastur bir marta so'raydi.
+
 ## [2.2.0] - 2026-12-25
 ### Qo'shildi
 - «Камера» bo'limi: telefon Windows 11 da veb-kamera va mikrofon bo'ladi (Android 12+). Zoom, Teams, Telegram yoki brauzerda «ADB Manager (Windows Virtual Camera)» kamerasi va «CABLE Output» mikrofoni tanlanadi. Kamera ADB Manager ochiq paytda ko'rinadi.
