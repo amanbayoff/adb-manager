@@ -47,7 +47,7 @@ jobs:
           android-helper/build.sh && cp android-helper/out/adb-helper.apk helper/
           curl -sSfL https://github.com/Genymobile/scrcpy/releases/download/${{ matrix.scrcpy }}/scrcpy-linux-x86_64-${{ matrix.scrcpy }}.tar.gz | tar xz
           mv scrcpy-linux-x86_64-${{ matrix.scrcpy }} scrcpy && rm -f scrcpy/adb
-          sudo apt-get update -qq && sudo apt-get install -yqq xvfb imagemagick ffmpeg > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -yqq xvfb imagemagick ffmpeg tesseract-ocr tesseract-ocr-rus > /dev/null
       - name: Two phones
         run: |
           mkdir -p "$ANDROID_AVD_HOME"

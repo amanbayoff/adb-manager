@@ -422,25 +422,37 @@ def press(text, regex=False):
     raise AssertionError(f"no button {text}: " + ", ".join(re.findall(r'(?:text|content-desc)="([^"]+)"', xml)))
 
 
-def shade(text):
-    """Press a button of our notification; a folded one is unfolded first, as a finger does."""
+def read_picture(path):
+    """[(word, x, y)] of the words on a screenshot, in reading order: for what uiautomator cannot read."""
+    words = []
+    for extra in ([], ["-negate"]):  # light text on dark too
+        subprocess.run(["convert", path, "-colorspace", "Gray", *extra, "-resize", "200%", path + ".ocr.png"], check=True)
+        tsv = subprocess.run(["tesseract", path + ".ocr.png", "-", "-l", "rus", "--psm", "11", "tsv"], capture_output=True, encoding="utf-8", check=True).stdout
+        for line in tsv.splitlines()[1:]:
+            c = line.split("\t")
+            if len(c) == 12 and c[11].strip():
+                words.append((c[11].strip(), (int(c[6]) + int(c[8]) // 2) // 2, (int(c[7]) + int(c[9]) // 2) // 2))
+    os.remove(path + ".ocr.png")
+    return words
+
+
+def shade(start, word):
+    """Press the button "start... word" of our notification. Its clock ticks each second, so uiautomator never finds the screen idle: read by eye."""
     sh("cmd statusbar expand-notifications")
-    seen = []
-    for _ in range(5):
+    path, seen = os.path.join(OUT, "camera-notification.png"), []
+    for _ in range(4):
         time.sleep(2)
-        xml = ui()
-        at = lambda q: re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % q, xml, re.I)  # noqa: E731, B023
-        m = at(re.escape(text))
-        if m:
-            x1, y1, x2, y2 = map(int, m.groups())
-            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
-            return
-        seen.append(re.findall(r'(?:text|content-desc)="([^"]+)"', xml))
-        m = at("(?:Камера передаётся|Камера выключена)")
-        if m:
-            x1, y1, x2, y2 = map(int, m.groups())
-            sh(f"input swipe {(x1 + x2) // 2} {(y1 + y2) // 2} {(x1 + x2) // 2} {(y1 + y2) // 2 + 500} 400")
-    raise AssertionError(f"no {text} in the notifications: {seen[0]} ... {seen[-1]}")
+        core.screenshot(A, path)
+        words = read_picture(path)
+        seen.append(" ".join(w[0] for w in words))
+        for a, b in zip(words, words[1:]):
+            if a[0].lower().startswith(start) and b[0].lower().startswith(word) and abs(a[2] - b[2]) < 30:
+                sh(f"input tap {b[1]} {b[2]}")
+                return
+        title = next((w for a, w in zip(words, words[1:]) if a[0] == "Камера" and w[0].startswith(("перед", "выкл"))), None)
+        if title:  # folded: a finger pulls it down
+            sh(f"input swipe {title[1]} {title[2]} {title[1]} {title[2] + 500} 400")
+    raise AssertionError(f"no {start} {word} in the notifications: {seen[0]} ... {seen[-1]}")
 
 
 def phone_buttons(s, sink, note):
@@ -498,12 +510,9 @@ def phone_buttons(s, sink, note):
     s.set(cam="front")
     assert said("cam", "front") and note("set")[-1]["zoom"] == 1 and not note("set")[-1]["lock"], note("set")[-1]  # another lens: from the start
     time.sleep(2)
-    sh("cmd statusbar expand-notifications")
-    time.sleep(2)
-    core.screenshot(A, os.path.join(OUT, "camera-notification.png"))
-    shade("Выкл. камеру")
+    shade("вык", "камер")
     assert said("on", False)
-    shade("Вкл. камеру")
+    shade("вкл", "камер")
     assert said("on", True)
     sh("cmd statusbar collapse")
     core.key(A, "KEYCODE_HOME")
@@ -637,6 +646,14 @@ def phone_apps():
     seen = ui
     front = lambda: sh("dumpsys activity activities | grep -i resumed")  # noqa: E731
     shot = lambda name: core.screenshot(A, os.path.join(OUT, f"apps-{name}.png"))  # noqa: E731
+    def back():
+        """From Android's settings, as the user goes: the section must still be there."""
+        for _ in range(3):
+            core.key(A, "KEYCODE_BACK")
+            if until(lambda: s + "/.Cam" in front(), 4):
+                return
+        raise AssertionError(front())
+
     if core.helper_ver(A) < core.HELPER_VER:
         ok, out = core.helper_install(A, force=True)
         assert ok, out
@@ -650,7 +667,7 @@ def phone_apps():
     shot("access")
     ok, out = tools.usage_grant(A)
     assert ok and tools.usage_access(A), out
-    sh(f"am force-stop com.android.settings; am start -W -n {s}/.Cam")
+    back()
     press(r"Системные \d+", True)
     assert until(lambda: re.search(r'text="[\d,]+ [МГК]Б"', seen())), "no sizes"
     assert "Дать разрешение" not in seen()
@@ -668,7 +685,7 @@ def phone_apps():
     shot("marked")
     press('Важно: [^"]+', True)
     assert until(lambda: "settings" in front()), front()
-    sh(f"am force-stop com.android.settings; am start -W -n {s}/.Cam")
+    back()
     press("Сбросить")
     assert until(lambda: "Отмечено" not in seen()) and "com.android" not in sh(f"cat {core.HELPER_FILES}/marks.json")
     press("Разрешения")
