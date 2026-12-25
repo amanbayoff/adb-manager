@@ -1,0 +1,42 @@
+name: camera
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["native/**", "tests/camera_check.py", "third_party/vbcable/**", ".github/workflows/camera.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: camera-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  camera:  # the virtual camera and microphone on real Windows: Server 2025 and Windows 11 (the only free one is ARM)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, arch: x64}
+          - {os: windows-11-arm, arch: arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: native\build.cmd ${{ matrix.arch }}
+        shell: cmd
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - run: pip install -q imageio-ffmpeg
+      - name: Check
+        shell: pwsh
+        run: |
+          (Get-ComputerInfo OsName, OsBuildNumber | Out-String).Trim()
+          Get-Service FrameServer, FrameServerMonitor, Audiosrv, AudioEndpointBuilder -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType
+          Set-Service Audiosrv -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service Audiosrv -ErrorAction SilentlyContinue
+          Expand-Archive third_party/vbcable/VBCABLE_Driver_Pack46.zip vbcable
+          python tests/camera_check.py native/out/${{ matrix.arch }} vbcable
