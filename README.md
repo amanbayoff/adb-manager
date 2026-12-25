@@ -7,6 +7,7 @@ Nima qila oladi:
 - **Лишние приложения**: keraksiz ilovalarni izohi va xavf darajasi bilan ko'rsatadi, qaytarib bo'ladi;
 - **Перенос телефона**: eski telefondan yangisiga ilovalar, rasmlar, hujjatlar, musiqa, kontaktlar; kontakt, SMS va qo'ng'iroqlarni kompyuterga saqlash;
 - **Трансляция экрана**: telefon ekrani yoki bitta ilova kompyuterda alohida oynada (scrcpy);
+- **Камера**: telefon kompyuterga veb-kamera va mikrofon bo'ladi (Windows 11, Android 12+), USB yoki Wi‑Fi orqali;
 - **Действия с телефоном**: ekranni yoqish/o'chirish, qayta yuklash, o'chirish;
 - **Файлы**, skrinshot, ekran yozuvi, terminal, LogCat, diagnostika, jonli grafiklar;
 - **Сценарии**: bir necha qadamni bitta yoki bir nechta telefonda birdaniga bajarish.
@@ -48,6 +49,14 @@ Chapda bo'limlar, tepada qidiruv (Ctrl+K), chap yuqorida telefon tanlanadi.
 - **Диагностика**: telefon tekshiruvi, sensorlar, ekran testi, monitor grafiklari, tezlashtirish. Kadrlar soni faqat Android hisoblaydigan ilovalarda ko'rinadi (ko'p o'yinlarda «—»).
 - **Журнал**: amallar tarixi va qaytarish.
 
+### Telefon kamera va mikrofon o'rnida
+
+1. **Камера** sahifasida **Установить** ni bosing: Windows'ga kamera va (xohlasangiz) VB-CABLE mikrofon drayveri o'rnatiladi. VB-CABLE'dan keyin kompyuterni qayta yoqing.
+2. Telefonni USB yoki QR orqali ulab, **Включить камеру** ni bosing. Telefonga kichik «ADB Manager Camera» ilovasi o'rnatiladi.
+3. Zoom, Teams, Telegram yoki brauzerda «ADB Manager (Windows Virtual Camera)» kamerasini va «CABLE Output» mikrofonini tanlang. Kamera ADB Manager ochiq paytda ko'rinadi.
+
+Kabelsiz: telefonda «ADB Manager Camera»ni oching, ekrandagi IP va kodni kompyuterga kiriting (bitta Wi‑Fi). Video tarmoqda shifrlanmaydi. Old/orqa kamera, 720p/1080p, mikrofon, ko'zgu va chiroq uzatish paytida almashadi.
+
 ### Telefonni ko'chirish
 
 1. Ikkala telefonni kabel bilan ulang va USB orqali tuzatishni yoqing.
@@ -68,7 +77,9 @@ Ba'zi tizim ilovalari (SystemUI, Sozlamalar, launcher, telefon, Google Play xizm
 
 Til (rus/o'zbek), mavzu, rang, shrift, adb manbai, Windows bilan ishga tushish, kesh, yangilanish. **Компоненты** da scrcpy, adb va keraksiz ilovalar ro'yxatini yangilash. **О программе** da versiya va litsenziyalar.
 
-Dastur MIT litsenziyasida. Birga keladi: Qt/PySide6 (LGPL-3.0, `qt\` papkasi), scrcpy (Apache-2.0, `scrcpy\` papkasi).
+Dastur MIT litsenziyasida. Birga keladi: Qt/PySide6 (LGPL-3.0, `qt\` papkasi), scrcpy (Apache-2.0, `scrcpy\` papkasi), VB-CABLE (VB-Audio, `vb-cable\` papkasi).
+
+VB-CABLE is a donationware, all participations are welcome. Manba: www.vb-cable.com. Tashkilotlar dasturni xodimlariga tarqatsa, VB-CABLE litsenziyasini sotib olishi kerak.
 
 ## Log va sozlamalar
 

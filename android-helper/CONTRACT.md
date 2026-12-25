@@ -10,7 +10,7 @@ ADB Manager (Python) va yordamchi Android ilova shu shartnomaga tayanadi. O'zgar
 
 - Paket: `io.github.amanbayoff.adbhelper`, faoliyat: `.Dump` (oynasiz, `Theme.NoDisplay`).
 - APK fayli: `adb-helper.apk` (o'rnatilgan dasturda: `<dastur papkasi>\helper\adb-helper.apk`).
-- minSdk 21, targetSdk 34. Ruxsatlar: faqat `QUERY_ALL_PACKAGES` (Android 11+ da busiz boshqa ilovalarning ko'pi ko'rinmaydi). Internet yo'q, uchinchi tomon kutubxonasi yo'q.
+- minSdk 21, targetSdk 34. Ruxsatlar: `QUERY_ALL_PACKAGES` (Android 11+ da busiz boshqa ilovalarning ko'pi ko'rinmaydi), v4 dan kamera, mikrofon, tarmoq va fon xizmati. Uchinchi tomon kutubxonasi yo'q.
 
 ## Ishga tushirish (kompyuter tomoni)
 1. `adb -s S shell rm -f /sdcard/Android/data/io.github.amanbayoff.adbhelper/files/index.json`
@@ -28,3 +28,11 @@ ADB Manager (Python) va yordamchi Android ilova shu shartnomaga tayanadi. O'zgar
 
 ## Telefonda sinalmagan
 Android 11+ da `adb pull` `Android/data` dan o'qiy olishi (shell foydalanuvchisi uchun odatda ruxsat bor).
+
+## Kamera va mikrofon (v4, Android 12+)
+- `.Cam` oynasi IP manzil va 6 xonali kodni ko'rsatadi va `CamService`ni (fon xizmati) ishga tushiradi. Ekran o'chsa ham ishlaydi. 15 daqiqa hech kim ulanmasa, o'zi tugaydi.
+- Port: TCP 47123. Kod har ishga tushganda yangi; 5 marta xato kiritilsa, almashadi. USB'da kompyuter uni `files/cam.json` dan o'qiydi: `{"port": 47123, "code": "123456"}` (boshqa ilovalar bu papkani ko'rmaydi).
+- Salomlashuv: telefon `ADBMCAM4` + 16 bayt tasodifiy son; kompyuter HMAC-SHA256(kod, son); telefon 1 bayt: 1 ruxsat, 0 kod xato, 2 band.
+- Keyin telefon paketlar yuboradi (`native/README.md` dagi jadval), kompyuter esa JSON qatorlar: `{"cam": "front"|"back", "h": 720|1080, "mic": true, "torch": false}`. Bo'sh qator: aloqa bor (har 2 s). `{"quit": true}`: xizmat tugasin.
+- Holat paketlari: `{"video": {"cam", "w", "h", "torch", "has_torch"}}`, `{"mic": "on"|"off"|"denied"|"error"}`, `{"error": "busy"|matn}`.
+- Kod tarmoqda ochiq ketmaydi, lekin video va ovoz shifrlanmaydi.

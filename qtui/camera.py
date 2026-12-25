@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout
 import adbcore as core
 import camera
 from i18n import t
+from qtui import theme
 from qtui.devices import field
 from qtui.pages import Page
 from qtui.widgets import Combo, Switch, add, box, button, flow_row, label, scroll, setting
@@ -274,7 +275,7 @@ class Cam:
 
 def cable_note():
     """VB-Audio's condition for passing VB-CABLE on: its origin and that it is donationware, where the user sees it."""
-    w = label(f'VB-CABLE is a donationware, all participations are welcome.<br><a href="{camera.CABLE_URL}">www.vb-cable.com</a> (VB-Audio)', "dim", wrap=True)
+    w = label(f'VB-CABLE is a donationware, all participations are welcome.<br><a href="{camera.CABLE_URL}" style="color:{theme.C["acc"]}">www.vb-cable.com</a> (VB-Audio)', "dim", wrap=True)
     w.setTextFormat(Qt.TextFormat.RichText)
     w.setOpenExternalLinks(True)
     return w
