@@ -66,8 +66,14 @@ public class CamService extends Service implements Runnable {
 
     @Override
     public int onStartCommand(Intent i, int flags, int id) {
-        if (i == null || STOP.equals(i.getAction())) {
+        String what = i == null ? STOP : i.getAction();
+        if (STOP.equals(what) || what != null && live == null) {
             stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (what != null) { // a button of the notification
+            Client c = client;
+            if (c != null) c.change(Cam.wish(what, c));
             return START_NOT_STICKY;
         }
         try {
@@ -94,14 +100,51 @@ public class CamService extends Service implements Runnable {
     void front() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         nm.createNotificationChannel(new NotificationChannel("cam", Cam.text("title"), NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, Cam.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, CamService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(this, "cam").setSmallIcon(android.R.drawable.ic_menu_camera)
-                .setContentTitle(Cam.text("title")).setContentText(Cam.text("notif")).setContentIntent(open).setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, Cam.text("stop"), stop).build()).build();
         int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
         if (allowed(Manifest.permission.RECORD_AUDIO)) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
-        startForeground(1, n, type);
+        startForeground(1, notification(), type);
+    }
+
+    PendingIntent press(String action, int n) {
+        return PendingIntent.getService(this, n, new Intent(this, CamService.class).setAction(action), PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** What goes on now; with a computer also the switches of the camera and the microphone. */
+    Notification notification() {
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, Cam.class), PendingIntent.FLAG_IMMUTABLE);
+        Client c = client;
+        boolean talk = c != null && c.video != null;
+        Notification.Builder b = new Notification.Builder(this, "cam").setSmallIcon(R.drawable.camera).setContentIntent(open).setOngoing(true)
+                .setOnlyAlertOnce(true).setContentTitle(Cam.text(talk ? c.on ? "live-short" : "paused-short" : "title"))
+                .setContentText(talk ? c.who() : Cam.text("notif"));
+        if (talk) {
+            b.setShowWhen(true).setUsesChronometer(true).setWhen(System.currentTimeMillis() - c.time());
+            b.addAction(new Notification.Action.Builder(null, Cam.text(c.on ? "cam-off" : "cam-on"), press("on", 2)).build());
+            b.addAction(new Notification.Action.Builder(null, Cam.text(c.sound ? "mic-off" : "mic-on"), press("mic", 3)).build());
+        }
+        return b.addAction(new Notification.Action.Builder(null, Cam.text("stop"), press(STOP, 1)).build()).build();
+    }
+
+    final Handler main = new Handler(android.os.Looper.getMainLooper());
+    final Renew renew = new Renew(this);
+
+    /** The notification follows, at most a few times a second: Android drops the rest. */
+    void renew() {
+        main.removeCallbacks(renew);
+        main.postDelayed(renew, 200);
+    }
+
+    static class Renew implements Runnable {
+        final CamService s;
+
+        Renew(CamService s) {
+            this.s = s;
+        }
+
+        @Override
+        public void run() { // in the thread of onDestroy: never after it
+            if (!s.dead && s.server != null) ((NotificationManager) s.getSystemService(NOTIFICATION_SERVICE)).notify(1, s.notification());
+        }
     }
 
     void newCode() {
@@ -218,8 +261,15 @@ public class CamService extends Service implements Runnable {
         Mic mic;
         // what both sides see; changed here by the phone's window and by the computer, then told to the computer
         String cam = "back";
-        int height = 720;
-        boolean on = true, sound, torch, mirror;
+        int height = 720, light; // light: steps of exposure
+        boolean on = true, sound, torch, mirror, lock; // lock: of the focus
+        double zoom = 1;
+        // who it is
+        String pc = "";
+        boolean usb, known; // known: came with its own key, not with the code
+        long since;
+        volatile Trust trust; // "remember" was pressed: waits for the other half of the key
+        volatile boolean asked; // the question is answered
         volatile String micState = "off";
         PowerManager.WakeLock wake;
         WifiManager.WifiLock wifi;
@@ -255,9 +305,13 @@ public class CamService extends Service implements Runnable {
             new DataInputStream(sock.getInputStream()).readFully(got);
             int answer;
             synchronized (own) {
-                Mac m = Mac.getInstance("HmacSHA256");
-                m.init(new SecretKeySpec(own.code.getBytes(StandardCharsets.US_ASCII), "HmacSHA256"));
-                if (!MessageDigest.isEqual(m.doFinal(nonce), got)) {
+                boolean good = MessageDigest.isEqual(sign(own.code.getBytes(StandardCharsets.US_ASCII), nonce), got);
+                if (!good) for (Trust.Pc p : Trust.all(own)) {
+                    if (!MessageDigest.isEqual(sign(p.key, nonce), got)) continue;
+                    good = known = true;
+                    pc = p.name;
+                }
+                if (!good) {
                     answer = 0;
                     if (++own.wrong >= 5) own.newCode(); // guessing starts from zero each time
                 } else if (own.client != null) {
@@ -274,7 +328,55 @@ public class CamService extends Service implements Runnable {
             return answer == 1;
         }
 
+        static byte[] sign(byte[] key, byte[] what) throws java.security.GeneralSecurityException {
+            Mac m = Mac.getInstance("HmacSHA256");
+            m.init(new SecretKeySpec(key, "HmacSHA256"));
+            return m.doFinal(what);
+        }
+
+        /** Milliseconds since it connected. */
+        long time() {
+            return android.os.SystemClock.elapsedRealtime() - since;
+        }
+
+        /** Name of the computer and how it is connected. */
+        String who() {
+            return (pc.isEmpty() ? Cam.text("pc") : pc) + " · " + (usb ? "USB" : "Wi-Fi");
+        }
+
+        /** Should the window ask to remember it? Over USB nobody types a code. */
+        boolean stranger() {
+            return !usb && !known && !asked && trust == null && !pc.isEmpty();
+        }
+
+        /** "Yes" in the window: our half of the key. The computer answers with its own. */
+        void remember() {
+            Trust t = trust = new Trust();
+            try {
+                status("trust", new JSONObject().put("half", t.half()).put("id", Trust.id(own)).put("name", android.os.Build.MODEL));
+            } catch (org.json.JSONException e) {
+                // never with these values
+            }
+        }
+
+        void hear(JSONObject j) throws Exception {
+            if (j.has("pc") && !known) pc = j.getString("pc").replaceAll("\\p{Cntrl}", "").trim();
+            if (pc.length() > 40) pc = pc.substring(0, 40);
+            if (j.has("usb")) usb = j.getBoolean("usb");
+            Trust t = trust;
+            if (j.has("trust") && t != null) {
+                byte[] key = t.key(j.getString("trust"));
+                if (key != null) {
+                    Trust.keep(own, pc, key);
+                    known = true;
+                }
+                trust = null;
+            }
+        }
+
         void serve() throws Exception {
+            since = android.os.SystemClock.elapsedRealtime();
+            usb = sock.getInetAddress().isLoopbackAddress(); // adb; the computer may say it better
             own.state = "live";
             wake = ((PowerManager) own.getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "adbm:camera");
             wake.acquire();
@@ -293,6 +395,7 @@ public class CamService extends Service implements Runnable {
                     own.stopSelf();
                     return;
                 }
+                hear(j);
                 change(j);
             }
         }
@@ -301,19 +404,33 @@ public class CamService extends Service implements Runnable {
         synchronized void change(JSONObject j) {
             Video v = video;
             if (closed || v == null) return;
+            String old = cam;
             cam = j.optString("cam", cam).equals("front") ? "front" : "back";
+            if (!cam.equals(old)) { // another lens, other limits
+                zoom = 1;
+                light = 0;
+                lock = false;
+            }
+            zoom = v.zoom(j.optDouble("zoom", zoom));
+            light = v.light(j.optInt("light", light));
+            lock = j.optBoolean("lock", lock);
             height = j.optInt("h", height) >= 1080 ? 1080 : 720;
             on = j.optBoolean("on", on);
             sound = j.optBoolean("mic", sound);
             torch = j.optBoolean("torch", torch);
             mirror = j.optBoolean("mirror", mirror); // the computer turns the picture
             try {
-                status("set", new JSONObject().put("cam", cam).put("h", height).put("on", on).put("mic", sound).put("torch", torch).put("mirror", mirror));
+                status("set", new JSONObject().put("cam", cam).put("h", height).put("on", on).put("mic", sound).put("torch", torch).put("mirror", mirror)
+                        .put("zoom", zoom).put("light", light).put("lock", lock));
             } catch (org.json.JSONException e) {
                 // never with these values
             }
+            v.wantZoom = (float) zoom;
+            v.wantLight = light;
+            v.wantLock = lock;
             v.want(on ? cam : "", height, torch);
             microphone(sound);
+            own.renew();
         }
 
         void microphone(boolean on) {
@@ -385,6 +502,7 @@ public class CamService extends Service implements Runnable {
                     own.state = "wait";
                 }
             }
+            own.renew();
         }
     }
 

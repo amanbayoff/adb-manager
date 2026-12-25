@@ -119,6 +119,12 @@ def qss(size):
     QHeaderView, QHeaderView::section {{ background: {card}; color: {dim}; border: 0; }}
     QHeaderView::section {{ border-bottom: 1px solid {border}; padding: 6px 4px 6px 11px; font-size: {small}px; }}
     QListView#apps {{ background: transparent; border: 0; }}
+    QSlider {{ min-height: 24px; }}
+    QSlider::groove:horizontal {{ background: {track}; height: 4px; border-radius: 2px; }}
+    QSlider::sub-page:horizontal {{ background: {acc}; border-radius: 2px; }}
+    QSlider::handle:horizontal {{ background: {acc}; border: 3px solid {card}; width: 14px; height: 14px; margin: -8px 0; border-radius: 10px; }}
+    QSlider::handle:horizontal:focus {{ border-color: {fg}; }}
+    QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {{ background: {dim}; }}
     QProgressBar {{ background: {track}; border: 0; border-radius: 2px; }}
     QProgressBar::chunk {{ background: {acc}; border-radius: 2px; }}
     QPushButton#acc:disabled {{ background: {card2}; border-color: {border}; color: {dim}; }}

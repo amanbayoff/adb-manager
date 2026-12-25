@@ -22,10 +22,18 @@ T = {
     "cam.preview": ("Предпросмотр", "Jonli ko'rinish"),
     "cam.wifi": ("По Wi‑Fi без кабеля", "Wi‑Fi orqali, kabelsiz"),
     "cam.wifi.help": ("Откройте на телефоне «ADB Helper» и введите адрес и код с его экрана. Приложение появляется после первого включения камеры по USB или QR. "
-                      "Видео в сети не шифруется: используйте только свою сеть.",
+                      "Если нажать на телефоне «Запомнить», дальше код не понадобится. Видео в сети не шифруется: используйте только свою сеть.",
                       "Telefonda «ADB Helper»ni oching va ekranidagi manzil bilan kodni kiriting. Ilova kamera birinchi marta USB yoki QR orqali yoqilgach paydo bo'ladi. "
-                      "Video tarmoqda shifrlanmaydi: faqat o'z tarmog'ingizda ishlating."),
+                      "Telefonda «Eslab qolish» bosilsa, keyin kod kerak bo'lmaydi. Video tarmoqda shifrlanmaydi: faqat o'z tarmog'ingizda ishlating."),
     "cam.wifi.bad": ("Введите IP-адрес (например, 192.168.1.5) и 6 цифр кода с экрана телефона.", "Telefon ekranidagi IP manzil (masalan, 192.168.1.5) va 6 xonali kodni kiriting."),
+    "cam.known": ("Подключаются без кода", "Kodsiz ulanadiganlar"),
+    "cam.forget": ("Забыть", "Unutish"),
+    "cam.remembered": ("Телефон «{n}» запомнил этот компьютер: дальше код не нужен.", "«{n}» telefoni bu kompyuterni eslab qoldi: endi kod kerak emas."),
+    "cam.more": ("Настройки изображения", "Tasvir sozlamalari"),
+    "cam.more.sub": ("Приближение, яркость и фокус. Работают во время передачи", "Yaqinlashtirish, yorug'lik va fokus. Uzatish paytida ishlaydi"),
+    "cam.zoom": ("Приближение", "Yaqinlashtirish"),
+    "cam.light": ("Яркость", "Yorug'lik"),
+    "cam.lock": ("Фиксация фокуса", "Fokusni qotirish"),
     "cam.ip": ("IP-адрес телефона", "Telefonning IP manzili"),
     "cam.code": ("Код с телефона", "Telefondagi kod"),
     "cam.which": ("Камера", "Kamera"),
@@ -95,6 +103,7 @@ T = {
     "cam.err.wait": ("Камера на телефоне не запустилась. Разблокируйте телефон, разрешите доступ к камере и попробуйте снова.", "Telefonda kamera ishga tushmadi. Telefon qulfini oching, kameraga ruxsat bering va yana urinib ko'ring."),
     "cam.err.net": ("Телефон не отвечает. Проверьте, что на нём открыто «ADB Helper», а телефон и компьютер в одной сети.", "Telefon javob bermayapti. Unda «ADB Helper» ochiqligini, telefon va kompyuter bitta tarmoqda ekanini tekshiring."),
     "cam.err.code": ("Неверный код. Посмотрите его на экране телефона ещё раз: он мог измениться.", "Kod noto'g'ri. Uni telefon ekranidan yana qarang: u o'zgargan bo'lishi mumkin."),
+    "cam.err.trust": ("Телефон не узнал этот компьютер. Введите код с экрана телефона.", "Telefon bu kompyuterni tanimadi. Telefon ekranidagi kodni kiriting."),
     "cam.err.busy": ("К телефону уже подключён другой компьютер.", "Telefonga boshqa kompyuter ulangan."),
     "cam.err.lost": ("телефон отключился", "telefon uzildi"),
     # shell

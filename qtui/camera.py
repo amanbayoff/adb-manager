@@ -1,9 +1,9 @@
 """Camera page: the phone as a webcam and microphone of this PC (camera.py does the work)."""
 import time
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage, QPixmap
-from PySide6.QtWidgets import QHBoxLayout
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QIcon, QImage, QPixmap, QTransform
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout
 
 import adbcore as core
 import camera
@@ -11,7 +11,7 @@ from i18n import t
 from qtui import theme
 from qtui.devices import field
 from qtui.pages import Page
-from qtui.widgets import Combo, Switch, add, box, button, flow_row, label, scroll, setting
+from qtui.widgets import Combo, Slider, Switch, add, box, button, flow_row, label, scroll, setting
 
 W, H = 480, 270
 
@@ -25,6 +25,8 @@ class Cam:
         self.phase, self.usb, self.torch, self.on = "off", False, False, True  # phase: off, start, retry, live
         self.camera = self.mic = self.trouble = ""  # last news of the host and trouble of the phone
         self.video, self.phone_mic, self.preview = {}, "", False
+        self.zoom, self.light, self.lock = 1, 0, False
+        self.more = False  # the picture settings are unfolded
 
     def page(self):
         return self.win.pages.get("camera")
@@ -152,13 +154,15 @@ class Cam:
     # --- phone side ---
     def wishes(self):
         c = self.win.cfg
-        return dict(cam=c["cam_facing"], h=c["cam_quality"], on=self.on, mic=c["cam_mic"], torch=self.torch, mirror=c["cam_mirror"])
+        return dict(cam=c["cam_facing"], h=c["cam_quality"], on=self.on, mic=c["cam_mic"], torch=self.torch, mirror=c["cam_mirror"],
+                    zoom=self.zoom, light=self.light, lock=self.lock)
 
     def followed(self, said):
         """Somebody used the buttons on the phone (or it confirms ours): the same here."""
         if self.stream:
             self.stream.follow(said)
-        self.on, self.torch = said.get("on", self.on), said.get("torch", self.torch)
+        for key in ("on", "torch", "zoom", "light", "lock"):
+            setattr(self, key, said.get(key, getattr(self, key)))
         for key, name in (("cam", "cam_facing"), ("h", "cam_quality"), ("mic", "cam_mic"), ("mirror", "cam_mirror")):
             if key in said and said[key] != self.win.cfg[name]:
                 self.win.put(name, said[key])
@@ -197,12 +201,47 @@ class Cam:
                 raise
         win.task(work, done)
 
+    def picture_set(self, **k):
+        """Zoom, light or focus was moved."""
+        for key, value in k.items():
+            setattr(self, key, value)
+        if self.stream:
+            self.stream.set(**k)
+
+    def fresh(self):
+        self.on, self.torch, self.zoom, self.light, self.lock = True, False, 1, 0, False
+
+    # phones that let this PC in without a code
+    def phones(self):
+        return camera.phones(self.win.cfg["cam_phones"])
+
+    def keep_phone(self, phone):
+        self.win.put("cam_phones", [phone] + [p for p in self.phones() if p["id"] != phone["id"]][:9])
+
+    def forget(self, phone):
+        self.win.put("cam_phones", [p for p in self.phones() if p["id"] != phone["id"]])
+        self.paint()
+
+    def trusted(self, said):
+        """"Remember" was pressed on the phone."""
+        got = camera.agree(said.get("half")) if isinstance(said, dict) and isinstance(self.stream.link, camera.Wifi) else None
+        if not got:
+            return
+        half, key = got
+        link = self.stream.link
+        self.stream.trust(half)
+        link.keys = [key]
+        name = " ".join(str(said.get("name", "")).split())[:40] or link.ip
+        self.keep_phone(dict(id=str(said.get("id", ""))[:40], name=name, ip=link.ip, key=key.hex()))
+        core.log(t("cam.remembered", n=name))
+
     def start_wifi(self, ip, code):
         ip, code = ip.strip(), "".join(code.split())
-        if not camera.IP_RE.fullmatch(ip) or not (code.isdigit() and len(code) == 6):
+        known = sorted(self.phones(), key=lambda p: p["ip"] != ip) if not code else []  # its address may be new: all keys are tried
+        if not camera.IP_RE.fullmatch(ip) or not (known or code.isdigit() and len(code) == 6):
             return self.win.info(t("cam.wifi"), t("cam.wifi.bad"))
         self.win.put("cam_ip", ip)
-        self.usable(lambda: self.begin(camera.Wifi(ip, code)))
+        self.usable(lambda: self.begin(camera.Wifi(ip, code, [bytes.fromhex(p["key"]) for p in known])))
 
     def begin(self, link, serial=None):
         """serial: over adb, the helper on that phone is prepared first."""
@@ -233,6 +272,9 @@ class Cam:
                 r.close()
                 self.token, self.phase = None, "off"
                 return self.paint()
+            for p in self.phones():
+                if getattr(link, "key", None) == bytes.fromhex(p["key"]) and p["ip"] != link.ip:
+                    self.keep_phone(dict(p, ip=link.ip))
             self.stream = camera.Stream(r, link, self.host, self.wishes(), lambda k, v: win.later(self.event, token, k, v))
         win.run(work, done)
 
@@ -244,11 +286,13 @@ class Cam:
             if isinstance(value.get("video"), dict):
                 self.video = value["video"]
             self.phone_mic = str(value.get("mic", self.phone_mic))
+            if "trust" in value and self.stream:
+                self.trusted(value["trust"])
             if "set" in value:
                 self.followed(camera.chosen(value["set"]))
         elif kind == "end":
             self.token, self.stream, self.phase = None, None, "off"
-            self.torch, self.on = False, True
+            self.fresh()
             if value:
                 self.win.error(t("nav.camera"), value)
         else:
@@ -258,7 +302,8 @@ class Cam:
     def stop(self):
         if self.stream:
             self.stream.stop(close_phone=self.usb)
-        self.token, self.stream, self.phase, self.torch, self.on = None, None, "off", False, True
+        self.token, self.stream, self.phase = None, None, "off"
+        self.fresh()
         self.send_setup()
         self.paint()
 
@@ -334,7 +379,9 @@ class CameraPage(Page):
         add(h, self.ip, self.code, self.wifi, win.btn(t("qr.btn"), "phone_link_setup", click=self.qr))
         h.setStretch(0, 2)
         h.setStretch(1, 1)
-        add(w, label(t("cam.wifi"), "b"), label(t("cam.wifi.help"), "dim", wrap=True), row)
+        self.known, self.known_lay = box(gap=4)
+        self.listed = None
+        add(w, label(t("cam.wifi"), "b"), label(t("cam.wifi.help"), "dim", wrap=True), row, self.known)
         v.addWidget(f)
 
         self.facing = self.combo("cam_facing", (("front", t("cam.front")), ("back", t("cam.back"))), t("cam.which"))
@@ -346,6 +393,23 @@ class CameraPage(Page):
         add(v, 6, setting("camera", t("cam.which"), "", self.facing), setting("video", t("cam.quality"), t("cam.quality.sub"), self.quality),
             setting("mic", t("cam.mic"), t("cam.mic.sub"), flow_row(self.mic_note, self.mic)), setting("flip_horizontal", t("cam.mirror"), t("cam.mirror.sub"), self.mirror),
             setting("flashlight", t("cam.torch"), t("cam.torch.sub"), self.torch))
+
+        self.fold = button("", "chevron_down", "flat", self.unfold)
+        self.fold.setAccessibleName(t("cam.more"))
+        self.more, g = box(QGridLayout, "card", (20, 14, 20, 14), 12)
+        self.zoom = Slider(lambda n: self.slide(zoom=n / 10), t("cam.zoom"))
+        self.light = Slider(lambda n: self.slide(light=n), t("cam.light"))
+        self.lock = Switch(False, lambda on: cam.picture_set(lock=on), t("cam.lock"))
+        self.zoom_text, self.light_text = label("", "dim"), label("", "dim")
+        for i, (text, w, value) in enumerate(((t("cam.zoom"), self.zoom, self.zoom_text), (t("cam.light"), self.light, self.light_text), (t("cam.lock"), self.lock, None))):
+            g.addWidget(label(text), i, 0)
+            g.addWidget(w, i, 1)
+            if value:
+                value.setMinimumWidth(44)
+                g.addWidget(value, i, 2)
+        g.setColumnStretch(1, 1)
+        self.settle = QTimer(self, singleShot=True, interval=700, timeout=self.paint)  # late echoes of a moving slider are not shown
+        add(v, setting("wrench", t("cam.more"), t("cam.more.sub"), self.fold), self.more)
 
         self.drivers = label("", "dim", wrap=True)
         self.install = win.btn(t("do.install"), "arrow_download", click=cam.ask_setup)
@@ -374,6 +438,60 @@ class CameraPage(Page):
     def set_torch(self, on):
         self.win.cam.torch = on
         self.win.cam.changed()
+
+    def unfold(self):
+        self.win.cam.more = not self.win.cam.more
+        self.paint()
+
+    def slide(self, **k):
+        self.settle.start()
+        self.win.cam.picture_set(**k)
+        self.words()
+
+    def words(self):
+        cam = self.win.cam
+        step = (camera.limits(cam.video)[1] or (0, 0, 0))[2]
+        self.zoom_text.setText(f"{cam.zoom:.1f}×")
+        self.light_text.setText(f"{cam.light * step:+.1f}" if cam.light else "0")
+
+    def paint_picture(self):
+        """Only what the running camera can."""
+        cam = self.win.cam
+        self.more.setVisible(cam.more)
+        self.fold.setIcon(QIcon(theme.pix("chevron_down", "fg", 16).transformed(QTransform().rotate(180 if cam.more else 0))))
+        live = cam.phase == "live" and cam.on
+        zooms, lights = camera.limits(cam.video) if live else (None, None)
+        if not (self.settle.isActive() or self.zoom.isSliderDown() or self.light.isSliderDown()):
+            for w, r, value in ((self.zoom, zooms and (round(zooms[0] * 10), round(min(zooms[1], 10) * 10)), round(cam.zoom * 10)),
+                                (self.light, lights and lights[:2], cam.light)):
+                w.blockSignals(True)
+                w.setEnabled(bool(r))
+                w.setRange(*(r or (0, 0)))
+                w.setValue(value)
+                w.blockSignals(False)
+            self.words()
+        lock = live and cam.video.get("can_lock") is True
+        self.lock.setEnabled(lock)
+        self.lock.setChecked(lock and cam.lock)
+
+    def paint_known(self):
+        cam = self.win.cam
+        phones, free = cam.phones(), cam.phase == "off"
+        self.known.setVisible(bool(phones))
+        if self.listed == (phones, free):
+            return
+        self.listed = phones, free
+        while self.known_lay.count():
+            self.known_lay.takeAt(0).widget().deleteLater()
+        if phones:
+            self.known_lay.addWidget(label(t("cam.known"), "dim"))
+        for p in phones:
+            row, h = box(QHBoxLayout, gap=8)
+            go = button(t("connect"), click=lambda p=p: cam.start_wifi(p["ip"], ""))
+            go.setEnabled(free)
+            add(h, label(f"{p['name']} · {p['ip']}", wrap=True), go, button(t("cam.forget"), name="flat", click=lambda p=p: cam.forget(p)))
+            h.setStretch(0, 1)
+            self.known_lay.addWidget(row)
 
     def shown(self):
         if self.win.cam.pc is None:
@@ -425,6 +543,8 @@ class CameraPage(Page):
         lamp = cam.phase == "live" and bool(cam.video.get("has_torch"))
         self.torch.setEnabled(lamp)
         self.torch.setChecked(lamp and cam.torch)
+        self.paint_picture()
+        self.paint_known()
         pc = cam.pc
         if pc is None:
             text = t("cam.pc.look")

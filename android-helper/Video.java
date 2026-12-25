@@ -34,11 +34,20 @@ class Video implements Runnable, Executor {
     // wishes, set from the network thread
     volatile String wantCam;
     volatile int wantHeight;
-    volatile boolean wantTorch;
+    volatile boolean wantTorch, wantLock;
+    volatile float wantZoom = 1;
+    volatile int wantLight;
 
     String cam;
     int height;
-    boolean torch, front;
+    boolean torch, front, lock;
+    float zoom;
+    int light;
+    // limits of this camera, null: it cannot; also for the phone's window
+    volatile Range<Float> zooms;
+    volatile Range<Integer> lights;
+    volatile float lightStep;
+    volatile boolean canLock;
     volatile boolean hasTorch; // also for the phone's window
     int sensor;
     volatile int device; // degrees clockwise the phone is held at
@@ -60,6 +69,19 @@ class Video implements Runnable, Executor {
         wantTorch = torch;
         work.removeCallbacks(this);
         work.post(this);
+    }
+
+    /** The nearest value this camera can, one digit after the point: both sides must read the same number. */
+    double zoom(double z) {
+        Range<Float> r = zooms;
+        double lo = r == null ? 0.1 : r.getLower(), hi = r == null ? 100 : r.getUpper();
+        if (Double.isNaN(z)) z = 1;
+        return Math.round(Math.max(lo, Math.min(hi, z)) * 10) / 10.0;
+    }
+
+    int light(int n) {
+        Range<Integer> r = lights;
+        return r == null ? Math.max(-100, Math.min(100, n)) : r.clamp(n);
     }
 
     @Override
@@ -93,22 +115,30 @@ class Video implements Runnable, Executor {
             return;
         }
         if (shot != null && c.equals(cam) && wantHeight == height) {
-            if (torch != wantTorch) {
-                torch = wantTorch;
-                shot.repeat();
-                tell(null);
-            }
+            boolean lamp = torch != wantTorch, focus = lock != wantLock;
+            if (!lamp && !focus && zoom == wantZoom && light == wantLight) return;
+            take();
+            if (focus) shot.focus();
+            shot.repeat();
+            if (lamp) tell(null);
             return;
         }
         stop();
         cam = c;
         height = wantHeight;
-        torch = wantTorch;
+        take();
         try {
             shot = new Shot(this, find(c.equals("front")));
         } catch (Exception e) {
             failed("camera: " + e);
         }
+    }
+
+    void take() {
+        torch = wantTorch;
+        zoom = wantZoom;
+        light = wantLight;
+        lock = wantLock;
     }
 
     void stop() {
@@ -126,7 +156,11 @@ class Video implements Runnable, Executor {
 
     void tell(Size s) {
         try {
-            JSONObject j = new JSONObject().put("cam", front ? "front" : "back").put("torch", torch && hasTorch).put("has_torch", hasTorch);
+            JSONObject j = new JSONObject().put("cam", front ? "front" : "back").put("torch", torch && hasTorch).put("has_torch", hasTorch).put("can_lock", canLock);
+            Range<Float> z = zooms;
+            Range<Integer> l = lights;
+            if (z != null) j.put("zooms", new org.json.JSONArray().put(z.getLower().doubleValue()).put(z.getUpper().doubleValue()));
+            if (l != null) j.put("lights", new org.json.JSONArray().put(l.getLower()).put(l.getUpper()).put(lightStep));
             if (s != null) j.put("w", s.getWidth()).put("h", s.getHeight());
             client.status("video", j);
         } catch (org.json.JSONException e) {
@@ -186,6 +220,7 @@ class Video implements Runnable, Executor {
             v.front = facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT;
             v.sensor = sensor == null ? 0 : sensor;
             v.hasTorch = flash != null && flash;
+            limits(c);
             size = size(c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP).getOutputSizes(MediaCodec.class), v.height);
             fps = fps(c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES));
             codec = MediaCodec.createEncoderByType("video/avc");
@@ -210,6 +245,19 @@ class Video implements Runnable, Executor {
             } finally {
                 if (!ok) codec.release();
             }
+        }
+
+        void limits(CameraCharacteristics c) {
+            Range<Float> z = c.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+            v.zooms = z != null && z.getUpper() - z.getLower() >= 0.1f ? z : null;
+            Range<Integer> l = c.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+            android.util.Rational step = c.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP);
+            v.lightStep = step == null ? 0 : step.floatValue();
+            v.lights = l != null && l.getUpper() > l.getLower() && v.lightStep > 0 ? l : null;
+            boolean can = false;
+            int[] modes = c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+            if (modes != null) for (int m : modes) can |= m == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO;
+            v.canLock = can;
         }
 
         /** The asked height at 16:9, else the nearest 16:9 size, else the nearest of all. */
@@ -239,17 +287,38 @@ class Video implements Runnable, Executor {
             return best;
         }
 
-        void repeat() {
-            if (closed || session == null) return;
+        /** Holds the focus where it is, or lets it follow again. */
+        void focus() {
+            if (closed || session == null || !v.canLock) return;
             try {
-                CaptureRequest.Builder b = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
-                b.addTarget(surface);
-                if (fps != null) b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps);
-                if (v.hasTorch) b.set(CaptureRequest.FLASH_MODE, v.torch ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
-                session.setRepeatingRequest(b.build(), null, v.work);
+                CaptureRequest.Builder b = request();
+                b.set(CaptureRequest.CONTROL_AF_TRIGGER, v.lock ? CaptureRequest.CONTROL_AF_TRIGGER_START : CaptureRequest.CONTROL_AF_TRIGGER_CANCEL);
+                session.capture(b.build(), null, v.work);
             } catch (Exception e) {
                 v.failed("camera: " + e);
             }
+        }
+
+        void repeat() {
+            if (closed || session == null) return;
+            try {
+                session.setRepeatingRequest(request().build(), null, v.work);
+            } catch (Exception e) {
+                v.failed("camera: " + e);
+            }
+        }
+
+        CaptureRequest.Builder request() throws CameraAccessException {
+            CaptureRequest.Builder b = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+            b.addTarget(surface);
+            Range<Float> z = v.zooms;
+            Range<Integer> l = v.lights;
+            if (z != null) b.set(CaptureRequest.CONTROL_ZOOM_RATIO, z.clamp(v.zoom));
+            if (l != null) b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, l.clamp(v.light));
+            if (v.canLock) b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+            if (fps != null) b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fps);
+            if (v.hasTorch) b.set(CaptureRequest.FLASH_MODE, v.torch ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
+            return b;
         }
 
         void keyFrame() {
@@ -349,6 +418,19 @@ class Video implements Runnable, Executor {
         }
     }
 
+    static class Hold implements Runnable {
+        final Shot s;
+
+        Hold(Shot s) {
+            this.s = s;
+        }
+
+        @Override
+        public void run() {
+            if (s.v.lock) s.focus();
+        }
+    }
+
     static class Ready extends CameraCaptureSession.StateCallback {
         final Shot s;
 
@@ -364,6 +446,7 @@ class Video implements Runnable, Executor {
             s.v.client.put(new CamService.Packet(CamService.START, 0, 0, 0, wh));
             s.repeat();
             s.v.tell(s.size);
+            if (s.v.lock) s.v.work.postDelayed(new Hold(s), 1500); // first it must find the focus
         }
 
         @Override

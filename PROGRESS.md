@@ -74,7 +74,7 @@ Hammasi foydalanuvchi bilan savol-javobda kelishilgan, qayta so'ralmasin. Bitta 
    - Kutish holatida tugma «To'xtatish» (xizmat allaqachon ishlayapti); to'xtatilganda IP va kod ko'rinmaydi; ruxsat xatosida katta «Ruxsat berish» tugmasi.
    - Chiroq va Ko'zgu yonma-yon; eng kichik yozuv 12 sp; «o'chirse» emas «o'chirsa»; bir tarmoq haqidagi yozuv faqat Wi-Fi uchun.
    - Yorug'/qorong'i mavzu telefonga qarab. Til hozirgidek telefonga qarab (uz, aks holda ru). Kutubxonasiz, oddiy Android Views, nomli klasslar (anonim klass d8'ni yiqitadi).
-3. [ ] **Kamera qo'shimchalari:**
+3. [x] **Kamera qo'shimchalari:** (telefon: `Trust.java`, `CamTile.java`, `Cam.java`; kompyuter: `camera.py`, `qtui/camera.py`; protokol `CONTRACT.md` v5)
    - Bildirishnomada kamera va mikrofonni yoqish/o'chirish.
    - Ishonchli kompyuter: birinchi to'g'ri koddan keyin telefon «eslab qolaymi?» deydi, keyin kodsiz; muddatsiz, telefonda ro'yxat va «Unutish». ADB Helper ishlab turmasa ulanib bo'lmaydi.
    - Holat kartasida kompyuter nomi, USB yoki Wi-Fi, uzatish vaqti.
@@ -93,8 +93,8 @@ Hammasi foydalanuvchi bilan savol-javobda kelishilgan, qayta so'ralmasin. Bitta 
 - Qo'shilmaydi (kelishilgan): telefonda jonli ko'rinish, qizish ogohlantirishi, fayl yuborish, chat, akkaunt.
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: ishonchli kompyuter, bildirishnomadagi tugmalar, tezkor tugma, kompyuter nomi va vaqt, zoom/yorug'lik/fokus ikki tomonda. Holat: 3/7. Keyingi: emulyator natijasi (`device.yml`), keyin 4-band.
 - Qilindi: ADB Helper'ning yangi Kamera ekrani va pastki ikki tugma (yorug'/qorong'i, uz/ru). Holat: 2/7. Keyingi: 3-band, kamera qo'shimchalari.
 - Qilindi: 2.3.0 (ADB Helper dizayni va ilovalar qismi) savol-javobda kelishildi, reja va dizayn fayli saqlandi. Holat: 0/7. Keyingi: «Ilovalar» maketini chizib, tasdiqlatish.
 - Qilindi: 2.2.0 reliz chiqdi, fayllar va 2.1.0 dan yangilanish yuklanishi tekshirildi. Holat: 3/3. Keyingi: haqiqiy telefonda sinash; so'ralsa `main`ga qo'shish.
 - Qilindi: kamerani telefondan boshqarish (ADB Helper), ikki tomon mos; 349 test o'tdi. Holat: 6/6. Keyingi: haqiqiy telefonda sinash, reliz faqat so'ralsa.
-- Qilindi: telefon kamera va mikrofon o'rnida; testlar, 4 emulyator, Windows x64 va ARM, yig'ilgan dastur CI'da o'tdi. Holat: 5/5. Keyingi: haqiqiy telefonda sinash, reliz faqat so'ralsa.

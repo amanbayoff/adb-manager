@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import re
+import secrets
 import select
 import shutil
 import socket
@@ -178,7 +179,7 @@ def read_exact(sock, n):
 
 
 def connect(host, port, code, timeout=6):
-    """Socket of the phone after the code was accepted. The code itself is not sent."""
+    """Socket of the phone after the code (or the key of a phone that remembers this PC) was accepted. It is not sent itself."""
     try:
         s = socket.create_connection((host, port), timeout)
     except OSError as e:
@@ -186,7 +187,7 @@ def connect(host, port, code, timeout=6):
     try:
         if read_exact(s, len(MAGIC)) != MAGIC:
             raise CamError("net")
-        s.sendall(hmac.new(code.encode(), read_exact(s, 16), hashlib.sha256).digest())
+        s.sendall(hmac.new(code if isinstance(code, bytes) else code.encode(), read_exact(s, 16), hashlib.sha256).digest())
         answer = read_exact(s, 1)[0]
         if answer != 1:
             raise CamError("busy" if answer == 2 else "code")
@@ -199,6 +200,31 @@ def connect(host, port, code, timeout=6):
     except OSError as e:
         s.close()
         raise CamError("net") from e
+
+
+# Diffie-Hellman, group 14 of RFC 3526; the same in Trust.java
+P = int("FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DD"
+        "EF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7EDEE386BFB5A899FA5"
+        "AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F83655D23DCA3AD961C62F356208552BB"
+        "9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3BE39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9"
+        "DE2BCBF6955817183995497CEA956AE515D2261898FA051015728E5A8AACAA68FFFFFFFFFFFFFFFF", 16)
+
+
+def agree(half):
+    """(our half for the phone, common key) after "remember" was pressed on it; None if its half is not usable."""
+    if not isinstance(half, str) or not re.fullmatch("[0-9a-f]{1,512}", half) or not 1 < int(half, 16) < P - 1:
+        return None
+    x = secrets.randbits(256)
+    return f"{pow(2, x, P):x}", hashlib.sha256(f"{pow(int(half, 16), x, P):0512x}".encode()).digest()
+
+
+def phones(saved):
+    """Usable part of the setting cam_phones: phones that let this PC in without a code."""
+    good = []
+    for p in saved if isinstance(saved, list) else []:
+        if isinstance(p, dict) and all(isinstance(p.get(k), str) for k in ("id", "name", "ip", "key")) and re.fullmatch("[0-9a-f]{64}", p["key"]):
+            good.append(p)
+    return good
 
 
 PERMISSIONS = ("CAMERA", "RECORD_AUDIO", "POST_NOTIFICATIONS")
@@ -233,6 +259,7 @@ class Usb:
     """Connects over adb (cable or Wi-Fi debugging): the code is read from the phone, nobody types it."""
     def __init__(self, serial):
         self.serial, self.port = serial, None
+        self.who = dict(pc=socket.gethostname(), usb=core.conn_type(serial) == "USB")  # the phone shows it
 
     def forward(self):
         self.close()
@@ -260,11 +287,22 @@ class Usb:
 
 
 class Wifi:
-    """Connects straight to the address and code the phone shows."""
-    def __init__(self, ip, code):
-        self.ip, self.code = ip, code
+    """Connects straight to the address and code the phone shows; without a code: with the keys of phones that remember this PC."""
+    def __init__(self, ip, code="", keys=()):
+        self.ip, self.code, self.keys, self.key = ip, code, list(keys), None  # key: the one that worked
+        self.who = dict(pc=socket.gethostname(), usb=False)
 
     def __call__(self):
+        for key in self.keys:
+            try:
+                s = connect(self.ip, PORT, key)
+                self.key = key
+                return s
+            except CamError as e:
+                if e.kind != "code":
+                    raise
+        if not self.code:
+            raise CamError("trust")
         return connect(self.ip, PORT, self.code)
 
     def close(self):
@@ -289,7 +327,28 @@ def first(link, seconds, stop=lambda: False, pause=1.0):
 def chosen(value):
     """Usable part of the state the phone told."""
     good = dict(cam=("front", "back"), h=(720, 1080), on=(True, False), mic=(True, False), torch=(True, False), mirror=(True, False))
-    return {k: v for k, v in value.items() if k in good and v in good[k]} if isinstance(value, dict) else {}
+    if not isinstance(value, dict):
+        return {}
+    r = {k: v for k, v in value.items() if k in good and v in good[k]}
+    if number(value.get("zoom")) and 0.1 <= value["zoom"] <= 100:
+        r["zoom"] = value["zoom"]
+    if number(value.get("light")) and abs(value["light"]) <= 100:
+        r["light"] = int(value["light"])
+    if isinstance(value.get("lock"), bool):
+        r["lock"] = value["lock"]
+    return r
+
+
+def number(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x
+
+
+def limits(video):
+    """((least, most) zoom, (least, most, size) of a step of light) of the running camera; None: it cannot."""
+    z, li = video.get("zooms"), video.get("lights")
+    z = tuple(z) if isinstance(z, list) and len(z) == 2 and all(map(number, z)) and 0 < z[0] < z[1] <= 1000 else None
+    li = tuple(li) if isinstance(li, list) and len(li) == 3 and all(map(number, li)) and -100 <= li[0] < li[1] <= 100 and li[2] > 0 else None
+    return z, li
 
 
 class Stream:
@@ -304,7 +363,7 @@ class Stream:
         threading.Thread(target=self._alive, daemon=True).start()
 
     def set(self, **wishes):
-        """cam "front"/"back", h 720/1080, on (the picture), mic, torch, mirror: works while the picture runs."""
+        """cam "front"/"back", h 720/1080, on (the picture), mic, torch, mirror, zoom, light, lock (focus): works while the picture runs."""
         new = {k: v for k, v in wishes.items() if self.wishes.get(k) != v}  # the rest may just be changing on the phone
         self.wishes.update(new)
         if new:
@@ -313,6 +372,10 @@ class Stream:
     def follow(self, said):
         """The state the phone told ("set" of a status): also what a new connection starts with."""
         self.wishes.update(said)
+
+    def trust(self, half):
+        """Our half of the key for a phone that remembers this PC."""
+        self._say({"trust": half})
 
     def _say(self, obj=None):
         try:
@@ -328,7 +391,7 @@ class Stream:
     def _run(self):
         why = ""
         while not self.stopped.is_set():
-            self._say(self.wishes)
+            self._say(dict(getattr(self.link, "who", {}), **self.wishes))
             self.on_event("live", None)
             try:
                 self._pump()

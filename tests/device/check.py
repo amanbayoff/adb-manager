@@ -364,10 +364,10 @@ def press(text):
     q = re.escape(text)
     for n in range(6):
         xml = sh("uiautomator dump /sdcard/adbm_ui.xml >/dev/null 2>&1; cat /sdcard/adbm_ui.xml; rm -f /sdcard/adbm_ui.xml")
-        m = re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % q, xml)
+        m = re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % q, xml, re.I)  # a dialog may write in capitals
         if m:
             x1, y1, x2, y2 = map(int, m.groups())
-            if y2 - y1 > 60:  # else only its edge is seen
+            if y2 - y1 > 30:  # else only its edge is seen
                 sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
                 return
         sh("input swipe 540 1200 540 700 300" if n < 3 else "input swipe 540 700 540 1200 300")
@@ -415,7 +415,35 @@ def phone_buttons(s, sink, note):
     core.screenshot(A, os.path.join(OUT, "camera-phone-dark.png"))
     sh("cmd uimode night no")
     s.set(h=720)  # and the computer again
-    assert said("h", 720) and note("set")[-1] == dict(cam="back", h=720, on=True, mic=True, torch=True, mirror=True), note("set")[-1]
+    assert said("h", 720) and note("set")[-1] == dict(cam="back", h=720, on=True, mic=True, torch=True, mirror=True, zoom=1, light=0, lock=False), note("set")[-1]
+    limits = camera.limits(note("video")[-1])
+    if limits[0]:
+        s.set(zoom=2)
+        assert said("zoom", 2)
+    s.set(light=1, lock=True)
+    assert said("lock", True)
+    press("Настройки изображения")
+    core.screenshot(A, os.path.join(OUT, "camera-picture.png"))
+    if limits[0]:
+        press("Приближение")  # the middle of the slider
+        assert until(lambda: note("set")[-1]["zoom"] not in (1, 2)), note("set")[-1]
+    s.set(cam="front")
+    assert said("cam", "front") and note("set")[-1]["zoom"] == 1 and not note("set")[-1]["lock"], note("set")[-1]  # another lens: from the start
+    time.sleep(2)
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    core.screenshot(A, os.path.join(OUT, "camera-notification.png"))
+    press("Выкл. камеру")
+    assert said("on", False)
+    press("Вкл. камеру")
+    assert said("on", True)
+    sh("cmd statusbar collapse")
+    core.key(A, "KEYCODE_HOME")
+    sh(f"cmd statusbar add-tile {core.HELPER}/.CamTile")
+    time.sleep(2)
+    sh(f"cmd statusbar click-tile {core.HELPER}/.CamTile")
+    assert until(lambda: core.HELPER + "/.Cam" in sh("dumpsys activity activities | grep -i resumed")), "the tile opens nothing"
+    print("limits of the camera:", limits, note("video")[-1])
 
 
 @check
@@ -478,6 +506,41 @@ def phone_camera():
     assert until(lambda: "CamService" not in sh(f"dumpsys activity services {core.HELPER} | grep ServiceRecord")), "the service stays"
     assert events[-1] == ("end", "") or until(lambda: events[-1] == ("end", ""))
     return dict(fps=round(sum(p[1] == camera.VIDEO for p in a) / 5), sound=sound, mic=note("mic"), front=live, video=note("video"), screen_off=dark, errors=note("error"))
+
+
+@check
+def phone_remembers_the_pc():
+    if int(sh("getprop ro.build.version.sdk")) < camera.MIN_SDK:
+        return "skipped"
+    camera.prepare(A)
+    link, events, sink = camera.Usb(A), [], Sink()
+    link.who = dict(pc="CHECK-PC", usb=False)  # as over Wi-Fi
+    s = camera.Stream(camera.first(link, 60), link, sink, dict(cam="back", h=720), lambda k, v: events.append((k, v)))
+    try:
+        press("Запомнить")
+        core.screenshot(A, os.path.join(OUT, "camera-remember.png"))
+        assert until(lambda: any(k == "status" and "trust" in v for k, v in events)), events[-3:]
+        half, key = camera.agree(next(v["trust"]["half"] for k, v in events if k == "status" and "trust" in v))
+        s.trust(half)
+        time.sleep(2)
+    finally:
+        s.stop()
+    time.sleep(2)
+    link.forward()
+    camera.connect("127.0.0.1", link.port, key).close()  # no code
+    time.sleep(2)
+    core.screenshot(A, os.path.join(OUT, "camera-trusted.png"))
+    press("Забыть")
+    time.sleep(1)
+    press("Забыть")  # in the question
+    time.sleep(1)
+    try:
+        camera.connect("127.0.0.1", link.port, key)
+        raise AssertionError("a forgotten computer was let in")
+    except camera.CamError as e:
+        assert e.kind == "code", e.kind
+    link.close()
+    sh(f"am force-stop {core.HELPER}")
 
 
 @check

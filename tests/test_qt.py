@@ -1509,7 +1509,7 @@ def test_camera_runs_over_usb_and_changes_live(cam, tmp_path):
     QTest.mouseClick(p.usb, Qt.MouseButton.LeftButton)
     assert wait(lambda: c.phase == "live", 2000)
     st = c.stream
-    assert st.sets == [dict(cam="back", h=720, on=True, mic=False, torch=False, mirror=False)] and p.usb.isHidden() and not p.halt.isHidden()
+    assert st.sets == [dict(cam="back", h=720, on=True, mic=False, torch=False, mirror=False, zoom=1, light=0, lock=False)] and p.usb.isHidden() and not p.halt.isHidden()
     assert not p.torch.isEnabled()
     st.event("status", {"video": {"cam": "back", "w": 1280, "h": 720, "has_torch": True}})
     assert wait(lambda: p.torch.isEnabled(), 2000) and "1280×720" in p.state.text()
@@ -1517,7 +1517,7 @@ def test_camera_runs_over_usb_and_changes_live(cam, tmp_path):
     p.facing.setCurrentIndex(0)
     QTest.mouseClick(p.mic, Qt.MouseButton.LeftButton)
     QTest.mouseClick(p.torch, Qt.MouseButton.LeftButton)
-    assert st.sets[-1] == dict(cam="front", h=1080, on=True, mic=True, torch=True, mirror=False)
+    assert st.sets[-1] == dict(cam="front", h=1080, on=True, mic=True, torch=True, mirror=False, zoom=1, light=0, lock=False)
     QTest.mouseClick(p.mirror, Qt.MouseButton.LeftButton)
     assert c.host.setups[-1][0] is True
     s = saved(tmp_path)
@@ -1563,7 +1563,8 @@ def test_camera_page_fits_a_narrow_window(cam, lang):
     w = cam(lang=lang)
     w.resize(w.minimumWidth(), 700)
     p = w.pages["camera"]
-    w.cam.phase, w.cam.video = "live", dict(w=1920, h=1080, has_torch=True)
+    w.cam.phase, w.cam.video, w.cam.more = "live", dict(w=1920, h=1080, has_torch=True, zooms=[1, 10], lights=[-9, 9, 0.3]), True
+    w.cam.keep_phone(dict(id="1", name="Samsung Galaxy S24 Ultra", ip="192.168.100.100", key="0" * 64))
     for on in (True, False):  # every button of the running camera is there
         w.cam.on = on
         w.cam.paint()
@@ -1598,6 +1599,57 @@ def test_camera_over_wifi(cam, tmp_path):
     st = w.cam.stream
     w.cam.stop()
     assert st.stopped is False  # the helper on the phone waits on: its code stays good
+
+
+def test_camera_picture_settings_both_ways(cam):
+    w = cam()
+    p, c = w.pages["camera"], w.cam
+    w.serial, w.devs = "A", [A]
+    c.start_adb()
+    assert wait(lambda: c.phase == "live", 2000) and p.more.isHidden()
+    QTest.mouseClick(p.fold, Qt.MouseButton.LeftButton)
+    assert not p.more.isHidden() and not p.zoom.isEnabled() and not p.lock.isEnabled()  # an old helper tells no limits
+    st = c.stream
+    st.event("status", {"video": {"cam": "back", "zooms": [0.5, 20], "lights": [-12, 12, 0.5], "can_lock": True}})
+    assert wait(lambda: p.zoom.isEnabled() and p.lock.isEnabled(), 2000) and (p.zoom.minimum(), p.zoom.maximum(), p.zoom.value()) == (5, 100, 10)
+    p.zoom.setValue(25)
+    p.light.setValue(-3)
+    QTest.mouseClick(p.lock, Qt.MouseButton.LeftButton)
+    assert st.sets[-3:] == [dict(zoom=2.5), dict(light=-3), dict(lock=True)] and (p.zoom_text.text(), p.light_text.text()) == ("2.5×", "-1.5")
+    st.event("status", {"set": dict(zoom=2.4, light=-3, lock=True)})  # a late echo does not pull the slider back
+    QTest.qWait(50)
+    assert p.zoom.value() == 25
+    st.event("status", {"set": dict(zoom=4, light=2, lock=False)})  # moved on the phone
+    assert wait(lambda: (p.zoom.value(), p.light.value(), p.lock.isChecked()) == (40, 2, False), 2000)
+    c.stop()
+    assert (c.zoom, c.light, c.lock) == (1, 0, False) and not p.zoom.isEnabled()
+
+
+def test_camera_phone_that_remembers_this_pc(cam, tmp_path):
+    import camera
+    w = cam()
+    p, c = w.pages["camera"], w.cam
+    c.start_wifi("192.168.1.7", "123456")
+    assert wait(lambda: c.phase == "live", 2000) and p.known.isHidden()
+    st, sent = c.stream, []
+    st.trust = sent.append
+    st.event("status", {"trust": {"half": "zz", "id": "a1", "name": "Pixel"}})
+    st.event("status", {"trust": {"half": "4", "id": "a1", "name": "Pixel"}})  # 2 ** 2
+    assert wait(lambda: sent, 2000) and len(sent) == 1
+    saved_ = saved(tmp_path)["cam_phones"]
+    assert [(x["id"], x["name"], x["ip"]) for x in saved_] == [("a1", "Pixel", "192.168.1.7")] and not p.known.isHidden()
+    key = camera.hashlib.sha256(f"{pow(int(sent[0], 16), 2, camera.P):0512x}".encode()).digest()
+    assert key.hex() == saved_[0]["key"] and st.link.keys == [key]
+    c.stop()
+    p.code.setText("")
+    p.ip.setText("192.168.1.9")  # the phone has a new address
+    p.wifi.click()
+    assert wait(lambda: c.phase == "live", 2000) and c.stream.link.keys == [key] and c.stream.link.code == ""
+    c.stop()
+    c.forget(saved_[0])
+    assert saved(tmp_path)["cam_phones"] == [] and p.known.isHidden()
+    p.wifi.click()
+    assert w.dialog  # again only with a code
 
 
 def test_camera_old_helper_is_announced(cam, monkeypatch):

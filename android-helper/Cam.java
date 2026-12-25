@@ -2,6 +2,9 @@ package io.github.amanbayoff.adbhelper;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.KeyguardManager;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -12,6 +15,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -24,19 +28,22 @@ import org.json.JSONObject;
 
 /** The window of ADB Helper: two sections with a button for each at the bottom. Opened by hand or by `am start -n`.
  * Here: the camera section (address and code for the computer, controls); the look is docs/design/adb-helper/kamera.html. */
-public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.Pick {
+public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.Pick, SeekBar.OnSeekBarChangeListener, DialogInterface.OnClickListener {
     final Handler ui = new Handler(Looper.getMainLooper());
     Ui make;
     LinearLayout[] sections = new LinearLayout[2], tabs = new LinearLayout[2];
     int section;
-    LinearLayout conn, values, panel;
+    LinearLayout conn, values, panel, ask, trusted, more;
+    ImageView arrow;
+    TextView askText, zoomText, lightText;
+    SeekBar zoom, light, held; // held: under a finger now
     View dot;
     TextView title, sub, connTitle, ip, code, help;
     Button button;
-    Ui.Row on, mic, torch, mirror;
+    Ui.Row on, mic, torch, mirror, lock;
     Ui.Seg facing, quality;
     boolean asked, started, refused; // refused: Android does not ask again, only its settings help
-    String mode = "";
+    String mode = "", shown = "", forget; // shown: the names in the list; forget: the one the question is about
 
     static final String[][] TEXT = { // key, Russian, Uzbek
         {"title", "Камера для ПК", "Kompyuter uchun kamera"},
@@ -55,10 +62,28 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
         {"wait", "Ожидание компьютера…", "Kompyuter kutilmoqda…"},
         {"wait-sub", "Подключите телефон через ADB Manager.", "ADB Manager orqali telefonni ulang."},
         {"live", "Камера передаётся. Экран можно выключить.", "Kamera uzatilmoqda. Ekranni o‘chirsa bo‘ladi."},
-        {"live-sub", "Компьютер подключён.", "Kompyuter bilan aloqa faol."},
         {"paused", "Камера выключена, связь с компьютером есть", "Kamera o‘chiq, kompyuter bilan aloqa bor"},
-        {"paused-sub0", "Микрофон тоже выключен.", "Mikrofon ham o‘chiq."},
-        {"paused-sub1", "Микрофон продолжает передаваться.", "Mikrofon uzatishda davom etmoqda."},
+        {"pc", "Компьютер", "Kompyuter"},
+        {"live-short", "Камера передаётся", "Kamera uzatilmoqda"},
+        {"paused-short", "Камера выключена", "Kamera o‘chiq"},
+        {"cam-off", "Выкл. камеру", "Kamerani o‘chirish"},
+        {"cam-on", "Вкл. камеру", "Kamerani yoqish"},
+        {"mic-off", "Выкл. микрофон", "Mikrofonni o‘chirish"},
+        {"mic-on", "Вкл. микрофон", "Mikrofonni yoqish"},
+        {"ask", "Запомнить компьютер «%s»?", "«%s» kompyuterini eslab qolaymi?"},
+        {"ask-sub", "В следующий раз он подключится без кода. Забыть его можно здесь же, когда камера не передаётся.",
+            "Keyingi safar u kodsiz ulanadi. Uni shu yerda, kamera uzatilmayotganda unutish mumkin."},
+        {"yes", "Запомнить", "Eslab qolish"},
+        {"no", "Нет", "Yo‘q"},
+        {"trusted", "ДОВЕРЕННЫЕ КОМПЬЮТЕРЫ", "ISHONCHLI KOMPYUTERLAR"},
+        {"since", "Без кода с %s", "%s dan beri kodsiz"},
+        {"forget", "Забыть", "Unutish"},
+        {"forget-ask", "Забыть компьютер «%s»? Для подключения ему снова понадобится код.", "«%s» kompyuteri unutilsinmi? Ulanishi uchun yana kod kerak bo‘ladi."},
+        {"cancel", "Отмена", "Bekor qilish"},
+        {"more", "Настройки изображения", "Tasvir sozlamalari"},
+        {"zoom", "Приближение", "Yaqinlashtirish"},
+        {"light", "Яркость", "Yorug‘lik"},
+        {"lock", "Фиксация фокуса", "Fokusni qotirish"},
         {"off", "Остановлено", "To‘xtatilgan"},
         {"off-sub", "Компьютер не может подключиться, пока вы не запустите камеру.", "Ishga tushirmaguningizcha kompyuter ulana olmaydi."},
         {"port", "Не удалось начать: порт занят", "Boshlab bo‘lmadi: port band"},
@@ -196,6 +221,16 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
         card.addView(words, Ui.size(0, Ui.WRAP, 1));
         make.add(v, card, 12);
 
+        ask = make.card(true, 14, 12);
+        askText = make.text("", 14, R.color.text, true);
+        make.add(ask, askText, 0);
+        make.add(ask, make.text(text("ask-sub"), 12, R.color.muted, false), 4);
+        LinearLayout answers = make.box(false);
+        answers.addView(small("yes", "yes", true));
+        answers.addView(small("no", "no", false));
+        make.add(ask, answers, 10);
+        make.add(v, ask, 12);
+
         conn = make.card(true, 12, 12);
         connTitle = make.add(conn, make.text(text("conn"), 12, R.color.muted, false), 0);
         connTitle.setPadding(0, 0, 0, make.dp(8));
@@ -207,6 +242,8 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
         help = make.add(v, make.text(text("help"), 13, R.color.muted, false), 12);
         help.setLineSpacing(0, 1.15f);
         help.setPadding(make.dp(2), 0, make.dp(2), 0);
+        trusted = make.card(true, 14, 12);
+        make.add(v, trusted, 12);
 
         panel = make.box(true); // works only with a computer: its choice comes first
         on = new Ui.Row(make, "on", R.drawable.camera, text("tab-cam"), false, this);
@@ -225,6 +262,7 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
         l.leftMargin = make.dp(10);
         pair.addView(mirror.card, l);
         make.add(panel, pair, 10);
+        make.add(panel, picture(), 10);
         make.add(v, panel, 12);
 
         LinearLayout p = page(v), bottom = make.box(true);
@@ -233,6 +271,172 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
         bottom.addView(button, Ui.size(Ui.FULL, Ui.WRAP, 0));
         p.addView(bottom, Ui.size(Ui.FULL, Ui.WRAP, 0));
         return p;
+    }
+
+    /** Zoom, light and focus: folded until somebody needs them. */
+    LinearLayout picture() {
+        LinearLayout c = make.card(true, 12, 0), top = make.box(false);
+        top.setMinimumHeight(make.dp(60));
+        top.addView(make.icon(R.drawable.tune, R.color.muted, 23));
+        TextView t = make.text(text("more"), 14, R.color.text, true);
+        t.setPadding(make.dp(12), 0, make.dp(8), 0);
+        top.addView(t, Ui.size(0, Ui.WRAP, 1));
+        arrow = make.icon(R.drawable.down, R.color.muted, 20);
+        top.addView(arrow);
+        top.setTag("more");
+        top.setOnClickListener(this);
+        make.add(c, top, 0);
+        more = make.box(true);
+        zoomText = make.add(more, make.text("", 14, R.color.text, false), 0);
+        zoom = make.add(more, slider("zoom"), 0);
+        lightText = make.add(more, make.text("", 14, R.color.text, false), 4);
+        light = make.add(more, slider("light"), 0);
+        lock = new Ui.Row(make, "lock", R.drawable.focus, text("lock"), false, this);
+        lock.card.setPadding(0, 0, 0, 0);
+        lock.card.setBackground(make.touch(make.shape(make.color(R.color.card), 0, 0)));
+        make.add(more, lock.card, 0);
+        more.setVisibility(View.GONE);
+        make.add(c, more, 0);
+        return c;
+    }
+
+    SeekBar slider(String name) {
+        SeekBar s = new SeekBar(this);
+        s.setMinimumHeight(make.dp(48));
+        s.setContentDescription(text(name));
+        s.setOnSeekBarChangeListener(this);
+        return s;
+    }
+
+    /** A button inside a card. */
+    TextView small(String name, String tag, boolean main) {
+        TextView t = make.text(text(name), 13, main ? R.color.ink : R.color.text, true);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(make.dp(48));
+        t.setPadding(make.dp(16), 0, make.dp(16), 0);
+        t.setBackground(make.touch(main ? make.shape(make.color(R.color.accent), 0, 10) : make.shape(make.color(R.color.card), make.color(R.color.border), 10)));
+        t.setTag(tag);
+        t.setOnClickListener(this);
+        LinearLayout.LayoutParams l = Ui.size(Ui.WRAP, Ui.WRAP, 0);
+        l.rightMargin = make.dp(8);
+        t.setLayoutParams(l);
+        return t;
+    }
+
+    /** Computers that need no code; made anew only when they change. */
+    void list(boolean visible) {
+        List<Trust.Pc> all = visible ? Trust.all(this) : new ArrayList<Trust.Pc>();
+        StringBuilder names = new StringBuilder();
+        for (Trust.Pc p : all) names.append(p.name).append('\n').append(p.since).append('\n');
+        Ui.show(trusted, !all.isEmpty());
+        if (shown.contentEquals(names)) return;
+        shown = names.toString();
+        trusted.removeAllViews();
+        make.add(trusted, make.text(text("trusted"), 12, R.color.muted, false), 0);
+        for (Trust.Pc p : all) {
+            LinearLayout row = make.box(false), words = make.box(true);
+            row.addView(make.icon(R.drawable.pc, R.color.muted, 23));
+            words.setPadding(make.dp(12), 0, make.dp(8), 0);
+            words.addView(make.text(p.name, 14, R.color.text, true));
+            words.addView(make.text(String.format(text("since"), new java.text.SimpleDateFormat("dd.MM.yyyy", Locale.ROOT).format(p.since)), 12, R.color.muted, false));
+            row.addView(words, Ui.size(0, Ui.WRAP, 1));
+            TextView b = small("forget", "forget:" + p.name, false);
+            ((LinearLayout.LayoutParams) b.getLayoutParams()).rightMargin = 0;
+            row.addView(b);
+            make.add(trusted, row, 10);
+        }
+    }
+
+    @Override
+    public void onClick(DialogInterface d, int which) { // "forget" was confirmed
+        Trust.forget(this, forget);
+    }
+
+    void answer(boolean yes) {
+        CamService s = CamService.live;
+        CamService.Client c = s == null ? null : s.client;
+        if (c == null) return;
+        if (!yes) {
+            c.asked = true;
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 27) { // the window stands over the lock screen: only the owner may decide for long
+            KeyguardManager k = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            if (k.isKeyguardLocked()) {
+                k.requestDismissKeyguard(this, null);
+                return;
+            }
+        }
+        new Remember(c).start();
+    }
+
+    /** Off the window's thread: it calculates and sends. */
+    static class Remember extends Thread {
+        final CamService.Client c;
+
+        Remember(CamService.Client c) {
+            this.c = c;
+        }
+
+        @Override
+        public void run() {
+            c.remember();
+        }
+    }
+
+    @Override
+    public void onProgressChanged(SeekBar b, int n, boolean mine) {
+        CamService s = CamService.live;
+        CamService.Client c = s == null ? null : s.client;
+        Video w = c == null ? null : c.video;
+        if (!mine || w == null) return;
+        try {
+            JSONObject j = new JSONObject();
+            if (b == zoom && w.zooms != null) j.put("zoom", w.zooms.getLower() + n / 10.0);
+            if (b == light && w.lights != null) j.put("light", w.lights.getLower() + n);
+            c.change(j);
+        } catch (JSONException e) {
+            // never with these values
+        }
+        words(c, w);
+    }
+
+    @Override
+    public void onStartTrackingTouch(SeekBar b) {
+        held = b;
+    }
+
+    @Override
+    public void onStopTrackingTouch(SeekBar b) {
+        held = null;
+    }
+
+    void words(CamService.Client c, Video w) {
+        Ui.set(zoomText, text("zoom") + ": " + String.format(Locale.ROOT, "%.1f×", c.zoom));
+        Ui.set(lightText, text("light") + ": " + String.format(Locale.ROOT, c.light == 0 ? "%.1f" : "%+.1f", c.light * w.lightStep));
+    }
+
+    /** The folded card: only what this camera can. */
+    void picture(CamService.Client c, Video w) {
+        android.util.Range<Float> z = w.zooms;
+        android.util.Range<Integer> l = w.lights;
+        boolean on = c.on;
+        Ui.show(zoom, z != null);
+        Ui.show(zoomText, z != null);
+        Ui.show(light, l != null);
+        Ui.show(lightText, l != null);
+        zoom.setEnabled(on);
+        light.setEnabled(on);
+        if (z != null && held != zoom) {
+            zoom.setMax((int) Math.round((Math.min(10, z.getUpper()) - z.getLower()) * 10)); // further only a blur
+            zoom.setProgress((int) Math.round((c.zoom - z.getLower()) * 10));
+        }
+        if (l != null && held != light) {
+            light.setMax(l.getUpper() - l.getLower());
+            light.setProgress(c.light - l.getLower());
+        }
+        lock.set(c.lock && w.canLock, text(!w.canLock ? "torch-none" : c.lock ? "sw1" : "sw0"), w.canLock && on);
+        words(c, w);
     }
 
     /** A cell of the connection card. */
@@ -266,6 +470,7 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
             if (key.equals("on")) j.put("on", !c.on);
             else if (key.equals("mic")) j.put("mic", !c.sound);
             else if (key.equals("torch")) j.put("torch", !c.torch);
+            else if (key.equals("lock")) j.put("lock", !c.lock);
             else if (key.equals("mirror")) j.put("mirror", !c.mirror);
             else if (key.equals("front") || key.equals("back")) j.put("cam", key);
             else j.put("h", Integer.parseInt(key));
@@ -350,7 +555,11 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
             boolean stop = talk || m.equals("wait");
             make.paint(button, text(m.equals("denied") ? "allow" : stop ? "stop" : "start"), m.equals("denied") ? 0 : stop ? R.drawable.stop : R.drawable.play, !stop);
         }
-        Ui.set(sub, text(m.equals("paused") ? c.sound ? "paused-sub1" : "paused-sub0" : m + "-sub"));
+        Ui.set(sub, talk ? c.who() + " · " + time(c.time()) : text(m + "-sub"));
+        boolean stranger = talk && c.stranger();
+        if (stranger) Ui.set(askText, String.format(text("ask"), c.pc));
+        Ui.show(ask, stranger);
+        list(!talk);
         String a = CamService.address();
         Ui.set(ip, a.isEmpty() ? text("nonet") : a);
         if (s != null && s.code.length() == 6) Ui.set(code, s.code.substring(0, 3) + " " + s.code.substring(3));
@@ -362,9 +571,15 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
             quality.choose(c.height == 720 ? 0 : 1);
             boolean lamp = w.hasTorch;
             torch.set(c.torch && lamp, text(!lamp && c.on ? "torch-none" : c.torch && lamp ? "sw1" : "sw0"), lamp);
+            picture(c, w);
             mirror.set(c.mirror, text(c.mirror ? "sw1" : "sw0"), true);
         }
         ui.postDelayed(this, 500);
+    }
+
+    static String time(long ms) {
+        long s = ms / 1000;
+        return s < 3600 ? String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60) : String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
     }
 
     void change(String key) {
@@ -385,6 +600,18 @@ public class Cam extends Activity implements Runnable, View.OnClickListener, Ui.
         String tag = (String) v.getTag();
         if (tag != null && tag.startsWith("tab")) {
             go(tag.charAt(3) - '0');
+        } else if ("more".equals(tag)) {
+            boolean open = more.getVisibility() != View.VISIBLE;
+            Ui.show(more, open);
+            arrow.setRotation(open ? 180 : 0);
+        } else if ("yes".equals(tag) || "no".equals(tag)) {
+            answer(tag.equals("yes"));
+            ui.removeCallbacks(this);
+            run();
+        } else if (tag != null && tag.startsWith("forget:")) {
+            forget = tag.substring(7);
+            new AlertDialog.Builder(this).setMessage(String.format(text("forget-ask"), forget))
+                    .setPositiveButton(text("forget"), this).setNegativeButton(text("cancel"), null).show();
         } else if (tag != null) {
             change(tag);
         } else if (CamService.live != null) {

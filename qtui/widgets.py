@@ -2,7 +2,7 @@
 from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (QAbstractButton, QComboBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea,
-                               QSizePolicy, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QSizePolicy, QSlider, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from i18n import t
 from qtui.theme import C, pix
@@ -117,6 +117,17 @@ class Combo(QComboBox):
     def paintEvent(self, e):
         super().paintEvent(e)
         QPainter(self).drawPixmap(QPoint(self.width() - 26, (self.height() - 16) // 2), pix("chevron_down", "dim", 16))
+
+
+class Slider(QSlider):
+    def __init__(self, change, name):
+        super().__init__(Qt.Orientation.Horizontal)
+        self.setAccessibleName(name)
+        self.setMinimumWidth(140)
+        self.valueChanged.connect(change)
+
+    def wheelEvent(self, e):  # as in Combo
+        e.ignore()
 
 
 class NavItem(QAbstractButton):

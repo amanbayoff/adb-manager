@@ -34,7 +34,7 @@ while len(h := i.read(16)) == 16:
 class FakePhone:
     """CamService in Python: one client at a time, the same greeting."""
     def __init__(self, code="123456"):
-        self.code, self.lines, self.socks, self.answer = code, [], [], None
+        self.code, self.lines, self.socks, self.answer, self.keys = code, [], [], None, []
         self.srv = socket.create_server(("127.0.0.1", 0))
         self.port = self.srv.getsockname()[1]
         threading.Thread(target=self.serve, daemon=True).start()
@@ -47,7 +47,8 @@ class FakePhone:
                 return
             nonce = os.urandom(16)
             s.sendall(b"ADBMCAM4" + nonce)
-            good = camera.read_exact(s, 32) == hmac.new(self.code.encode(), nonce, hashlib.sha256).digest()
+            got = camera.read_exact(s, 32)
+            good = got in [hmac.new(k, nonce, hashlib.sha256).digest() for k in [self.code.encode()] + self.keys]
             s.sendall(bytes([self.answer if self.answer is not None else good]))
             if good and self.answer is None:
                 self.socks.append(s)
@@ -215,7 +216,40 @@ def test_picture_off_on_the_phone(phone, host):
     s.stop()
 
 
+def test_remembered_pc_needs_no_code(phone, monkeypatch):
+    monkeypatch.setattr(camera, "PORT", phone.port)
+    phone.keys = [b"k" * 32]
+    link = camera.Wifi("127.0.0.1", "", [b"x" * 32, b"k" * 32])
+    link().close()
+    assert link.key == b"k" * 32
+    phone.keys = []  # forgotten on the phone
+    with pytest.raises(camera.CamError) as e:
+        link()
+    assert e.value.kind == "trust"
+    link.code = "123456"
+    link().close()
+
+
+def test_both_sides_agree_on_a_key():
+    x = 12345678901234567890
+    half, key = camera.agree(f"{pow(2, x, camera.P):x}")
+    assert key == hashlib.sha256(f"{pow(int(half, 16), x, camera.P):0512x}".encode()).digest()
+    for wrong in ("0", "1", f"{camera.P - 1:x}", f"{camera.P:x}", "-5", "", None, "f" * 600):
+        assert camera.agree(wrong) is None
+    trust = open(os.path.join(ROOT, "android-helper", "Trust.java"), encoding="utf-8").read()
+    assert "".join(camera.re.findall('"([0-9A-F]{40,})"', trust)) == f"{camera.P:X}"
+
+
+def test_saved_phones_and_limits_are_checked():
+    p = dict(id="1", name="Pixel", ip="10.0.0.2", key="a" * 64)
+    assert camera.phones([p, dict(p, key="zz"), dict(p, ip=5), "x"]) == [p] and camera.phones(None) == []
+    assert camera.limits(dict(zooms=[0.5, 8.0], lights=[-12, 12, 0.5])) == ((0.5, 8.0), (-12, 12, 0.5))
+    assert camera.limits(dict(zooms=[8, 1], lights=[0, 0, 0])) == (None, None) == camera.limits(dict(zooms="x", lights=[1, "a", 2]))
+
+
 def test_only_sane_choices_are_taken():
+    assert camera.chosen(dict(zoom=1.5, light=-3, lock=True)) == dict(zoom=1.5, light=-3, lock=True)
+    assert camera.chosen(dict(zoom="2", light=True, lock=1)) == {} == camera.chosen(dict(zoom=float("nan"), light=1000))
     assert camera.chosen(dict(cam="front", h=1080, on=False, x=1)) == dict(cam="front", h=1080, on=False)
     assert camera.chosen(dict(cam="side", h=5, mic="yes", torch=[1])) == {} == camera.chosen("text")
 

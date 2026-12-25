@@ -13,7 +13,7 @@ URL = f"https://github.com/{core.REPO}"
 DEFAULTS = dict(auto_update=True, theme="system", lang="ru", accent=ACCENTS[0], font_size=9, alpha=100, quiet=False,
                 adb="folder", kill_adb=False, keep_history=True, backup_apk=True,
                 scrcpy_size=0, scrcpy_fps=0, scrcpy_bitrate=0, scrcpy_off=False, scrcpy_awake=False, scrcpy_touches=False, scrcpy_uhid=False, wifi_auto=True, app_view="phone",
-                cam_facing="front", cam_quality=720, cam_mic=True, cam_mirror=False, cam_ip="",
+                cam_facing="front", cam_quality=720, cam_mic=True, cam_mirror=False, cam_ip="", cam_phones=[],  # camera.phones(); replaced, never changed in place
                 comp_checked=0, comp_new=False)  # weekly look for a newer scrcpy or adb: when (Unix time), found one
 
 
