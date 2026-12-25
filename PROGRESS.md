@@ -3,8 +3,12 @@
 Versiya 1.10.0 RELIZ QILINDI (2026-12-24): CI yashil (362 test), reliz fayllari (exe, manifest, o'rnatgich, zip) yuklandi, update tekshirildi (SHA-256 mos, 1489 chunk). Tarix: `CHANGELOG.md`.
 
 ## 2.0.0 rejasi (oddiy odamlar uchun, bitta to'liq reliz, beta yo'q; UI: PySide6, Fluent)
-1. [ ] **Maket:** `docs/design/maket-2.0/` (Обзор, menyu, tasdiq, Приложения, Перенос телефона; och/qorong'i). Tayyor, foydalanuvchi TASDIG'I KUTILYAPTI.
-2. [ ] **Asos:** PySide6 oynasi, yon menyu, mavzu, ru/uz. Qt (LGPL) va UAD bazasi (GPL-3.0, loyiha MIT) litsenziyalari, exe hajmi tekshiriladi.
+1. [x] **Maket:** `docs/design/maket-2.0/` (Обзор, menyu, tasdiq, Приложения, Перенос телефона; och/qorong'i). Tasdiqlandi.
+2. [x] **Asos:** `main_qt.py`, `qtui/` (`window.py` oyna/menyu/telefon tanlash/fon ishlar, `pages.py` sahifalar, `widgets.py`, `theme.py`, `config.py`), test: `tests/test_qt.py` (PySide6 kerak: `requirements-qt.txt`). 1.x (`app.py`) tegilmagan. CI: `.github/workflows/qt.yml` (`claude/**` push'da sinov exe'si va Windows suratlari, artifact `adb-manager-2-trial`; relizsiz).
+   - Exe: 36,5 MB (1.x: ~13 MB).
+   - Qt LGPL-3.0: manba kod va yig'ish skripti ochiq, shuning uchun onefile mumkin; matn Настройки → Лицензии'da. RELIZGACHA: LGPL/GPL matnlari paketga qo'shilsin.
+   - UAD bazasi GPL-3.0: exe/repo'ga QO'SHILMAYDI, foydalanuvchi kompyuteriga UAD GitHub'idan yuklanadi (4-bosqich). Bu mening talqinim, yurist xulosasi emas.
+   - Artifact serveri bu konteynerdan yopiq: suratlarni foydalanuvchi ko'radi.
 3. [ ] **Eski sahifalarni ko'chirish** + «Действия с телефоном» (Выключить, Перезагрузить: обычная/Recovery/Bootloader/Fastbootd, ekran yoqish/o'chirish). Shu bosqichdan boshlab CI'da sinov exe'si (relizsiz).
 4. [ ] **Aqlli debloat:** izoh + xavf darajasi (UAD bazasi), «xavfsizlarini tanlash».
 5. [ ] **Ilovani alohida oynada ochish** (scrcpy `--new-display --start-app`).
@@ -37,8 +41,8 @@ Versiya 1.10.0 RELIZ QILINDI (2026-12-24): CI yashil (362 test), reliz fayllari 
 - [ ] Ruxsatlar, xotira tahlili, rasm zaxirasi, matn yuborish, Диагностика
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: 2.0 asosi (oyna, menyu, telefon tanlash, mavzu, til, yon panel, tasdiq oynasi). Windows CI yashil. Holat: 2/9. Keyingi: 3-bosqich — eski sahifalar + «Действия с телефоном».
 - Qilindi: 2.0 maketi (PySide6, namuna ma'lumot bilan, 8 surat). Dastur kodiga tegilmadi. 362 test o'tdi. Holat: 1/9, tasdiq kutilyapti. Keyingi: 2-bosqich — asos.
 - Qilindi: 4-bosqich — "Сброс" oynasi bosqichli (FRP): Google akkaunt aniqlash + o'chirish ekranini ochish; akkaunt qolguncha reset bloklangan; keyin so'z-tasdiq + reset ekrani. uiautomator yo'q (faqat ekran ochish). 7 yangi test. BARCHA 4 BOSQICH TUGADI. Keyingi: to'liq test + reliz (1.10.0) ruxsati.
 - Qilindi: scrcpy sozlamalari (o'lcham/fps/bitreyt/ekran o'chirish/uxlamaslik/teginish; cfg'ga saqlanadi; scrcpy 1.x/2.x bayrog'i avto). 9 yangi test. 3-bosqich tugadi (3/3). Keyingi: 4-bosqich reset ERTALABGA qoldirildi (akkaunt). Reliz tayyorgarligi.
 - Qilindi: "Неиспользуемые приложения" (App Standby rare/restricted/never, bitta shell skan; Android 9+). Ещё ▾ menyusida. 5 yangi test, jami 351. Holat: 3-bosqich 2/3. Keyingi: scrcpy sozlamalari.
-- Qilindi: Bir bosishli "Перейти на Wi‑Fi" (USB->Wi‑Fi: IP o'qish + tcpip + connect). 6 yangi test, jami 346. Holat: 3-bosqich 1/3. Keyingi: ishlatilmayotgan ilovalar.

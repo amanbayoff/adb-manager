@@ -220,3 +220,18 @@ def test_all_icons_exist():
     names |= set(re.findall(r'(?:icon|pix|setting)\("(\w+)"', src)) | set(re.findall(r'button\([^\n]*?, "(\w+)"', src))
     for n in names:
         assert os.path.isfile(os.path.join(os.path.dirname(main_qt.__file__), "qtui", "icons", n + ".svg")), n
+
+
+def test_title_bar_place(make, qapp):
+    """Our title row starts at the very top; on Windows it lies in the native title bar, clear of the three buttons."""
+    w = make()
+    QTest.qWait(200)
+    assert w.main.geometry() == w.rect()
+    bar = w.search.parentWidget()
+    assert bar.mapTo(w, QPoint(0, 0)) == QPoint(0, 0)
+    assert w.search.geometry().bottom() < bar.height() and w.search.y() >= 0
+    if QApplication.platformName() == "windows":
+        assert w.windowHandle().safeAreaMargins().top() > 0  # the client area really reaches into the title bar
+        assert w.search.geometry().right() <= w.width() - 140
+        assert w.frameGeometry().top() == w.geometry().top()  # no second, native title bar above ours
+        assert theme.font_family().startswith("Segoe UI")
