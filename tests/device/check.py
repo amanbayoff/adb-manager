@@ -8,6 +8,7 @@ import traceback
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 import adbcore as core  # noqa: E402
+import camera  # noqa: E402
 import debloat  # noqa: E402
 import phonedata  # noqa: E402
 import scenario  # noqa: E402
@@ -318,6 +319,114 @@ def reboots_last():
     while any(d[0] == B and d[1] == "device" for d in core.devices()) and time.time() < end:
         time.sleep(2)
     assert not any(d[0] == B and d[1] == "device" for d in core.devices())
+
+
+class Sink:
+    """In place of adbm-cam.exe: keeps what the phone sends."""
+    def __init__(self):
+        self.got = []
+
+    def send(self, kind, data=b"", flags=0, turn=0, pts=0):
+        self.got.append((time.monotonic(), kind, flags, turn, data))
+        return True
+
+    def take(self, sec):
+        n = len(self.got)
+        time.sleep(sec)
+        return self.got[n:]
+
+
+def until(cond, sec=20):
+    end = time.monotonic() + sec
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def frames(packets, name):
+    """How many pictures ffmpeg gets out of the film, and the size of the last one."""
+    film = os.path.join(OUT, name + ".h264")
+    start = next(i for i, p in enumerate(packets) if p[1] == camera.VIDEO and p[2] & 1)
+    with open(film, "wb") as f:
+        f.write(b"".join(p[4] for p in packets[start:] if p[1] == camera.VIDEO))
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", film, "-update", "1", os.path.join(OUT, name + ".png")], capture_output=True, text=True)
+    out = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=nb_read_frames,width,height", "-of", "csv=p=0", film],
+                         capture_output=True, text=True).stdout.strip()
+    assert not r.returncode, r.stderr
+    return [int(x) for x in out.split(",")]
+
+
+@check
+def phone_camera():
+    sdk = int(sh("getprop ro.build.version.sdk"))
+    core.on_log = print
+    if sdk < camera.MIN_SDK:
+        try:
+            camera.prepare(A)
+        except camera.CamError as e:
+            assert e.kind == "android"
+            return "Android is too old, told"
+        raise AssertionError("no error on an old Android")
+    core.run(["-s", A, "uninstall", core.HELPER])
+    ok, out = core.install_apk(A, os.path.join("helper", "old.apk"))
+    assert ok and core.helper_ver(A) == 3, out
+    camera.prepare(A)  # replaces it, though the key is another one
+    assert core.helper_ver(A) == core.HELPER_VER
+    perms = sh(f"dumpsys package {core.HELPER} | grep granted=")
+    assert all(f"permission.{p}: granted=true" in perms for p in ("CAMERA", "RECORD_AUDIO")), perms
+    sink, events, link = Sink(), [], camera.Usb(A)
+    s = camera.Stream(camera.first(link, 60), link, sink, dict(cam="back", h=720, mic=True, torch=False), lambda k, v: events.append((k, v)))
+    note = lambda key: [v[key] for k, v in events if k == "status" and key in v]  # noqa: E731
+    try:
+        assert until(lambda: any(p[1] == camera.VIDEO for p in sink.got)), events
+        a = sink.take(5)
+        core.screenshot(A, os.path.join(OUT, "camera-phone.png"))
+        first = next(p for p in sink.got if p[1] == camera.START)[4]
+        size = [first[0] << 8 | first[1], first[2] << 8 | first[3]]
+        shown = frames(sink.got, "camera-back")
+        assert size == shown[:2] == [1280, 720] and shown[2] > 30, (size, shown)
+        sound = sum(len(p[4]) for p in a if p[1] == camera.AUDIO)
+        s.set(mic=False)
+        time.sleep(1)
+        b = sink.take(3)
+        assert not any(p[1] == camera.AUDIO for p in b) and any(p[1] == camera.VIDEO for p in b)  # no microphone: the picture goes on
+        n = len(sink.got)
+        s.set(cam="front", h=1080)
+        assert until(lambda: any(p[1] == camera.START for p in sink.got[n:])), events[-3:]
+        assert until(lambda: note("video")[-1].get("cam") == "front"), events[-3:]
+        time.sleep(4)
+        live = frames(sink.got[n:], "camera-front")
+        core.key(A, core.SLEEP)
+        time.sleep(3)
+        dark = sum(p[1] == camera.VIDEO for p in sink.take(4))
+        core.key(A, core.WAKE)
+        assert dark > 20, "no pictures with the screen off"
+        try:
+            camera.connect("127.0.0.1", link.port, "000000" if "000000" not in sh(f"cat {core.HELPER_FILES}/cam.json") else "111111")
+            raise AssertionError("a wrong code was accepted")
+        except camera.CamError as e:
+            assert e.kind == "code", e.kind
+    finally:
+        s.stop(close_phone=True)
+    assert until(lambda: "CamService" not in sh(f"dumpsys activity services {core.HELPER} | grep ServiceRecord")), "the service stays"
+    assert events[-1] == ("end", "") or until(lambda: events[-1] == ("end", ""))
+    return dict(fps=round(sum(p[1] == camera.VIDEO for p in a) / 5), sound=sound, mic=note("mic"), front=live, video=note("video"), screen_off=dark, errors=note("error"))
+
+
+@check
+def camera_asks_on_the_phone():
+    """Where `pm grant` is blocked by the maker, Android itself must ask."""
+    if int(sh("getprop ro.build.version.sdk")) < camera.MIN_SDK:
+        return "skipped"
+    for p in camera.PERMISSIONS:
+        sh(f"pm revoke {core.HELPER} android.permission.{p}")
+    sh(f"am force-stop {core.HELPER}")
+    sh(f"am start -W -n {core.HELPER}/.Cam")
+    assert until(lambda: "GrantPermissionsActivity" in sh("dumpsys activity activities | grep -i resumed")), sh("dumpsys activity activities | grep -i resumed")
+    core.screenshot(A, os.path.join(OUT, "camera-ask.png"))
+    sh(f"am force-stop {core.HELPER}")
 
 
 def main():

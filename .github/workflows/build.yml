@@ -26,8 +26,19 @@ jobs:
           name: adb-helper
           path: android-helper/out/adb-helper.apk
 
+  camera:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: native\build.cmd x64
+        shell: cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: camera-x64
+          path: native/out/x64
+
   build:
-    needs: helper
+    needs: [helper, camera]
     runs-on: windows-latest
     env:
       TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
@@ -53,8 +64,12 @@ jobs:
         with:
           name: adb-helper
           path: helper-apk
-      # the helper is inside the exe: the in-app update replaces only the exe
-      - run: pyinstaller --onefile --windowed --name adb-manager --icon icon.ico --add-data "icon.png;." --add-data "helper-apk/adb-helper.apk;helper" --add-data "qtui/icons;qtui/icons" --add-data "third_party/qt;third_party/qt" --exclude-module tkinter --exclude-module unittest --exclude-module pydoc --exclude-module sqlite3 --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf main_qt.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: camera-x64
+          path: cam
+      # the helper and the camera are inside the exe: the in-app update replaces only the exe
+      - run: pyinstaller --onefile --windowed --name adb-manager --icon icon.ico --add-data "icon.png;." --add-data "helper-apk/adb-helper.apk;helper" --add-data "qtui/icons;qtui/icons" --add-data "third_party/qt;third_party/qt" --add-data "third_party/vbcable;third_party/vbcable" --add-data "cam;cam" --exclude-module tkinter --exclude-module unittest --exclude-module pydoc --exclude-module sqlite3 --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf main_qt.py
       - name: Delta update manifest (chunks + SHA-256 of the exe)
         run: python updater.py manifest dist/adb-manager.exe dist/adb-manager.exe.json
       - name: Package with platform-tools
@@ -77,6 +92,7 @@ jobs:
           Remove-Item pkg/scrcpy/adb.exe, pkg/scrcpy/AdbWinApi.dll, pkg/scrcpy/AdbWinUsbApi.dll
           Copy-Item third_party/scrcpy-NOTICE.txt pkg/scrcpy/NOTICE.txt
           Copy-Item third_party/qt pkg/qt -Recurse  # licences of the window library (LGPL)
+          Copy-Item third_party/vbcable pkg/vb-cable -Recurse  # VB-CABLE as VB-Audio publishes it, with its notice
           if ((Test-Path pkg/scrcpy/scrcpy.exe, pkg/scrcpy/scrcpy-server, pkg/scrcpy/LICENSE.txt) -contains $false) { throw "scrcpy layout changed" }
           Compress-Archive pkg/* adb-manager-windows.zip
       - name: Components (scrcpy, adb) are updated for real, in a copy of the package

@@ -1488,7 +1488,8 @@ def cam(make, monkeypatch):
     monkeypatch.setattr(camera, "first", lambda link, *a: "socket")
     monkeypatch.setattr(camera, "check_phone", lambda s: core.HELPER_VER)
 
-    def new(**k):
+    def new(this=(), **k):
+        pc.update(this)
         w = make(**k)
         w.show_page("camera")
         assert wait(lambda: w.cam.pc is not None, 2000)
@@ -1590,29 +1591,21 @@ def test_camera_install_asks_first(cam, monkeypatch):
     import camera
     calls = []
     monkeypatch.setattr(camera, "setup", lambda mic: calls.append(mic) or (3010, ""))
-    PC.update(camera=0, mic=0, ours=False)
-    try:
-        w = cam()
-        p = w.pages["camera"]
-        assert not w.cam.host and not p.install.isHidden() and p.remove.isHidden()
-        w.serial, w.devs = "A", [A]
-        w.cam.start_adb()  # not installed: the same explanation
-        assert w.overlay and not calls and any("donationware" in x and "vb-cable.com" in x for x in texts(w))
-        go = next(b for b in w.overlay.findChildren(window.QPushButton) if b.text() == i18n.t("do.install"))
-        w.pc.update(camera=2, mic=1, ours=True)
-        QTest.mouseClick(go, Qt.MouseButton.LeftButton)
-        assert wait(lambda: w.dialog and w.cam.host, 2000) and calls == [True]
-        assert any(i18n.t("cam.reboot") in x for x in texts(w)) and not p.remove.isHidden()
-    finally:
-        PC.update(camera=2, mic=2, ours=True)
+    w = cam(dict(camera=0, mic=0, ours=False))
+    p = w.pages["camera"]
+    assert not w.cam.host and not p.install.isHidden() and p.remove.isHidden()
+    w.serial, w.devs = "A", [A]
+    w.cam.start_adb()  # not installed: the same explanation
+    assert w.overlay and not calls and any("donationware" in x and "vb-cable.com" in x for x in texts(w))
+    go = next(b for b in w.overlay.findChildren(window.QPushButton) if b.text().strip() == i18n.t("do.install"))
+    w.pc.update(camera=2, mic=1, ours=True)
+    QTest.mouseClick(go, Qt.MouseButton.LeftButton)
+    assert wait(lambda: w.dialog and w.cam.host, 2000) and calls == [True]
+    assert any(i18n.t("cam.reboot") in x for x in texts(w)) and not p.remove.isHidden()
 
 
 def test_camera_needs_windows_11(cam):
-    PC.update(supported=False)
-    try:
-        w = cam()
-        w.serial, w.devs = "A", [A]
-        w.cam.start_adb()
-        assert w.dialog and i18n.t("cam.win11") in texts(w) and not w.cam.host
-    finally:
-        PC.update(supported=True)
+    w = cam(dict(supported=False))
+    w.serial, w.devs = "A", [A]
+    w.cam.start_adb()
+    assert w.dialog and i18n.t("cam.win11") in texts(w) and not w.cam.host

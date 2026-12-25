@@ -3,7 +3,7 @@ name: device
 on:
   push:
     branches: ["claude/**"]
-    paths: ["adbcore.py", "tools.py", "debloat.py", "phonedata.py", "transfer.py", "scenario.py", "tests/device/**", "android-helper/**", ".github/workflows/device.yml"]
+    paths: ["adbcore.py", "tools.py", "debloat.py", "phonedata.py", "transfer.py", "scenario.py", "camera.py", "tests/device/**", "android-helper/**", ".github/workflows/device.yml"]
   workflow_dispatch:
 
 permissions:
@@ -41,17 +41,19 @@ jobs:
         run: |
           SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           (yes || true) | "$SM" "build-tools;34.0.0" "platforms;android-34" emulator platform-tools "$IMG" > /dev/null
-          android-helper/build.sh
-          mkdir -p helper && cp android-helper/out/adb-helper.apk helper/
+          mkdir -p helper
+          sed -i 's/versionCode="4"/versionCode="3"/' android-helper/AndroidManifest.xml  # an "old" helper with another key
+          android-helper/build.sh && mv android-helper/out/adb-helper.apk helper/old.apk && git checkout android-helper/AndroidManifest.xml
+          android-helper/build.sh && cp android-helper/out/adb-helper.apk helper/
           curl -sSfL https://github.com/Genymobile/scrcpy/releases/download/${{ matrix.scrcpy }}/scrcpy-linux-x86_64-${{ matrix.scrcpy }}.tar.gz | tar xz
           mv scrcpy-linux-x86_64-${{ matrix.scrcpy }} scrcpy && rm -f scrcpy/adb
-          sudo apt-get update -qq && sudo apt-get install -yqq xvfb imagemagick > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -yqq xvfb imagemagick ffmpeg > /dev/null
       - name: Two phones
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
           for i in 1 2; do
             echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n p$i -k "$IMG" -d pixel_2 --force
-            nohup "$ANDROID_HOME/emulator/emulator" -avd p$i -port $((5552 + i * 2)) -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2560 > emu$i.log 2>&1 &
+            nohup "$ANDROID_HOME/emulator/emulator" -avd p$i -port $((5552 + i * 2)) -camera-back emulated -camera-front emulated -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2560 > emu$i.log 2>&1 &
           done
           sleep 20; tail -n 15 emu1.log emu2.log
           [ "$(pgrep -fc 'qemu-system.*-avd p')" -ge 2 ] || { echo "an emulator died"; exit 1; }

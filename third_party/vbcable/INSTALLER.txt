@@ -1,0 +1,8 @@
+﻿Микрофон телефона на компьютере работает через драйвер VB-CABLE компании VB-Audio.
+
+VB-CABLE is a donationware, all participations are welcome.
+www.vb-cable.com
+
+Драйвер не устанавливается сейчас. ADB Manager предложит его на странице «Камера», и только с вашего согласия.
+
+Организациям, которые раздают ADB Manager сотрудникам, нужно купить лицензии VB-CABLE: https://vb-audio.com/Services/licensing.htm

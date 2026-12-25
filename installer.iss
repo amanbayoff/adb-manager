@@ -1,4 +1,4 @@
-; Inno Setup script. Per-user install, so the built-in updater can replace the exe without admin rights.
+﻿; Inno Setup script. Per-user install, so the built-in updater can replace the exe without admin rights.
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -18,6 +18,8 @@ Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\adb-manager.exe
 SetupIconFile=icon.ico
+; origin and donationware note of VB-CABLE: VB-Audio's condition for passing it on
+InfoBeforeFile=third_party\vbcable\INSTALLER.txt
 
 [Languages]
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
@@ -60,4 +62,16 @@ begin
     Sleep(1000);
   end;
   Result := '';
+end;
+
+// The camera (and VB-CABLE, if ADB Manager installed it) lives in Program Files: Windows asks for the administrator to remove it.
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Code: Integer;
+  Tool: String;
+begin
+  Tool := ExpandConstant('{commonpf64}\ADB Manager Camera\adbm-cam.exe');
+  if (Step = usUninstall) and FileExists(Tool) then
+    if not Exec(Tool, 'remove --camera --mic', '', SW_HIDE, ewWaitUntilTerminated, Code) or ((Code <> 0) and (Code <> 3010)) then
+      SuppressibleMsgBox('Камера ADB Manager осталась в Windows. Удалите «ADB Manager Camera» в списке установленных приложений.', mbInformation, MB_OK, IDOK);
 end;
