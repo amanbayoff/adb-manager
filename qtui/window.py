@@ -16,6 +16,7 @@ from i18n import t
 from qtui import config, theme
 from qtui.appwin import AppWinMixin
 from qtui.apps import AppsPage
+from qtui.camera import Cam, CameraPage
 from qtui.devices import DevicesPage
 from qtui.diag import DiagPage
 from qtui.files import FilesPage
@@ -32,10 +33,10 @@ from qtui.widgets import NO_SAFE, Dialog, NavItem, SidePanel, add, bar, box, but
 
 POLL = 2000  # ms between background "adb devices" checks; 0 = off
 NARROW = 1000  # px: below this the navigation shows icons only
-NAV = [("overview", "home"), ("devices", "phone"), ("apps", "apps"), ("files", "folder"), ("mirror", "desktop"),
+NAV = [("overview", "home"), ("devices", "phone"), ("apps", "apps"), ("files", "folder"), ("mirror", "desktop"), ("camera", "camera"),
        ("transfer", "phone_arrow_right"), ("tools", "wrench"), ("diag", "heart_pulse"), ("journal", "document_text"),
        ("settings", "settings")]
-PAGES = {"overview": OverviewPage, "devices": DevicesPage, "apps": AppsPage, "files": FilesPage, "mirror": MirrorPage, "tools": ToolsPage,
+PAGES = {"overview": OverviewPage, "devices": DevicesPage, "apps": AppsPage, "files": FilesPage, "mirror": MirrorPage, "camera": CameraPage, "tools": ToolsPage,
          "diag": DiagPage, "transfer": TransferPage, "journal": JournalPage, "settings": SettingsPage}
 
 
@@ -70,6 +71,7 @@ class Window(PhoneMixin, UpdatesMixin, AppWinMixin, ScenarioMixin, QWidget):
         self.busy, self.hint, self.pending = 0, "", False  # running tasks; status line text; a new look waits for them
         self.loglines, self.kept, self.pages, self.rec = [], {}, {}, None  # self.rec: (serial, process) of a screen recording
         self.phone_state()
+        self.cam = Cam(self)
         self.setObjectName("win")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setAttribute(NO_SAFE, False)
@@ -548,6 +550,7 @@ class Window(PhoneMixin, UpdatesMixin, AppWinMixin, ScenarioMixin, QWidget):
             self.overlay.dismiss()
         for p in self.pages.values():
             p.closing()
+        self.cam.close()
         if self.rec:  # the adb client only; the phone stops screenrecord itself within 3 minutes
             self.rec[1].kill()
         core.on_log = None

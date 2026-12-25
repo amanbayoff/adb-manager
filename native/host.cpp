@@ -3,7 +3,7 @@
 //   state                    what is installed, as key=value lines
 //   setup [--camera DLL] [--mic DIR]   install (asks for administrator rights itself)
 //   remove [--camera] [--mic]          remove the same way
-//   probe N FILE, listen MS, devices   tests only: read the camera or the microphone as another program would
+//   probe N FILE WIDTH, listen MS FILE, devices   tests only: read the camera or the microphone as another program would
 #include "common.h"
 #include <mfapi.h>
 #include <mfidl.h>
@@ -21,8 +21,8 @@
 #include <sddl.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <mmsystem.h>
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <mutex>
@@ -470,16 +470,16 @@ static HRESULT play_until_error(bool &told) {
     if (FAILED(hr = c->Start())) return hr;
     news("mic=ok " + utf8(name));
     told = false;
-    bool playing = false;  // starts when 60 ms are there, so that the network's unevenness is not heard
+    bool playing = false;  // starts when 80 ms are there, so that the network's unevenness is not heard
     for (;; Sleep(5)) {
         if (FAILED(hr = c->GetCurrentPadding(&used))) return hr;
         std::lock_guard<std::mutex> g(g_snd_lock);
-        if (g_snd.size() > 300 * MS) g_snd.erase(g_snd.begin(), g_snd.end() - 80 * MS);  // the phone's clock is faster, or a burst
-        if (!playing && g_snd.size() >= 60 * MS) playing = true;
+        if (g_snd.size() > 300 * MS) g_snd.erase(g_snd.begin(), g_snd.end() - 100 * MS);  // the phone's clock is faster, or a burst
+        if (!playing && g_snd.size() >= 80 * MS) playing = true;
         if (!playing) continue;
         UINT32 n = (UINT32)std::min<size_t>(size - used, g_snd.size());
-        if (used > 40 * MS || !n) {
-            if (!used && g_snd.empty()) playing = false;
+        if (used > 50 * MS || !n) {
+            if (!used && g_snd.empty()) playing = false;  // ran dry: collect again
             continue;
         }
         n = std::min<UINT32>(n, 20 * MS);
@@ -546,6 +546,7 @@ static IMFVirtualCamera *start_camera() {
 }
 
 static int run(bool camera) {
+    timeBeginPeriod(1);  // Sleep(5) must not take 16 ms
     SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
     {
         std::lock_guard<std::mutex> g(g_pic_lock);
@@ -581,7 +582,7 @@ static int run(bool camera) {
             std::lock_guard<std::mutex> g(g_snd_lock);
             const INT16 *s = (const INT16 *)b.data();
             g_snd.insert(g_snd.end(), s, s + n / 2);
-            if (g_snd.size() > 2000 * MS) g_snd.erase(g_snd.begin(), g_snd.end() - 80 * MS);  // no VB-CABLE: nobody takes it
+            if (g_snd.size() > 2000 * MS) g_snd.erase(g_snd.begin(), g_snd.end() - 100 * MS);  // no VB-CABLE: nobody takes it
         } else if (h.type == P_IDLE) {
             std::lock_guard<std::mutex> g(g_pic_lock);
             g_pic = nullptr;
@@ -600,7 +601,7 @@ static int run(bool camera) {
         cam->Shutdown();
         cam->Release();
     }
-    ExitProcess(0);
+    ExitProcess(0);  // the other threads never end by themselves
 }
 
 // --- installing ---
@@ -886,7 +887,7 @@ static int probe(int count, const W &file, UINT32 want_w, bool list) {
     return got == count ? 0 : 8;
 }
 
-static int listen_mic(int ms) {
+static int listen_mic(int ms, const W &file) {
     Ptr<IMMDevice> d;
     W name;
     HRESULT hr = cable(eCapture, &d, &name);
@@ -898,25 +899,21 @@ static int listen_mic(int ms) {
         FAILED(hr = c->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, 2000000, 0, &f, nullptr)) ||
         FAILED(hr = c->GetService(IID_PPV_ARGS(&r))) || FAILED(hr = c->Start()))
         return printf("capture %s\n", hex(hr).c_str()), 4;
-    double sum = 0;
-    size_t n = 0, ups = 0;
-    int was = 0;
+    std::vector<INT16> all;
     for (ULONGLONG t = GetTickCount64(); GetTickCount64() - t < (ULONGLONG)ms; Sleep(10)) {
         BYTE *p;
         UINT32 k;
         DWORD fl;
         while (SUCCEEDED(r->GetBuffer(&p, &k, &fl, nullptr, nullptr)) && k) {
-            for (UINT32 i = 0; i < k; i++) {
-                int v = fl & AUDCLNT_BUFFERFLAGS_SILENT ? 0 : ((INT16 *)p)[i];
-                sum += (double)v * v;
-                ups += was < 0 && v >= 0;
-                was = v;
-            }
-            n += k;
+            for (UINT32 i = 0; i < k; i++) all.push_back(fl & AUDCLNT_BUFFERFLAGS_SILENT ? 0 : ((INT16 *)p)[i]);
             r->ReleaseBuffer(k);
         }
     }
-    printf("%s: samples %zu, rms %.0f, tone %.0f Hz\n", utf8(name).c_str(), n, n ? std::sqrt(sum / n) : 0, n ? ups * 48000.0 / n : 0);
+    printf("%s: samples %zu\n", utf8(name).c_str(), all.size());
+    if (FILE *o = _wfopen(file.c_str(), L"wb")) {
+        fwrite(all.data(), 2, all.size(), o);
+        fclose(o);
+    }
     return 0;
 }
 
@@ -951,6 +948,6 @@ int wmain(int argc, wchar_t **argv) {
     }
     if (cmd == L"devices") return probe(0, L"", 0, true);
     if (cmd == L"probe" && argc > 4) return probe(_wtoi(argv[2]), argv[3], _wtoi(argv[4]), false);
-    if (cmd == L"listen" && argc > 2) return listen_mic(_wtoi(argv[2]));
+    if (cmd == L"listen" && argc > 3) return listen_mic(_wtoi(argv[2]), argv[3]);
     return 2;
 }

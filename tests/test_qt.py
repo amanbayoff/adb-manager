@@ -1447,3 +1447,172 @@ def test_app_shortcut(apps, adb, monkeypatch):
     w.app_shortcut("com.app.one")
     idle(w)
     assert made == [("A", "com.app.one", b"\x89PNG", 256)] and w.dialog
+
+
+# --- camera page ---
+PC = dict(supported=True, camera=2, mic=2, ours=True, error="")
+
+
+class FakeHost:
+    def __init__(self, news, preview, gone):
+        self.news, self.preview, self.gone, self.setups, self.closed = news, preview, gone, [], False
+        news("camera=ok ADB Manager (Windows Virtual Camera)")
+
+    def setup(self, *a):
+        self.setups.append(a)
+
+    def close(self):
+        self.closed = True
+
+
+class FakeStream:
+    def __init__(self, sock, link, host, wishes, on_event):
+        self.link, self.sets, self.event, self.stopped = link, [wishes], on_event, None
+        on_event("live", None)
+
+    def set(self, **w):
+        self.sets.append(w)
+
+    def stop(self, close_phone=False):
+        self.stopped = close_phone
+
+
+@pytest.fixture
+def cam(make, monkeypatch):
+    import camera
+    pc = dict(PC)
+    monkeypatch.setattr(camera, "state", lambda: dict(pc))
+    monkeypatch.setattr(camera, "Host", FakeHost)
+    monkeypatch.setattr(camera, "Stream", FakeStream)
+    monkeypatch.setattr(camera, "prepare", lambda s: None)
+    monkeypatch.setattr(camera, "first", lambda link, *a: "socket")
+    monkeypatch.setattr(camera, "check_phone", lambda s: core.HELPER_VER)
+
+    def new(**k):
+        w = make(**k)
+        w.show_page("camera")
+        assert wait(lambda: w.cam.pc is not None, 2000)
+        w.pc = pc
+        return w
+    return new
+
+
+def test_camera_runs_over_usb_and_changes_live(cam, tmp_path):
+    w = cam(cam_facing="back", cam_mic=False)
+    p, c = w.pages["camera"], w.cam
+    assert c.host and "ADB Manager (Windows Virtual Camera)" in p.drivers.text() and p.halt.isHidden() and p.install.isHidden()
+    w.serial, w.devs = "A", [A]
+    QTest.mouseClick(p.usb, Qt.MouseButton.LeftButton)
+    assert wait(lambda: c.phase == "live", 2000)
+    st = c.stream
+    assert st.sets == [dict(cam="back", h=720, mic=False, torch=False)] and p.usb.isHidden() and not p.halt.isHidden()
+    assert not p.torch.isEnabled()
+    st.event("status", {"video": {"cam": "back", "w": 1280, "h": 720, "has_torch": True}})
+    assert wait(lambda: p.torch.isEnabled(), 2000) and "1280×720" in p.state.text()
+    p.quality.setCurrentIndex(1)
+    p.facing.setCurrentIndex(0)
+    QTest.mouseClick(p.mic, Qt.MouseButton.LeftButton)
+    QTest.mouseClick(p.torch, Qt.MouseButton.LeftButton)
+    assert st.sets[-1] == dict(cam="front", h=1080, mic=True, torch=True)
+    QTest.mouseClick(p.mirror, Qt.MouseButton.LeftButton)
+    assert c.host.setups[-1][0] is True
+    s = saved(tmp_path)
+    assert (s["cam_facing"], s["cam_quality"], s["cam_mic"], s["cam_mirror"]) == ("front", 1080, True, True)
+    st.event("status", {"error": "busy"})
+    assert wait(lambda: p.state.text() == i18n.t("cam.busy"), 2000)
+    w.apply()  # another theme: the page is new, the picture goes on
+    p = w.pages["camera"]
+    assert c.phase == "live" and not p.halt.isHidden()
+    c.picture(480, 270, bytes(480 * 270 * 3))
+    assert not p.view.pixmap().isNull()
+    QTest.mouseClick(p.halt, Qt.MouseButton.LeftButton)
+    assert st.stopped is True and c.phase == "off" and p.state.text() == i18n.t("cam.off")
+    st.event("end", "late")  # of a stopped stream: no message
+    QTest.qWait(50)
+    assert not w.dialog
+
+
+def test_camera_preview_only_while_the_page_is_open(cam):
+    w = cam()
+    assert w.cam.host.setups[-1][1] is True
+    w.show_page("overview")
+    assert w.cam.host.setups[-1][1] is False
+    host = w.cam.host
+    w.close()
+    assert host.closed
+
+
+def test_camera_over_wifi(cam, tmp_path):
+    w = cam()
+    p = w.pages["camera"]
+    p.ip.setText("192.168.1")
+    p.code.setText("123456")
+    QTest.mouseClick(p.wifi, Qt.MouseButton.LeftButton)
+    assert w.dialog and w.cam.phase == "off"
+    press(w)
+    QTest.qWait(50)
+    p.ip.setText(" 192.168.1.7 ")
+    p.code.setText("123 456")
+    QTest.mouseClick(p.wifi, Qt.MouseButton.LeftButton)
+    assert wait(lambda: w.cam.phase == "live", 2000)
+    assert (w.cam.stream.link.ip, w.cam.stream.link.code) == ("192.168.1.7", "123456") and saved(tmp_path)["cam_ip"] == "192.168.1.7"
+    st = w.cam.stream
+    w.cam.stop()
+    assert st.stopped is False  # the helper on the phone waits on: its code stays good
+
+
+def test_camera_old_helper_is_announced(cam, monkeypatch):
+    import camera
+    started = []
+    monkeypatch.setattr(camera, "check_phone", lambda s: 3)
+    monkeypatch.setattr(camera, "prepare", started.append)
+    w = cam()
+    w.serial, w.devs = "A", [A]
+    w.cam.start_adb()
+    assert wait(lambda: w.dialog, 2000) and i18n.t("cam.helper.old") in texts(w) and not started
+    press(w)
+    assert wait(lambda: started == ["A"], 2000)
+
+
+def test_camera_failure_is_told(cam, monkeypatch):
+    import camera
+    w = cam()
+    w.serial, w.devs = "A", [A]
+
+    def broken(link, *a):
+        raise camera.CamError("wait")
+    monkeypatch.setattr(camera, "first", broken)
+    w.cam.start_adb()
+    assert wait(lambda: w.dialog, 2000) and i18n.t("cam.err.wait") in texts(w) and w.cam.phase == "off"
+
+
+def test_camera_install_asks_first(cam, monkeypatch):
+    import camera
+    calls = []
+    monkeypatch.setattr(camera, "setup", lambda mic: calls.append(mic) or (3010, ""))
+    PC.update(camera=0, mic=0, ours=False)
+    try:
+        w = cam()
+        p = w.pages["camera"]
+        assert not w.cam.host and not p.install.isHidden() and p.remove.isHidden()
+        w.serial, w.devs = "A", [A]
+        w.cam.start_adb()  # not installed: the same explanation
+        assert w.overlay and not calls and any("donationware" in x and "vb-cable.com" in x for x in texts(w))
+        go = next(b for b in w.overlay.findChildren(window.QPushButton) if b.text() == i18n.t("do.install"))
+        w.pc.update(camera=2, mic=1, ours=True)
+        QTest.mouseClick(go, Qt.MouseButton.LeftButton)
+        assert wait(lambda: w.dialog and w.cam.host, 2000) and calls == [True]
+        assert any(i18n.t("cam.reboot") in x for x in texts(w)) and not p.remove.isHidden()
+    finally:
+        PC.update(camera=2, mic=2, ours=True)
+
+
+def test_camera_needs_windows_11(cam):
+    PC.update(supported=False)
+    try:
+        w = cam()
+        w.serial, w.devs = "A", [A]
+        w.cam.start_adb()
+        assert w.dialog and i18n.t("cam.win11") in texts(w) and not w.cam.host
+    finally:
+        PC.update(supported=True)

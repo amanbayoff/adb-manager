@@ -25,6 +25,8 @@ class UpdatesMixin:
     def startup(self):
         """Once after the window is shown."""
         core.log(t("log.start", v=core.VERSION))
+        if core.WIN:
+            self.cam.look()  # an installed camera is in Windows' list while the program is open
         updated = self.used and self.cfg.get("seen_version") != core.VERSION
         if self.cfg.get("seen_version") != core.VERSION:
             self.put("seen_version", core.VERSION)

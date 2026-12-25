@@ -107,6 +107,8 @@ class SettingsPage(Page):
         for n in names:
             with open(os.path.join(folder, n), encoding="utf-8") as f:
                 text.append(f"=== {n} ===\n\n{f.read()}")
+        with open(res(os.path.join("third_party", "vbcable", "NOTICE.txt")), encoding="utf-8") as f:
+            text.append("=== VB-CABLE ===\n\n" + f.read())
         full.setPlainText("\n\n".join(text))
         add(p.body, label(t("lic.text"), wrap=True))
         p.body.addWidget(full, 1)

@@ -202,9 +202,14 @@ def mic():
         ok = h.wait("mic=ok")
         check("sound output opens", bool(ok), h.news)
         time.sleep(1)
-        _, out = call("listen", "3000")
-        m = re.search(r"rms (\d+), tone (\d+)", out)
-        check("the tone comes out of CABLE Output", bool(m) and int(m.group(1)) > 3000 and abs(int(m.group(2)) - 440) < 15, out.strip())
+        call("listen", "4000", "mic.raw")
+        with open("mic.raw", "rb") as f:
+            raw = f.read()
+        x = struct.unpack(f"<{len(raw) // 2}h", raw)[24000:]
+        rms = math.sqrt(sum(v * v for v in x) / max(1, len(x)))
+        hz = sum(a < 0 <= b for a, b in zip(x, x[1:])) * 48000 / max(1, len(x))
+        jumps = [i for i, (a, b) in enumerate(zip(x, x[1:])) if abs(a - b) > 1500]  # the tone itself: at most 700
+        check("the tone comes out of CABLE Output", rms > 3000 and abs(hz - 440) < 15, f"rms {rms:.0f}, {hz:.0f} Hz, jumps {len(jumps)} {jumps[:12]}")
         h.close()
 
 
