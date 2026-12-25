@@ -13,6 +13,7 @@ import components as c  # noqa: E402
 base = os.path.join(tempfile.mkdtemp(), "app")
 shutil.copytree(sys.argv[1], base)
 core.base_dir = core.data_dir = lambda: base
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # the log is in Russian
 core.on_log = print
 get = core._get
 
