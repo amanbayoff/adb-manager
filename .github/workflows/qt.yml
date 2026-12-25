@@ -19,8 +19,12 @@ jobs:
           python-version: "3.12"
       - run: pip install pytest pillow "pyinstaller>=6.9" -r requirements-qt.txt
       - run: pytest -q tests/test_qt.py tests/test_i18n.py
-      - run: pyinstaller --onefile --windowed --name adb-manager-2 --icon icon.ico --add-data "icon.png;." --add-data "qtui/icons;qtui/icons" --exclude-module tkinter --exclude-module unittest --exclude-module pydoc --exclude-module sqlite3 --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf main_qt.py
+        env:
+          QT_QPA_PLATFORM: windows  # real window and fonts: "offscreen" has no fonts on Windows
+      - if: ${{ !cancelled() }}  # a failed test must not hide the pictures
+        run: pyinstaller --onefile --windowed --name adb-manager-2 --icon icon.ico --add-data "icon.png;." --add-data "qtui/icons;qtui/icons" --exclude-module tkinter --exclude-module unittest --exclude-module pydoc --exclude-module sqlite3 --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtPdf main_qt.py
       - name: Size, self-test and screenshots
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           "exe: {0:N1} MB" -f ((Get-Item dist/adb-manager-2.exe).Length / 1MB)
