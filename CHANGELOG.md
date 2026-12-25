@@ -2,6 +2,17 @@
 
 Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik olinadi.
 
+## [2.2.0] - 2026-12-25
+### Qo'shildi
+- «Камера» bo'limi: telefon Windows 11 da veb-kamera va mikrofon bo'ladi (Android 12+). Zoom, Teams, Telegram yoki brauzerda «ADB Manager (Windows Virtual Camera)» kamerasi va «CABLE Output» mikrofoni tanlanadi. Kamera ADB Manager ochiq paytda ko'rinadi.
+- Ulanish: USB, QR yoki Wi‑Fi (telefondagi IP va kod bilan). Wi‑Fi'da video shifrlanmaydi, faqat o'z tarmog'ingizda ishlating.
+- Old/orqa kamera, 720p/1080p, tasvir, mikrofon, ko'zgu va chiroq uzatish paytida ham kompyuterdan, ham telefondagi ADB Helper oynasidan boshqariladi. Telefon ekrani o'chsa ham uzatish davom etadi.
+- Windows komponentlari bitta tugma bilan o'rnatiladi va o'chiriladi (administrator ruxsati kerak). Mikrofon ixtiyoriy, undan keyin kompyuterni qayta yoqish kerak.
+- Mikrofon uchun VB-Audio kompaniyasining VB-CABLE drayveri qo'shilgan. VB-CABLE is a donationware, all participations are welcome: www.vb-cable.com. Tashkilotlar uni xodimlariga tarqatsa, litsenziya sotib olishi kerak.
+### O'zgardi
+- ADB Helper (telefondagi yordamchi) 4-versiya: kamera birinchi marta yoqilganda eskisi o'rniga o'rnatiladi, dastur buni oldindan aytadi.
+- ADB Manager o'chirilganda kamera va u o'rnatgan VB-CABLE ham o'chadi.
+
 ## [2.1.0] - 2026-12-25
 ### Qo'shildi
 - «Настройки → Компоненты»: scrcpy, adb va keraksiz ilovalar ro'yxatini dasturning o'zidan yangilash. Yondan chiqadigan oynada sizdagi va yangi versiya ko'rinadi, keraklisi belgilanadi va bitta tugma bilan yangilanadi. Fayllar faqat rasmiy saytlardan olinadi, nazorat summasi tekshiriladi, yangisi ishga tushmasa eskisi qoladi. Haftada bir marta yangi versiya bor-yo'qligi tekshiriladi (o'rnatish faqat tugma bilan).

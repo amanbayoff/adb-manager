@@ -25,6 +25,12 @@ FULL_RATIO = 0.7  # need more than this share of the file: fetch it in one go
 MASK, MIN, MAX = (1 << 13) - 1, 2048, 65536  # ~8 KB average chunk
 GEAR = [int.from_bytes(hashlib.sha256(bytes([i])).digest()[:4], "little") for i in range(256)]
 WHATS_NEW = {  # version: {language: text}, shown once after an update
+    "2.2.0": {"ru": "• Новый раздел «Камера»: телефон вместо веб-камеры и микрофона в Zoom, Teams, Telegram и браузере (Windows 11, Android 12 и новее).\n"
+                    "• Подключение по USB, QR или Wi‑Fi с кодом. Камеру и микрофон Windows программа установит одной кнопкой, с вашего согласия.\n"
+                    "• Передняя и задняя камера, 720p и 1080p, микрофон, зеркало, фонарик: управление с компьютера и с телефона, прямо во время передачи.",
+              "uz": "• Yangi «Kamera» bo'limi: telefon Zoom, Teams, Telegram va brauzerda veb-kamera va mikrofon o'rnida (Windows 11, Android 12 va undan yuqori).\n"
+                    "• USB, QR yoki kod bilan Wi‑Fi orqali ulanadi. Windows kamerasi va mikrofonini dastur bitta tugma bilan, sizning roziligingiz bilan o'rnatadi.\n"
+                    "• Old va orqa kamera, 720p va 1080p, mikrofon, ko'zgu, chiroq: uzatish paytida ham kompyuterdan, ham telefondan boshqariladi."},
     "2.1.0": {"ru": "• «Настройки → Компоненты»: scrcpy, adb и список лишних приложений обновляются одной кнопкой, без переустановки программы.\n"
                     "• «Трансляция экрана»: клавиатура для всех языков, можно писать на русском, казахском, узбекском.\n"
                     "• Ярлык приложения телефона на рабочем столе компьютера («Приложения», правая кнопка).\n"
