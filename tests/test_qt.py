@@ -579,23 +579,43 @@ def test_quiet_mode_still_warns_on_critical(apps, adb):
 
 
 def test_wizard(apps, adb, monkeypatch):
+    import debloat
     w, p = apps, apps.pages["apps"]
-    monkeypatch.setattr(core, "debloat", lambda s, n: [("com.maker.ads", 1), ("com.app.one", n)])
+    monkeypatch.setattr(debloat, "update", lambda: True)
+    monkeypatch.setattr(debloat, "db", {"com.maker.ads": {"about": "Shows <b>ads</b>", "risk": "safe", "needs": set(), "needed": set()}})
+    row = lambda pkg, risk, why="", users=(): {"pkg": pkg, "risk": risk, "why": why, "users": users}  # noqa: E731
+    monkeypatch.setattr(debloat, "scan", lambda s: [
+        row("com.maker.ads", "safe"), row("com.maker.two", "safe"), row("com.maker.mail", "care", "icon", ["com.app.one"]),
+        row("com.maker.deep", "expert"), row("com.android.systemui", "never")])
     p.wizard()
     idle(w)
     o = w.overlay
-    assert set(o.table.ids()) == {"com.maker.ads", "com.app.one"}
-    o.table.toggle(o.table.rows()[1])
-    QTest.mouseClick(o.go, Qt.MouseButton.LeftButton)
-    assert "com.maker.ads" in w.dialog.text and "com.app.one" not in w.dialog.text
+    names = lambda: [o.table.id(i) for i in o.table.rows()]  # noqa: E731
+    assert names() == ["com.maker.ads", "com.maker.two"] and o.table.ids() == []  # nothing is ticked by itself
+    assert "(2)" in o.tabs.items["safe"].text() and "1" in o.state.text()
+    o.pick.click()
+    assert set(o.table.ids()) == {"com.maker.ads", "com.maker.two"}
+    row1 = o.table.rows()[0]
+    QTest.mouseClick(o.table.viewport(), Qt.MouseButton.LeftButton, pos=o.table.visualItemRect(row1).center())
+    assert o.about.text() == "Shows <b>ads</b>" and o.about.textFormat() == Qt.TextFormat.PlainText and o.tr.isVisible()
+    assert o.table.ids() == ["com.maker.two"]
+    o.tabs.pick("care")
+    assert names() == ["com.maker.mail"] and o.table.ids() == [] and not o.pick.isVisible()  # ticks out of sight are dropped
+    o.table.setCurrentItem(o.table.rows()[0])
+    assert i18n.t("deb.why.icon") in o.why.text() and w.app_label("com.app.one") in o.why.text()
+    o.tabs.pick("expert")
+    o.table.check(["com.maker.deep"])
+    o.go.click()
+    assert i18n.t("deb.warn.expert") in w.dialog.text and w.dialog.focusWidget() is w.dialog.buttons[0]
+    press(w, 0)
+    o.tabs.pick("safe")
+    o.table.check(["com.maker.ads"])
+    o.go.click()
     press(w)
     idle(w)
     assert [c.split()[-1] for c in adb.calls if "disable-user" in c] == ["com.maker.ads"]
-    press(w)
-    from qtui.widgets import Tabs
-    o.findChild(Tabs).pick(4)
-    idle(w)
-    assert o.table.ids() == [] and not o.go.isEnabled()  # «Maximum»: the user picks
+    assert [(e["action"], e["pkg"]) for e in window.tools.history()] == [("wizard", "com.maker.ads")]
+    assert i18n.t("deb.back") in w.dialog.text
 
 
 def test_suspects_unused_and_permissions(apps, adb, monkeypatch):

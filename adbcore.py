@@ -760,7 +760,7 @@ def cache_dir(name):
 def own_cache():
     """[(key, path, bytes)]: image and icon caches, the log file, the update cache."""
     d = data_dir()
-    items = [("images", cache_dir("images")), ("icons", cache_dir("icons")),
+    items = [("images", cache_dir("images")), ("icons", cache_dir("icons")), ("uad", cache_dir("uad")),
              ("log", os.path.join(d, "adb-manager.log")), ("update", os.path.join(d, "update-cache"))]
     return [(k, p, _size(p)) for k, p in items]
 

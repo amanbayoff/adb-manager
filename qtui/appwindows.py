@@ -2,11 +2,17 @@
 import json
 import os
 import time
+import urllib.parse
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 
 import adbcore as core
+import debloat
+import i18n
 import tools
 from i18n import t
-from qtui.widgets import Combo, PickPanel, Tabs, add, button
+from qtui.widgets import Combo, PickPanel, Tabs, add, box, button, flow_row, label, scroll
 
 
 class AppWindows:
@@ -14,24 +20,70 @@ class AppWindows:
 
     # --- apps to turn off ---
     def wizard(self):
-        win, s = self.win, self.win.need()
+        """System apps nobody needs, by risk, each with an explanation."""
+        win, s, title = self.win, self.win.need(), t("deb.title")
         if not s:
             return
+        p = win.panel(title, "", [(t("col.name"), 230), (t("deb.what"), 0)], t("wiz.go"), lambda pkgs: go(pkgs), t("deb.none"),
+                      kind=PickPanel, width=760)
+        p.apps, p.risk = {}, "safe"
+        p.tabs = Tabs([(k, t("deb." + k)) for k in debloat.RISKS], lambda k: show(k))
+        p.pick = win.btn(t("deb.pick"), "checkbox_checked", click=lambda: p.table.check([x for x, a in p.apps.items() if a["risk"] == "safe"]))
+        p.state = label(t("deb.src"), "dim", wrap=True)
+        add(p.top_lay, p.tabs)
+        p.foot_lay.insertWidget(1, p.pick)
+        p.card, v = box(name="card", m=(14, 10, 14, 10), gap=4)
+        p.name, p.about, p.why = label("", "b", wrap=True), label(t("deb.click"), wrap=True), label("", "dim", wrap=True)
+        p.about.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        text = scroll(p.about)
+        text.setFixedHeight(84 if win.height() >= 680 else 40)
+        p.table.setMinimumHeight(110)
+        p.tr = button(t("deb.translate"), "local_language", click=lambda: QDesktopServices.openUrl(QUrl(
+            "https://translate.google.com/?op=translate&sl=en&tl=" + i18n.LANG + "&text=" + urllib.parse.quote(p.about.text()[:1500]))))
+        add(v, p.name, text, p.why, flow_row(p.tr))
+        p.name.hide()
+        p.why.hide()
+        p.tr.hide()
+        p.body.insertWidget(3, p.card)
+        p.body.addWidget(p.state)
+        p.table.currentItemChanged.connect(lambda it, _: it and explain(p.apps[p.table.id(it)]))
 
-        def load(level):
-            p.level = level
-            p.help.setText(t(f"wiz.d{level}"))
-            p.help.setObjectName("err" if level == 4 else "dim")
+        def explain(a):
+            text, foreign = debloat.about(a["pkg"])
+            why = [t("deb.why." + a["why"])] if a["why"] and a["why"] != "users" else []
+            why += [t("deb.users", list=", ".join(map(win.app_label, a["users"][:6])) + (" …" if len(a["users"]) > 6 else ""))] if a["users"] else []
+            for w, x in ((p.name, f"{win.app_label(a['pkg'])} ({a['pkg']})"), (p.about, text or t("deb.nothing")), (p.why, "\n".join(why))):
+                w.setText(x)
+                w.setVisible(bool(x))
+            p.tr.setVisible(foreign)
+
+        def show(risk):
+            p.risk = risk
+            p.help.setText(t(f"deb.{risk}.d"))
+            p.help.setObjectName("err" if risk == "expert" else "dim")
             p.help.style().polish(p.help)
+            p.pick.setVisible(risk == "safe")
+            p.fill([(x, [win.app_label(x), " ".join(debloat.about(x)[0].split())[:160]]) for x in
+                    sorted(p.apps, key=lambda x: win.app_label(x).lower()) if p.apps[x]["risk"] == risk])
 
+        def load():
             def done(r):
-                if not p.gone and p.level == level:  # the user may have picked another level meanwhile
-                    p.fill([(x, [win.app_label(x), x, t(f"wiz.l{n}")]) for x, n in r], [x for x, _ in r] if level < 4 else [])
-            win.task(lambda: core.debloat(s, level), done, busy=t("wiz.title"))
+                if p.gone:
+                    return
+                found, online = r
+                p.apps = {a["pkg"]: a for a in found if a["risk"] != "never"}
+                for k, b in p.tabs.items.items():
+                    b.setText(f"{t('deb.' + k)} ({sum(a['risk'] == k for a in p.apps.values())})")
+                    b.updateGeometry()
+                p.state.setText(t("deb.src" if online else "deb.offline") + " " + t("deb.never", n=len(found) - len(p.apps)))
+                show(p.risk)
+                self.fill()  # the badges of the list behind
+            win.task(lambda: (debloat.update(), debloat.scan(s))[::-1], done, busy=title)
 
         def go(pkgs):
-            win.ask(t("wiz.title"), t("wiz.ask", n=len(pkgs)) + f"\n\n{self.names(pkgs)}\n\n" + t("undo.disable"), t("act.disable"),
-                    lambda: self.each(t("wiz.log"), pkgs, off, lambda fails: done(pkgs, fails)), danger=True)
+            warn = "" if p.risk == "safe" else t("deb.warn." + p.risk) + "\n\n"
+            win.ask(title, t("wiz.ask", n=len(pkgs)) + f"\n\n{self.names(pkgs)}\n\n{warn}" + t("deb.back"), t("act.disable"),
+                    lambda: self.each(t("wiz.log"), pkgs, off, lambda fails: done(pkgs, fails), s), danger=p.risk != "safe")
 
         def off(s, x):
             ok, out = core.disable(s, x)
@@ -42,16 +94,13 @@ class AppWindows:
         def done(pkgs, fails):
             text = t("log.summary", title=t("wiz.log"), ok=len(pkgs) - len(fails), n=len(pkgs))
             core.log(text)
-            win.info(t("wiz.title"), text)
+            win.info(title, text + "\n\n" + t("deb.back"))
             win.report(t("wiz.log"), fails)
             self.after()
             if not p.gone:
-                load(p.level)
-        p = win.panel(t("wiz.title"), "", [(t("col.name"), 170), (t("col.pkg"), 0), (t("wiz.col"), 120)], t("wiz.go"), go, t("wiz.none"),
-                      kind=PickPanel)
-        add(p.top_lay, Tabs([(i, t(f"wiz.l{i}")) for i in range(1, 5)], load))
-        p.foot_lay.insertWidget(1, button(t("ssusp.btn"), click=self.suspects))
-        load(1)
+                load()
+        show("safe")
+        load()
 
     def remove_panel(self, title, text, why, empty, read, rows):
         """Normal apps to choose from and delete for good (asked again); read(serial) -> list or None (not supported)."""

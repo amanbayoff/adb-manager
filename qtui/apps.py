@@ -4,6 +4,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QListView, QStackedWidget, QStyle, QStyledItemDelegate
 
 import adbcore as core
+import debloat
 import tools
 from common import ACTIONS, CONFIRM, KINDS, human
 from i18n import t
@@ -27,7 +28,10 @@ def mark_of(p):
         return t("leg.crit"), "err"
     if p["removed"] or p["disabled"]:
         return t("st.removed" if p["removed"] else "st.disabled"), "hard"
-    return (t("leg.sys"), "warn") if p["system"] else None
+    if not p["system"]:
+        return None
+    r = debloat.risk(p["name"]) if debloat.db else None
+    return (t("leg.crit"), "err") if r == "never" else (t("deb.mark.safe"), "ok") if r == "safe" and debloat.icons and p["name"] not in debloat.icons else (t("leg.sys"), "warn")
 
 
 class AppModel(QAbstractListModel):
@@ -143,7 +147,9 @@ class AppsPage(AppWindows, Page):
         win = self.win
         self.kind, self.pkgs, self.loaded, self.marks, self.current, self.images = KINDS[0], [], None, set(), None, {}
         self.more = win.btn(t("apps.more"), "more_horizontal", click=self.more_menu)
-        add(self.head, self.more, win.btn(t("apk.install"), "add", "acc", win.install))
+        debloat.db or debloat.load()  # saved earlier: badges and explanations
+        self.wiz = win.btn(t("deb.btn"), "broom", click=lambda: self.wizard())
+        add(self.head, self.wiz, self.more, win.btn(t("apk.install"), "add", "acc", win.install))
         self.tabs = Tabs([(k, t("kind." + k)) for k in KINDS] + [("procs", t("tab.procs"))], self.pick)
         self.q = field(t("apps.find"))
         self.q.setClearButtonEnabled(True)
@@ -357,7 +363,9 @@ class AppsPage(AppWindows, Page):
         h.setStretch(1, 1)
         name = label(pkg.replace(".", ".\u200b"), "dim", wrap=True)  # long package names break after a dot
         name.setToolTip(pkg)
-        add(v, top, *([badge(*m)] if m else []), name, 4)
+        add(v, top, *([badge(*m)] if m else []), name)
+        about = debloat.about(pkg)[0]
+        add(v, *([label(about, wrap=True)] if about else []), 4)
         first = True
         for k in ("enable", "restore", "disable", "uninstall"):
             if FITS[k](p):
@@ -396,7 +404,7 @@ class AppsPage(AppWindows, Page):
 
     def more_menu(self):
         m = self.win.menu()
-        for group in ((("wiz.btn", self.wizard), ("ssusp.btn", self.suspects), ("unused.btn", self.unused), ("perm.btn", self.permissions)),
+        for group in ((("ssusp.btn", self.suspects), ("unused.btn", self.unused), ("perm.btn", self.permissions)),
                       (("apk.folder.btn", self.win.install_folder), ("preset.save", self.save_preset), ("preset.load", self.load_preset)),
                       (("reload", self.reload),)):
             for key, fn in group:
@@ -466,9 +474,9 @@ class AppsPage(AppWindows, Page):
         if self.win.page == "apps":
             self.shown()
 
-    def each(self, title, pkgs, fn, done):
+    def each(self, title, pkgs, fn, done, s=None):
         """fn(serial, pkg) -> (ok, out) for every app as one logged task, then done(failures)."""
-        win, s = self.win, self.win.need()
+        win, s = self.win, s or self.win.need()  # s: the phone that the apps were read from
 
         def work():
             fails = []

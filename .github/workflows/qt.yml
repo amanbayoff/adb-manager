@@ -3,7 +3,7 @@ name: qt
 on:
   push:
     branches: ["claude/**"]
-    paths: ["qtui/**", "main_qt.py", "tests/test_qt.py", "requirements-qt.txt", "adbcore.py", "tools.py", "i18n.py", ".github/workflows/qt.yml"]
+    paths: ["qtui/**", "main_qt.py", "tests/test_qt.py", "requirements-qt.txt", "adbcore.py", "tools.py", "i18n.py", "debloat.py", ".github/workflows/qt.yml"]
   workflow_dispatch:
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pytest pillow "pyinstaller>=6.9" -r requirements-qt.txt
-      - run: pytest -q tests/test_qt.py tests/test_i18n.py
+      - run: pytest -q tests/test_qt.py tests/test_i18n.py tests/test_debloat.py
         env:
           QT_QPA_PLATFORM: windows  # real window and fonts: "offscreen" has no fonts on Windows
       - uses: actions/download-artifact@v4
