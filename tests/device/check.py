@@ -379,9 +379,6 @@ def phone_buttons(s, sink, note):
     s.set(cam="back", h=720, mic=True)
     assert said("mic", True) and until(lambda: note("video")[-1].get("cam") == "back")
     core.screenshot(A, os.path.join(OUT, "camera-phone.png"))
-    import base64  # TEMPORARY LOOK
-    j = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(OUT, "camera-phone.png"), "-vf", "scale=420:-1", "-q:v", "6", "-f", "mjpeg", "-"], capture_output=True).stdout  # TEMPORARY LOOK
-    print("LOOK " + base64.b64encode(j).decode(), flush=True)  # TEMPORARY LOOK
     press("Камера включена")
     assert said("on", False) and until(lambda: note("video")[-1] == {"on": False})
     time.sleep(1)
@@ -432,7 +429,12 @@ def phone_camera():
     perms = sh(f"dumpsys package {core.HELPER} | grep granted=")
     assert all(f"permission.{p}: granted=true" in perms for p in ("CAMERA", "RECORD_AUDIO")), perms
     sink, events, link = Sink(), [], camera.Usb(A)
-    s = camera.Stream(camera.first(link, 60), link, sink, dict(cam="back", h=720, mic=True, torch=False), lambda k, v: events.append((k, v)))
+
+    def event(kind, value):  # as the window does
+        events.append((kind, value))
+        if kind == "status" and "set" in value:
+            s.follow(camera.chosen(value["set"]))
+    s = camera.Stream(camera.first(link, 60), link, sink, dict(cam="back", h=720, mic=True, torch=False), event)
     note = lambda key: [v[key] for k, v in events if k == "status" and key in v]  # noqa: E731
     try:
         assert until(lambda: any(p[1] == camera.VIDEO for p in sink.got)), events
