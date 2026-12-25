@@ -233,5 +233,5 @@ def test_title_bar_place(make, qapp):
     if QApplication.platformName() == "windows":
         assert w.windowHandle().safeAreaMargins().top() > 0  # the client area really reaches into the title bar
         assert w.search.geometry().right() <= w.width() - 140
-        assert w.frameGeometry().top() == w.geometry().top()  # no second, native title bar above ours
+        assert abs(w.frameGeometry().top() - w.geometry().top()) < 10  # a second, native title bar would be about 30 px; the frame is 1-2
         assert theme.font_family().startswith("Segoe UI")
