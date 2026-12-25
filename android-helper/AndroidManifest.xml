@@ -1,11 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.amanbayoff.adbhelper"
-    android:versionCode="3"
-    android:versionName="3">
+    android:versionCode="4"
+    android:versionName="4">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
     <!-- Android 11+ package visibility: without it most other apps are invisible; sideloaded by ADB Manager, not Play -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- camera and microphone for the PC (CamService) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application android:label="ADB Helper" android:allowBackup="false">
         <!-- exported: started by `am start -n` from the shell (API 31+ requires it explicit) -->
         <activity android:name=".Dump"
@@ -18,5 +30,20 @@
             android:exported="true"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+        <!-- the camera for the PC; with an icon: over Wi-Fi it is opened by hand -->
+        <activity android:name=".Cam"
+            android:exported="true"
+            android:label="ADB Manager Camera"
+            android:icon="@android:drawable/ic_menu_camera"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name=".CamService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
     </application>
 </manifest>

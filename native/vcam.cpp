@@ -233,7 +233,7 @@ struct Stream : Counted, IMFMediaStream2, Attributes<IMFAttributes>, IKsControl 
             TRY(type->GetGUID(MF_MT_SUBTYPE, &sub));
             TRY(MFGetAttributeSize(type, MF_MT_FRAME_SIZE, &w, &h));
             yuy2 = sub == MFVideoFormat_YUY2;
-            if (!alloc) TRY(MFCreateVideoSampleAllocator(IID_PPV_ARGS(&alloc)));
+            if (!alloc) TRY(MFCreateVideoSampleAllocatorEx(IID_PPV_ARGS(&alloc)));
             alloc->UninitializeSampleAllocator();
             TRY(alloc->InitializeSampleAllocator(10, type));
         }

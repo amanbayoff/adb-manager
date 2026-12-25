@@ -96,7 +96,7 @@ public class Dump extends Activity {
             }
         }
 
-        String json = new JSONObject().put("version", 1).put("helper", 3).put("apps", apps).toString();
+        String json = new JSONObject().put("version", 1).put("helper", 4).put("apps", apps).toString();
         File tmp = new File(dir, "index.json.tmp");
         OutputStream out = new FileOutputStream(tmp);
         try {
