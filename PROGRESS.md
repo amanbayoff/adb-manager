@@ -17,7 +17,7 @@ Versiya 1.10.0 RELIZ QILINDI (2026-12-24): CI yashil (362 test), reliz fayllari 
 6. [ ] **Kontakt, SMS, qo'ng'iroqlar zaxirasi** (SMS: avval faqat kompyuterga saqlash).
 7. [ ] **Telefon ko'chirish ustasi** (sinash uchun 2 ta telefon kerak).
 8. [ ] **Bir nechta telefon, ssenariylar, jonli grafiklar** (CPU, RAM, FPS, harorat).
-9. [ ] **Yakun:** Tkinter kodi almashtiriladi, testlar, Windows build, 1.10.0 dan yangilanish sinovi, hisobot, reliz ruxsati.
+9. [ ] **Yakun:** Tkinter kodi almashtiriladi, testlar, Windows build, 1.10.0 dan yangilanish sinovi, hisobot, reliz ruxsati. Relizdan oldin foydalanuvchiga sinov varianti beriladi: u sinaydi, kamchiliklar tuzatiladi, faqat uning ruxsatidan keyin reliz.
 
 ## 1.10.0 rejasi (bosqichma-bosqich, `[Chiqmagan]`ga yig'ilyapti)
 1. [x] **1-bosqich — ichki:** kod tozalash + "Barcha keshlarni tozalash" kengaytirildi (trim-caches + tashqi kesh + eskiz + log buferi).
