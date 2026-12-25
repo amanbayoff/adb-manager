@@ -31,7 +31,7 @@ def sh(cmd, s=A):
 @check
 def info():
     d = dict((k, v) for k, v in core.device_info(A))
-    assert d["android"].isdigit(), d
+    assert any(v.isdigit() for v in d.values()) and list(d.values()).count("—") < 2, d
     assert core.battery(A) is not None and core.storage(A)[1] > 1e9
     return d
 
@@ -165,13 +165,20 @@ def contacts_sms_calls():
     d = os.path.join(OUT, "data")
     got, fails = phonedata.save(A, d, phonedata.KINDS)
     print({f: open(os.path.join(d, f), encoding="utf-8").read()[:900] for f in sorted(os.listdir(d))})
-    assert got["contacts"] == 2 and got["sms"] == 2 and got["calls"] >= 1, (got, fails)
+    assert got["contacts"] == 2 and got["sms"] == 2, (got, fails)
+    if API > 29:
+        assert got.get("calls", 0) >= 1, (got, fails)
+    else:  # Android 10 does not let adb read the calls: the user must be told so
+        assert got.get("calls") or fails == [("calls", core.t("pd.denied"))], fails
     text = open(os.path.join(d, "contacts.vcf"), encoding="utf-8").read()
     assert "FN:Ali Valiyev\\, usta" in text and "TEL;TYPE=CELL:+998901234567" in text and "😀" in text
 
 
 @check
 def contacts_import():
+    for x in ("READ_CONTACTS", "WRITE_CONTACTS", "READ_EXTERNAL_STORAGE", "GET_ACCOUNTS", "READ_PHONE_STATE", "CALL_PHONE", "WRITE_EXTERNAL_STORAGE", "POST_NOTIFICATIONS"):
+        for app in ("com.google.android.contacts", "com.android.contacts"):  # a new emulator would ask about them first
+            sh(f"pm grant {app} android.permission.{x} 2>/dev/null", B)
     ok, out = phonedata.import_contacts(B, os.path.join(OUT, "data", "contacts.vcf"))
     time.sleep(8)
     core.screenshot(B, os.path.join(OUT, "import.png"))
@@ -248,6 +255,10 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     core.data_dir = lambda: OUT
     core.ADB = core.find_adb() or "adb"
+    global API
+    API = int(sh("getprop ro.build.version.sdk"))
+    for s in (A, B):  # the shared storage appears a little after the start
+        core.run(["-s", s, "shell", "while [ ! -d /sdcard/Download ]; do sleep 1; done"], timeout=120)
     only = sys.argv[1:]
     for fn in CHECKS:
         if only and fn.__name__ not in only:

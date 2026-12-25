@@ -38,7 +38,8 @@ def query(serial, uri, cols, where="", sort=""):
     cmd += (" --where " + shlex.quote(where) if where else "") + (" --sort " + shlex.quote(sort) if sort else "")
     ok, out = core.run(["-s", serial, "shell", cmd], timeout=300)
     if not ok or "Row: 0 " not in out and "No result found" not in out:
-        raise RuntimeError(core.short(out) or t("error"))
+        core.log(f"{uri}: {core.short(out)}")
+        raise RuntimeError(t("pd.denied") if "SecurityException" in out or "Permission Denial" in out else core.short(out) or t("error"))
     return parse(out, cols)
 
 

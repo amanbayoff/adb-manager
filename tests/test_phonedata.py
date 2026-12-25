@@ -51,7 +51,7 @@ def test_save_writes_all_files(phone, tmp_path):
 def test_save_tells_what_failed(phone, tmp_path):
     phone["content://sms"] = "Error while accessing provider:sms\njava.lang.SecurityException: no"
     got, fails = pd.save("S", str(tmp_path), ("sms", "calls"))
-    assert got == {"calls": 2} and fails[0][0] == "sms" and not (tmp_path / "contacts.vcf").exists() and not (tmp_path / "sms.xml").exists()
+    assert got == {"calls": 2} and fails == [("sms", pd.t("pd.denied"))] and not (tmp_path / "contacts.vcf").exists() and not (tmp_path / "sms.xml").exists()
 
 
 class Phones:

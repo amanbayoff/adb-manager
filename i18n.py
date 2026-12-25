@@ -471,6 +471,8 @@ T = {
     "pd.private": ("В файлах личные данные без пароля: храните их там, где чужие не найдут.",
                    "Fayllarda parolsiz shaxsiy ma'lumot bor: ularni begonalar topmaydigan joyda saqlang."),
     "pd.fail": ("не удалось прочитать.", "o'qib bo'lmadi."),
+    "pd.denied": ("Телефон не разрешает их читать. Так бывает на Android 10 и старше и на некоторых моделях.",
+                  "Telefon o'qishga ruxsat bermadi. Android 10 va eskiroqlarida hamda ba'zi modellarda shunday bo'ladi."),
     "pd.confirm": ("Контакты открыты на телефоне: подтвердите там, куда их сохранить.", "Kontaktlar telefonda ochildi: u yerda qayerga saqlashni tasdiqlang."),
     "pd.import_hand": ("Телефон не открыл файл сам. Откройте на нём «Файлы» → Download → {name}.",
                        "Telefon faylni o'zi ochmadi. Unda «Fayllar» → Download → {name} faylini oching."),
