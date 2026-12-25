@@ -393,6 +393,7 @@ class AppsPage(AppWindows, Page):
             item("act." + k, lambda x, k=k: self.do(k, x), any(map(FITS[k], sel)))
         m.addSeparator()
         item("appwin.open", lambda x: self.win.open_app(x[0]), len(pkgs) == 1 and all(not p["removed"] and not p["disabled"] for p in sel))
+        item("short.btn", lambda x: self.win.app_shortcut(x[0]), len(pkgs) == 1 and all(not p["removed"] and not p["disabled"] for p in sel))
         item("acache.btn", self.clear_app_cache)
         item("apk.save", self.backup)
         item("perm.btn", lambda x: self.permissions(x[0]), len(pkgs) == 1)

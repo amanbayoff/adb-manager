@@ -1434,3 +1434,16 @@ def test_known_wifi_phones(make, monkeypatch, tmp_path):
     p.connect_()
     idle(w)
     assert saved(tmp_path)["history"] == ["10.0.0.5:42000", "10.0.0.9"] and not w.wifi_off
+
+
+def test_app_shortcut(apps, adb, monkeypatch):
+    from qtui import appwin
+    w, made = apps, []
+    w.app_shortcut("com.app.one")
+    assert w.dialog.text == i18n.t("short.exe")
+    press(w)
+    monkeypatch.setattr(appwin.shortcut, "available", lambda: True)
+    monkeypatch.setattr(appwin.shortcut, "create", lambda s, pkg, name, png, size: (made.append((s, pkg, png[:4], size)), name)[1])
+    w.app_shortcut("com.app.one")
+    idle(w)
+    assert made == [("A", "com.app.one", b"\x89PNG", 256)] and w.dialog

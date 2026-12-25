@@ -1,8 +1,9 @@
 """One phone app in its own window on the PC (scrcpy with a virtual display)."""
-from PySide6.QtCore import QSize
+from PySide6.QtCore import QBuffer, QSize, Qt
 
 import adbcore as core
 import debloat
+import shortcut
 from i18n import t
 from qtui.devices import field
 from qtui.widgets import Table, add, label
@@ -37,6 +38,21 @@ class AppWinMixin:
             self.say(t("appwin.started", name=name))
             self.check_input(s)
         self.task(work, done, busy=t("appwin.busy", name=name))
+
+    def app_shortcut(self, pkg):
+        """Shortcut on the desktop with the app's own icon."""
+        s = self.need()
+        if not s:
+            return
+        if not shortcut.available():
+            return self.info(t("short.btn"), t("short.exe"))
+        data = QBuffer()
+        data.open(QBuffer.OpenModeFlag.WriteOnly)
+        img = self.app_icon(pkg, 256).toImage()
+        img.setDevicePixelRatio(1)
+        img.scaled(256, 256, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation).save(data, "PNG")
+        name, png = self.app_label(pkg), bytes(data.data())
+        self.task(lambda: shortcut.create(s, pkg, name, png, 256), lambda n: self.info(t("short.btn"), t("short.done", name=n)), busy=t("short.btn"))
 
     def pick_app(self):
         """Panel: apps of the phone that have an icon; a click opens one."""

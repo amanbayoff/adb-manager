@@ -203,7 +203,19 @@ def contacts_sms_calls():
     subprocess.run([core.ADB, "-s", A, "emu", "gsm", "call", "87010001122"], check=True)
     time.sleep(4)
     subprocess.run([core.ADB, "-s", A, "emu", "gsm", "cancel", "87010001122"], check=True)
-    time.sleep(6)
+    end = time.time() + 60  # the messages arrive when the phone gets to it
+    while len(phonedata.sms(A)) < 2 and time.time() < end:
+        time.sleep(3)
+    if len(phonedata.sms(A)) < 2:  # not arrived, or hidden from adb?
+        q = "content query --uri content://sms --projection _id:type:address:body"
+        print("as shell:", sh(q), sh("content query --uri content://sms/inbox --projection _id"), sh("cmd role get-role-holders android.app.role.SMS"),
+              sh("appops get com.android.shell | grep -i sms"), sh("dumpsys package com.android.shell | grep -i sms"))
+        core.run(["-s", A, "root"])
+        core.run(["-s", A, "wait-for-device"])
+        print("as root:", sh("id"), sh(q), sh("logcat -d | grep -iE 'sms|telephonyprovider' | tail -n 40"))
+        core.run(["-s", A, "unroot"])
+        time.sleep(3)
+        core.run(["-s", A, "wait-for-device"])
     d = os.path.join(OUT, "data")
     got, fails = phonedata.save(A, d, phonedata.KINDS)
     print({f: open(os.path.join(d, f), encoding="utf-8").read()[:900] for f in sorted(os.listdir(d))})

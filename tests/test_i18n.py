@@ -43,7 +43,7 @@ def russian_strings(name):
 
 
 def test_no_hardcoded_text():
-    for name in ("adbcore.py", "tools.py", "common.py", "debloat.py", "phonedata.py", "transfer.py", "scenario.py",
+    for name in ("adbcore.py", "tools.py", "common.py", "debloat.py", "phonedata.py", "transfer.py", "scenario.py", "components.py", "shortcut.py",
                  "main_qt.py", *sorted(f"qtui/{f}" for f in os.listdir(os.path.join(ROOT, "qtui")) if f.endswith(".py"))):
         assert russian_strings(name) == [(r, s) for r, s in russian_strings(name) if s == '"х"'], name
     src = open(os.path.join(ROOT, "updater.py"), encoding="utf-8").read().splitlines()

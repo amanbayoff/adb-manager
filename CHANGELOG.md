@@ -8,6 +8,7 @@ Har bir yangi versiya shu yerga yoziladi. Release matni shu fayldan avtomatik ol
 - «Трансляция экрана → Клавиатура для всех языков»: kompyuter klaviaturasidan rus, qozoq, o'zbek tillarida yozish (telefonda tillar bir marta sozlanadi).
 - Xiaomi, Oppo va shunga o'xshash telefonlar sichqoncha va klaviaturani bloklasa, dastur buni aniqlaydi va qaysi sozlamani yoqishni ko'rsatadi.
 - Wi‑Fi orqali avval ulangan telefon porti o'zgargan bo'lsa ham o'zi topilib ulanadi («Настройки»da o'chirsa bo'ladi).
+- Telefon ilovasi uchun ish stoli yorlig'i, ilovaning o'z ikonkasi bilan («Приложения» → «Ярлык на рабочем столе»).
 ### Tuzatildi
 - Android 17: tizim ilovasini o'chirish root'siz taqiqlangan. Endi bunday ilova muzlatiladi va bu tushuntiriladi, tarixdan qaytarsa bo'ladi.
 
