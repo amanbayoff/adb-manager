@@ -146,6 +146,7 @@ class Console(QFrame):
             return
         try:
             proc = self.proc = core.logcat(s, args)
+            self.serial = s
         except (OSError, ValueError) as e:
             return self.write(t("logcat.fail", e=e))
         core.log(t("logcat.started") + (t("logcat.filter", f=args) if args else ""))

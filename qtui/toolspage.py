@@ -67,6 +67,11 @@ class ToolsPage(Page):
             self.console.paint()
             self.tabs.pick(tab)
 
+    def device_changed(self, d):
+        c = self.console
+        if c.proc and c.serial != self.win.ready():  # the lines of one phone must not pass for another's
+            c.stop()
+
     def closing(self):
         self.console.stop()
 

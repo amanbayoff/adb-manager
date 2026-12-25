@@ -9,7 +9,9 @@ Versiya 1.10.0 RELIZ QILINDI (2026-12-24): CI yashil (362 test), reliz fayllari 
    - Qt LGPL-3.0: manba kod va yig'ish skripti ochiq, shuning uchun onefile mumkin; matn Настройки → Лицензии'da. RELIZGACHA: LGPL/GPL matnlari paketga qo'shilsin.
    - UAD bazasi GPL-3.0: exe/repo'ga QO'SHILMAYDI, foydalanuvchi kompyuteriga UAD GitHub'idan yuklanadi (4-bosqich). Bu mening talqinim, yurist xulosasi emas.
    - Artifact serveri bu konteynerdan yopiq: suratlarni foydalanuvchi ko'radi.
-3. [ ] **Eski sahifalarni ko'chirish** + «Действия с телефоном» (Выключить, Перезагрузить: обычная/Recovery/Bootloader/Fastbootd, ekran yoqish/o'chirish). Shu bosqichdan boshlab CI'da sinov exe'si (relizsiz).
+3. [x] **Eski sahifalar ko'chirildi** + «Действия с телефоном» (`qtui/phone.py`: ekran yoqish/o'chirish, o'chirish, qayta yuklash turlari). Sahifalar: `overview.py`, `devices.py`, `apps.py` + `appwindows.py` + `procs.py`, `files.py`, `mirror.py`, `toolspage.py` + `console.py`, `journal.py`, `diag.py`, `settings.py`; yangilanish: `updates.py`. «Перенос телефона» hali bo'sh (7-bosqich).
+   - CI sinov paketi (`adb-manager-2-trial`) ichida adb va scrcpy bor: haqiqiy telefonda sinash mumkin.
+   - Tekshirilmagan: Windows'dagi ko'rinish, haqiqiy telefon (`reboot -p`, Fastbootd va boshqalar).
 4. [ ] **Aqlli debloat:** izoh + xavf darajasi (UAD bazasi), «xavfsizlarini tanlash».
 5. [ ] **Ilovani alohida oynada ochish** (scrcpy `--new-display --start-app`).
 6. [ ] **Kontakt, SMS, qo'ng'iroqlar zaxirasi** (SMS: avval faqat kompyuterga saqlash).
@@ -41,8 +43,8 @@ Versiya 1.10.0 RELIZ QILINDI (2026-12-24): CI yashil (362 test), reliz fayllari 
 - [ ] Ruxsatlar, xotira tahlili, rasm zaxirasi, matn yuborish, Диагностика
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: eski sahifalarning hammasi yangi oynaga ko'chdi, «Действия с телефоном» menyusi, yangilanish mexanizmi. 53 yangi oyna + til testi, eski to'plam 362 test o'tdi, tasodifiy bosish sinovi xatosiz. Holat: 3/9. Keyingi: 4-bosqich — aqlli debloat.
 - Qilindi: 2.0 asosi (oyna, menyu, telefon tanlash, mavzu, til, yon panel, tasdiq oynasi). Windows CI yashil. Holat: 2/9. Keyingi: 3-bosqich — eski sahifalar + «Действия с телефоном».
 - Qilindi: 2.0 maketi (PySide6, namuna ma'lumot bilan, 8 surat). Dastur kodiga tegilmadi. 362 test o'tdi. Holat: 1/9, tasdiq kutilyapti. Keyingi: 2-bosqich — asos.
 - Qilindi: 4-bosqich — "Сброс" oynasi bosqichli (FRP): Google akkaunt aniqlash + o'chirish ekranini ochish; akkaunt qolguncha reset bloklangan; keyin so'z-tasdiq + reset ekrani. uiautomator yo'q (faqat ekran ochish). 7 yangi test. BARCHA 4 BOSQICH TUGADI. Keyingi: to'liq test + reliz (1.10.0) ruxsati.
 - Qilindi: scrcpy sozlamalari (o'lcham/fps/bitreyt/ekran o'chirish/uxlamaslik/teginish; cfg'ga saqlanadi; scrcpy 1.x/2.x bayrog'i avto). 9 yangi test. 3-bosqich tugadi (3/3). Keyingi: 4-bosqich reset ERTALABGA qoldirildi (akkaunt). Reliz tayyorgarligi.
-- Qilindi: "Неиспользуемые приложения" (App Standby rare/restricted/never, bitta shell skan; Android 9+). Ещё ▾ menyusida. 5 yangi test, jami 351. Holat: 3-bosqich 2/3. Keyingi: scrcpy sozlamalari.

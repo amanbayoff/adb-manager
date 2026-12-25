@@ -310,6 +310,8 @@ def test_power_off_result(monkeypatch):
 
 
 def test_no_phone_no_action(make, monkeypatch, adb):
+    monkeypatch.setattr(core, "device_image", lambda s: ("none", None))  # no screen capture in the background
+    monkeypatch.setattr(core, "screen_png", lambda *a: None)
     w = make()
     w.poll()
     assert wait(lambda: w.devs == [A], 3000)
@@ -482,6 +484,7 @@ def apps(make, monkeypatch, adb):
     monkeypatch.setattr(core, "apk_size", lambda s, p: 5_000_000)
     monkeypatch.setattr(core, "app_icons", lambda s, d: (True, "", ({"com.app.one": "First app"}, {})))
     monkeypatch.setattr(core, "device_image", lambda s: ("none", None))
+    monkeypatch.setattr("qtui.apps.DETAIL", 600)  # the screen of the Windows CI is only 1024 px wide
     w = make()
     monkeypatch.setattr(core, "run", adb)
     w.kinds = kinds
@@ -1067,3 +1070,29 @@ def test_dropped_files(make, monkeypatch, tmp_path):
     w.dropped([str(apk), str(tmp_path)])
     press(w)
     assert got == [[[str(apk)]]]
+
+
+def test_another_phone_stops_logcat_and_clears_results(page, monkeypatch):
+    class Proc:
+        stdout, killed = ["one\n"], 0
+
+        def kill(self):
+            self.killed = 1
+    proc, b = Proc(), ("B", "device", "Y")
+    monkeypatch.setattr(core, "logcat", lambda s, a="": proc)
+    monkeypatch.setattr(window.tools, "speed_get", lambda s: dict(anim="1.0", density=420 if s == "A" else 300, physical=300))
+    w, p = page("diag")
+    w.set_devices([A, b])
+    w.show_page("tools")
+    c = w.pages["tools"].console
+    monkeypatch.setattr(c, "pump", lambda: None)
+    c.timer.timeout.disconnect()  # the stream stays "running"
+    c.start()
+    p.fill([("chk.root", "none", "ok")])
+    w.show_page("diag")
+    p.tabs.pick("speed")
+    idle(w)
+    assert p.density.text() == "420" and c.proc
+    w.choose("B")
+    idle(w)
+    assert proc.killed and c.proc is None and not p.rows and p.density.text() == "300"

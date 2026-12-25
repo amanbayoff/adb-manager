@@ -34,6 +34,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: windows  # real window and fonts: "offscreen" has no fonts on Windows
       - uses: actions/download-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: adb-helper
           path: helper-apk

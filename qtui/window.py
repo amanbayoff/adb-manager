@@ -332,7 +332,7 @@ class Window(PhoneMixin, UpdatesMixin, QWidget):
         """fn(*a) in the window's thread; callable from any thread."""
         try:
             self.done.emit(lambda _: fn(*a), None)
-        except RuntimeError:  # window already closed
+        except (RuntimeError, TypeError):  # window already closed (PySide raises either)
             pass
 
     def run(self, fn, then):
@@ -344,7 +344,7 @@ class Window(PhoneMixin, UpdatesMixin, QWidget):
                 r = e
             try:
                 self.done.emit(then, r)
-            except RuntimeError:  # window already closed
+            except (RuntimeError, TypeError):  # window already closed (PySide raises either)
                 pass
         threading.Thread(target=work, daemon=True).start()
 

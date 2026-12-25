@@ -25,7 +25,7 @@ class DiagPage(Page):
         self.head.addWidget(self.report)
 
         f, v = box(gap=8)
-        self.rows, self.speed_for = [], None
+        self.rows, self.speed_for, self.of = [], None, win.ready()  # of: whose results are shown
         self.table = Table([(t("col.param"), 260), (t("col.value"), 0)], multi=False)
         add(v, flow_row(win.btn(t("chk.run"), "shield_checkmark", "acc", lambda: self.check(tools.check_phone, "chk.run")),
                         win.btn(t("net.run"), "globe", click=lambda: self.check(tools.network, "net.run")),
@@ -82,8 +82,20 @@ class DiagPage(Page):
             self.read_speed()
 
     def device_changed(self, d):
-        if self.on and self.serial != self.win.ready():
+        s = self.win.ready()
+        if self.on and self.serial != s:
             self.stop()
+        if s and self.of not in (None, s):  # another phone: nothing of the previous one may stay in sight
+            self.fill([])
+            for text, line in self.live.values():
+                text.setText("—")
+                line.setValue(0)
+            self.density.clear()
+            self.now.clear()
+            self.speed_for = None
+            if self.tabs.current == "speed" and self.isVisible():
+                self.pick("speed")
+        self.of = s or self.of
 
     # --- checks ---
     def fill(self, rows):
