@@ -1,0 +1,57 @@
+name: device
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["adbcore.py", "tools.py", "debloat.py", "phonedata.py", "transfer.py", "scenario.py", "tests/device/**", "android-helper/**", ".github/workflows/device.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 34]
+    env:
+      IMG: system-images;android-${{ matrix.api }};google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: SDK, helper, scrcpy
+        run: |
+          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$SM" "build-tools;34.0.0" "platforms;android-34" emulator platform-tools "$IMG" > /dev/null
+          android-helper/build.sh
+          mkdir -p helper && cp android-helper/out/adb-helper.apk helper/
+          curl -sSfL https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-linux-x86_64-v5.0.1.tar.gz | tar xz
+          mv scrcpy-linux-x86_64-v5.0.1 scrcpy && rm -f scrcpy/adb
+          sudo apt-get update -qq && sudo apt-get install -yqq xvfb imagemagick > /dev/null
+      - name: Two phones
+        run: |
+          for i in 1 2; do
+            echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n p$i -k "$IMG" -d pixel_2 --force
+            nohup "$ANDROID_HOME/emulator/emulator" -avd p$i -port $((5552 + i * 2)) -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2560 > emu$i.log 2>&1 &
+          done
+          for p in 5554 5556; do
+            timeout 600 "$ANDROID_HOME/platform-tools/adb" -s emulator-$p wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          done
+      - name: Check the program's functions on them
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" timeout 1200 xvfb-run -a -s "-screen 0 1600x1200x24" python tests/device/check.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-${{ matrix.api }}
+          path: |
+            shots/**
+            emu*.log
