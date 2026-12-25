@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import adbcore as core  # noqa: E402
 import debloat  # noqa: E402
 import phonedata  # noqa: E402
+import scenario  # noqa: E402
 import tools  # noqa: E402
 import transfer  # noqa: E402
 
@@ -208,8 +209,33 @@ def move_phone():
 
 
 @check
+def scenario_on_two_phones():
+    steps = [["on", ""], ["home", ""], ["open", "com.android.settings"], ["wait", "2"], ["shot", ""], ["shell", "echo hi"], ["cache", ""],
+             ["dns", ""], ["nodns", ""], ["stop", "com.android.settings"], ["off", ""], ["on", ""]]
+    d = os.path.join(OUT, "scenario")
+    res = scenario.run_all([A, B], steps, d)
+    assert res == {A: [], B: []} and len(os.listdir(d)) == 2, res
+    bad = scenario.run(A, [["open", "com.no.such.app"]], d)
+    assert bad, bad
+
+
+@check
+def frames_per_second():
+    core.shell(A, "am start -a android.settings.SETTINGS")
+    time.sleep(3)
+    a = tools.frames(A)
+    core.shell(A, "for i in 1 2 3; do input swipe 500 1500 500 400 300; input swipe 500 400 500 1500 300; done")
+    b = tools.frames(A)
+    n = tools.fps(a, b)
+    assert n, (a, b, sh("dumpsys activity activities | grep -i resumed"))
+    return a, b, n
+
+
+@check
 def reboots_last():
     """Restart and power off, on the second phone."""
+    r = scenario.run(B, [["reboot", ""], ["home", ""]], OUT)
+    assert r == [], r
     ok, out = core.power_off(B)
     assert ok, out
     end = time.time() + 90

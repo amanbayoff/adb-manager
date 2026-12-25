@@ -243,6 +243,24 @@ def sample(serial):
             "level": num(r"^\s*level: (\d+)"), "temp": temp / 10 if temp is not None else None}
 
 
+FRAMES = ("p=$(dumpsys activity activities | grep -m1 -E 'ResumedActivity[:=]' | grep -oE '[A-Za-z0-9_.]+/' | head -n 1); p=${p%/}; "
+          "[ -n \"$p\" ] && echo \"app=$p\" && dumpsys gfxinfo $p | grep -m1 'Total frames rendered'")
+
+
+def frames(serial):
+    """(app on the screen, frames it has drawn so far, time) or None. Games that draw by themselves are not counted by Android."""
+    out = _sh(serial, FRAMES, 20)
+    app, n = re.search(r"^app=(\S+)", out, re.M), re.search(r"Total frames rendered: (\d+)", out)
+    return (app.group(1), int(n.group(1)), time.monotonic()) if app and n else None
+
+
+def fps(a, b):
+    """Frames per second between two frames() of the same app, or None."""
+    if not a or not b or a[0] != b[0] or b[1] < a[1] or b[2] <= a[2]:
+        return None
+    return round((b[1] - a[1]) / (b[2] - a[2]))
+
+
 def cpu_percent(a, b):
     """Busy share between two samples' cpu counters, or None."""
     if not a or not b or b[0] <= a[0]:

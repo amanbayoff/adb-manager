@@ -1,16 +1,18 @@
 """Diagnostics page: check of a phone, live monitor, animation speed and density."""
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit, QStackedWidget
+from PySide6.QtWidgets import QGridLayout, QPlainTextEdit, QStackedWidget
 
 import adbcore as core
 import tools
 from common import human
 from i18n import t
+from qtui.chart import Chart
 from qtui.devices import field
 from qtui.pages import Page
-from qtui.widgets import Table, Tabs, add, bar, box, flow_row, label, relabel, scroll, setting
+from qtui.widgets import Table, Tabs, add, box, flow_row, label, relabel, scroll, setting
 
 MONITOR_MS = 2000  # pause between two measurements
+CHARTS = (("cpu", 100, "%"), ("mem", 100, "%"), ("temp", 60, "°C"), ("fps", 60, ""))  # key, top of the scale, unit
 
 
 class DiagPage(Page):
@@ -40,14 +42,17 @@ class DiagPage(Page):
         self.go = win.btn("", "play", "acc", self.toggle)
         self.live = {}
         add(v, flow_row(self.go))
-        cards, h = box(QHBoxLayout, gap=12)
-        for key in ("cpu", "mem", "bat", "temp"):
-            c, cv = box(name="card", m=(16, 12, 16, 14), gap=4)
-            self.live[key] = label("—", "h2", wrap=True), bar(top=60 if key == "temp" else 100)
-            add(cv, label(t("mon." + key), "dim", wrap=True), None, *self.live[key])
-            h.addWidget(c, 1)
-        add(v, cards, None)
-        self.stack.addWidget(f)
+        cards, g = box(QGridLayout, gap=12)
+        for n, (key, top, unit) in enumerate(CHARTS):
+            c, cv = box(name="card", m=(16, 12, 16, 12), gap=4)
+            self.live[key] = label("—", "h2", wrap=True), Chart(t("mon." + key), top, unit)
+            add(cv, label(t("mon." + key), "dim", wrap=True), self.live[key][0])
+            cv.addWidget(self.live[key][1], 1)
+            g.addWidget(c, n // 2, n % 2)
+        self.power = label("", "dim", wrap=True)
+        v.addWidget(cards, 1)
+        v.addWidget(self.power)
+        self.stack.addWidget(scroll(f))
         self.paint_go()
 
         f, v = box(m=(0, 0, 8, 0), gap=4)
@@ -87,9 +92,10 @@ class DiagPage(Page):
             self.stop()
         if s and self.of not in (None, s):  # another phone: nothing of the previous one may stay in sight
             self.fill([])
+            self.power.clear()
             for text, line in self.live.values():
                 text.setText("—")
-                line.setValue(0)
+                line.clear()
             self.density.clear()
             self.now.clear()
             self.speed_for = None
@@ -140,6 +146,8 @@ class DiagPage(Page):
         self.serial = self.win.need()
         if self.serial:
             self.on, self.prev = True, None
+            for _, line in self.live.values():
+                line.clear()
             self.paint_go()
             self.measure()
 
@@ -158,16 +166,17 @@ class DiagPage(Page):
                 core.log(str(r))
                 self.win.say(str(r))
                 return self.stop()
-            cpu, mem = tools.cpu_percent(self.prev, r["cpu"]), r["mem"]
-            self.prev = r["cpu"]
+            cpu, mem, fps = tools.cpu_percent(self.prev and self.prev["cpu"], r["cpu"]), r["mem"], tools.fps(self.prev and self.prev["frames"], r["frames"])
+            self.prev = r
             for key, text, value in (("cpu", None if cpu is None else f"{cpu} %", cpu),
                                      ("mem", mem and t("storage.of", used=human(mem[0]), total=human(mem[1])), mem and 100 * mem[0] / mem[1]),
-                                     ("bat", None if r["level"] is None else f"{r['level']} %", r["level"]),
-                                     ("temp", None if r["temp"] is None else f"{r['temp']:.1f} °C", r["temp"])):
+                                     ("temp", None if r["temp"] is None else f"{r['temp']:.1f} °C", r["temp"]),
+                                     ("fps", None if fps is None else f"{fps} · {self.win.app_label(r['frames'][0])}", fps)):
                 self.live[key][0].setText(text or "—")
-                self.live[key][1].setValue(round(value or 0))
+                self.live[key][1].push(value)
+            self.power.setText("" if r["level"] is None else f"{t('mon.bat')}: {r['level']} %")
             self.timer.start()
-        self.run(lambda: tools.sample(s), done)
+        self.run(lambda: {**tools.sample(s), "frames": tools.frames(s)}, done)
 
     # --- speed ---
     def read_speed(self):

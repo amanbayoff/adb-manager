@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout
 from shiboken6 import isValid
 
 from i18n import t
-from qtui.widgets import NO_SAFE, add, box, button, icon, label
+from qtui.widgets import NO_SAFE, add, box, label
 
 
 class Page(QFrame):
@@ -55,18 +55,3 @@ class Page(QFrame):
     def closing(self):
         """The window closes: stop what still runs."""
 
-
-class SoonPage(Page):
-    """Stands in for the pages that come with a later stage."""
-    def build(self):
-        f, v = box(name="card", m=(24, 24, 24, 24), gap=8)
-        row, h = box(QHBoxLayout, gap=8)
-        add(h, button(t("find.phone"), "arrow_sync", "acc", self.win.poll),
-            button(t("guide.btn"), "question_circle", click=self.win.guide), None)
-        self.hint = label("", wrap=True)
-        add(v, icon("wrench", "acc", 28), label(t("soon.title"), "h2"), label(t("soon.text"), "dim", wrap=True), 6, self.hint, 6, row)
-        add(self.lay, f, None)
-        self.device_changed(None)
-
-    def device_changed(self, d):
-        self.hint.setText(self.win.device_hint())

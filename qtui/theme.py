@@ -109,6 +109,7 @@ def qss(size):
     QListView#apps {{ background: transparent; border: 0; }}
     QProgressBar {{ background: {track}; border: 0; border-radius: 2px; }}
     QProgressBar::chunk {{ background: {acc}; border-radius: 2px; }}
+    QPushButton#acc:disabled {{ background: {card2}; border-color: {border}; color: {dim}; }}
     QPushButton#danger:disabled {{ background: {card2}; border-color: {border}; color: {dim}; }}
     QPushButton#tile {{ text-align: left; padding: 10px 12px; }}
     QMenu::item:default {{ color: {err}; }}

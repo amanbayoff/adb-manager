@@ -11,6 +11,7 @@ from qtui.console import Console
 from qtui.devices import field
 from qtui.pages import Page
 from qtui.phone import why
+from qtui.scenarios import ScenarioView
 from qtui.widgets import Tabs, add, box, flow_row, label, relabel, scroll, setting
 
 DNS = (("dns.off", ""), ("dns.adguard", tools.DNS["adguard"]), ("dns.mullvad", tools.DNS["mullvad"]))
@@ -19,7 +20,7 @@ DNS = (("dns.off", ""), ("dns.adguard", tools.DNS["adguard"]), ("dns.mullvad", t
 class ToolsPage(Page):
     def build(self):
         win = self.win
-        self.tabs = Tabs([("main", t("tab.main")), ("terminal", t("tab.terminal"))], self.pick)
+        self.tabs = Tabs([("main", t("tab.main")), ("scenarios", t("tab.scenarios")), ("terminal", t("tab.terminal"))], self.pick)
         inner, v = box(m=(0, 0, 8, 0), gap=4)
         name = lambda k: t(k).rstrip(":")  # noqa: E731
         self.rec = win.btn("", "video", click=self.record)
@@ -40,6 +41,8 @@ class ToolsPage(Page):
         self.stack = QStackedWidget()
         self.stack.setObjectName("clear")
         self.stack.addWidget(scroll(inner))
+        self.scenarios = ScenarioView(win)
+        self.stack.addWidget(self.scenarios)
         self.stack.addWidget(self.console)
         self.lay.addWidget(self.tabs)
         self.lay.addWidget(self.stack, 1)
@@ -49,7 +52,7 @@ class ToolsPage(Page):
         self.tabs.pick(tab)
 
     def pick(self, key):
-        self.stack.setCurrentIndex(key == "terminal")
+        self.stack.setCurrentIndex(("main", "scenarios", "terminal").index(key))
         if key == "terminal":
             self.console.cmd.setFocus()
 

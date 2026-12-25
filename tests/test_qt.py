@@ -965,6 +965,7 @@ def test_history_undo(page, monkeypatch):
 def test_diagnostics_page(page, monkeypatch, tmp_path):
     w, p = page("diag")
     monkeypatch.setattr(window.tools, "sample", lambda s: dict(cpu=(100, 50), mem=(4e9, 8e9), level=82, temp=31.5))
+    monkeypatch.setattr(window.tools, "frames", lambda s: None)
     monkeypatch.setattr(window.tools, "speed_get", lambda s: dict(anim="1.0", density=420, physical=420))
     monkeypatch.setattr(window.tools, "report", lambda s: "all fine")
     p.check(lambda s: [("chk.root", "none", "ok"), ("chk.patch", "old", "warn")], "chk.run")
@@ -972,7 +973,15 @@ def test_diagnostics_page(page, monkeypatch, tmp_path):
     assert [i.text(1) for i in p.table.rows()] == ["none", "old"]
     p.tabs.pick("monitor")
     p.toggle()
-    assert wait(lambda: p.live["bat"][0].text() == "82 %", 3000) and p.live["mem"][1].value() == 50
+    assert wait(lambda: "31.5" in p.live["temp"][0].text(), 3000) and list(p.live["mem"][1].values) == [50] and "82 %" in p.power.text()
+    monkeypatch.setattr(window.tools, "sample", lambda s: dict(cpu=(200, 125), mem=None, level=None, temp=None))
+    monkeypatch.setattr(window.tools, "frames", lambda s: ("com.x", 160, 12.0))
+    p.timer.stop()
+    p.prev["frames"] = ("com.x", 100, 10.0)
+    p.measure()
+    assert wait(lambda: p.live["cpu"][0].text() == "25 %", 3000) and p.live["fps"][0].text().startswith("30 ")
+    assert p.live["mem"][0].text() == "—" and list(p.live["mem"][1].values) == [50, None]
+    p.live["cpu"][1].grab()
     p.tabs.pick("speed")
     assert not p.on
     idle(w)
@@ -1184,3 +1193,112 @@ def test_overview_never_overflows(make, monkeypatch):
             QTest.qWait(30)
             area = w.pages["overview"].findChild(QScrollArea)
             assert area.widget().width() <= area.viewport().width(), (lang, width)
+
+
+# --- phone transfer ---
+def test_save_contacts_to_the_pc(page, monkeypatch, tmp_path):
+    from qtui import transfer as page_
+    w, p = page("transfer")
+    p.tabs.pick("save")
+    p.saves["sms"].setChecked(False)
+    monkeypatch.setattr(w, "pick_folder", lambda *a: str(tmp_path))
+    got = []
+    monkeypatch.setattr(page_.phonedata, "save", lambda s, folder, kinds, step: got.append((folder, kinds)) or ({"contacts": 5}, [("calls", "denied")]))
+    p.save()
+    idle(w)
+    assert got[0][1] == ["contacts", "calls"] and got[0][0].startswith(str(tmp_path))
+    assert "5" in w.dialog.text and "denied" in w.dialog.text and i18n.t("pd.private") in w.dialog.text
+
+
+def test_move_to_another_phone(page, monkeypatch, tmp_path):
+    from qtui import transfer as page_
+    w, p = page("transfer")
+    assert not p.go.isEnabled()  # one phone
+    b = ("B", "device", "Y")
+    w.set_devices([A, b])
+    assert p.go.isEnabled() and (p.src.currentData(), p.dst.currentData()) == ("A", "B")
+    file = ("/sdcard/DCIM/x.jpg", "/sdcard/DCIM/x.jpg", 5)
+    plan = {"skip": {"apps": 1, "photos": 0}, "size": 5, "free": 10**12, "apps": ["com.a"], "photos": [file]}
+    monkeypatch.setattr(page_.transfer, "plan", lambda s, d, k: dict(plan))
+    monkeypatch.setattr(w, "pick_folder", lambda *a: "")  # no place for the SMS: they are left out
+    monkeypatch.setattr(page_.phonedata, "save", lambda s, f, k, step=None: ({"contacts": 2}, []))
+    sent = []
+    monkeypatch.setattr(page_.phonedata, "import_contacts", lambda s, f: sent.append(("contacts", s)) or (True, "x"))
+    monkeypatch.setattr(page_.transfer, "move_files", lambda s, d, todo, step, stop: sent.append((s, d, len(todo))) or [("/sdcard/DCIM/x.jpg", "bad")])
+
+    def apps(s, d, pkgs, step, stop):
+        raise page_.transfer.Stop("cable")
+    monkeypatch.setattr(page_.transfer, "move_apps", apps)
+    p.start()
+    idle(w)
+    assert i18n.t("tr.photos") + ": 1" in w.dialog.text and not sent
+    press(w)
+    idle(w)
+    assert sent == [("contacts", "B"), ("A", "B", 1)]
+    assert "cable" in w.dialog.text and "x.jpg: bad" in w.dialog.text and i18n.t("tr.again") in w.dialog.text and p.halt.isHidden()
+    press(w)
+    plan["free"] = 10
+    p.start()
+    idle(w)
+    assert w.dialog.title and i18n.t("tr.keep") not in w.dialog.text and len(sent) == 2  # no room: not started
+
+
+# --- scenarios and several phones ---
+def test_make_and_run_a_scenario(page, monkeypatch, tmp_path):
+    from qtui import scenarios
+    w, p = page("tools")
+    p.tabs.pick("scenarios")
+    w.edit_scenario()
+    o = w.overlay
+    o.save()
+    assert w.dialog.text == i18n.t("sc.empty")
+    press(w)
+    o.name.setText("Test")
+    for do, value in (("wait", "2"), ("home", ""), ("open", "com.x.y"), ("reboot", "")):
+        o.kind.setCurrentIndex(o.kind.findData(do))
+        o.arg.setText(value)
+        o.app.setEditText(value)
+        o.add_step()
+    o.kind.setCurrentIndex(o.kind.findData("wait"))
+    o.arg.setText("abc")
+    o.add_step()
+    press(w)
+    o.up()
+    assert [s[0] for s in o.steps] == ["wait", "home", "reboot", "open"]
+    o.save()
+    assert saved(tmp_path)["scenarios"] == [{"name": "Test", "steps": [["wait", "2"], ["home", ""], ["reboot", ""], ["open", "com.x.y"]]}]
+    assert "Test" in texts(p.scenarios)
+    b = ("B", "device", "Y")
+    w.set_devices([A, b])
+    ran = []
+    monkeypatch.setattr(scenarios.scenario, "run_all", lambda phones, steps, folder, step, stop: ran.append((phones, len(steps))) or {"A": [], "B": [("x", "device offline")]})
+    w.fleet(0)
+    assert w.overlay.table.ids() == ["A"]
+    w.overlay.table.check(["A", "B"])
+    w.overlay.go.click()
+    assert i18n.t("sc.risk") in w.dialog.text and w.dialog.focusWidget() is w.dialog.buttons[0]  # it restarts the phones
+    press(w)
+    idle(w)
+    assert ran == [(["A", "B"], 4)] and "✓" in w.dialog.text and "✗" in w.dialog.text and w.overlay is None
+    press(w)
+    w.delete_scenario(0)
+    press(w)
+    assert saved(tmp_path)["scenarios"] == []
+
+
+def test_install_on_several_phones(page, monkeypatch, tmp_path):
+    from qtui import scenarios
+    w, p = page("devices")
+    assert p.many.isHidden()
+    w.set_devices([A, ("B", "device", "Y"), ("C", "offline", "")])
+    assert not p.many.isHidden()
+    apk = tmp_path / "a.apk"
+    apk.write_bytes(b"")
+    monkeypatch.setattr(w, "open_files", lambda *a: [str(apk)])
+    ran = []
+    monkeypatch.setattr(scenarios.scenario, "run_all", lambda phones, steps, *a: ran.append((phones, steps)) or {s: [] for s in phones})
+    p.many.click()
+    w.overlay.go.click()
+    press(w)
+    idle(w)
+    assert ran == [(["A", "B"], [["install", str(apk)]])]

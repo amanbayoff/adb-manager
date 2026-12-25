@@ -22,10 +22,11 @@ from qtui.files import FilesPage
 from qtui.journal import JournalPage
 from qtui.mirror import MirrorPage
 from qtui.overview import OverviewPage
-from qtui.pages import SoonPage
 from qtui.phone import PhoneMixin
+from qtui.scenarios import ScenarioMixin
 from qtui.settings import SettingsPage
 from qtui.toolspage import ToolsPage
+from qtui.transfer import TransferPage
 from qtui.updates import UpdatesMixin
 from qtui.widgets import NO_SAFE, Dialog, NavItem, SidePanel, add, bar, box, button, icon, label, line
 
@@ -35,7 +36,7 @@ NAV = [("overview", "home"), ("devices", "phone"), ("apps", "apps"), ("files", "
        ("transfer", "phone_arrow_right"), ("tools", "wrench"), ("diag", "heart_pulse"), ("journal", "document_text"),
        ("settings", "settings")]
 PAGES = {"overview": OverviewPage, "devices": DevicesPage, "apps": AppsPage, "files": FilesPage, "mirror": MirrorPage, "tools": ToolsPage,
-         "diag": DiagPage, "journal": JournalPage, "settings": SettingsPage}  # "transfer" comes in stage 7
+         "diag": DiagPage, "transfer": TransferPage, "journal": JournalPage, "settings": SettingsPage}
 
 
 class TitleBar(QWidget):
@@ -55,7 +56,7 @@ class TitleBar(QWidget):
             w.showNormal() if w.isMaximized() else w.showMaximized()
 
 
-class Window(PhoneMixin, UpdatesMixin, AppWinMixin, QWidget):
+class Window(PhoneMixin, UpdatesMixin, AppWinMixin, ScenarioMixin, QWidget):
     done = Signal(object, object)  # (callback, result) from a worker thread to the window's thread
 
     def __init__(self):
@@ -257,7 +258,7 @@ class Window(PhoneMixin, UpdatesMixin, AppWinMixin, QWidget):
         for k, n in self.nav.items():
             n.setChecked(k == key)
         if key not in self.pages:
-            self.pages[key] = PAGES.get(key, SoonPage)(self, key)
+            self.pages[key] = PAGES[key](self, key)
             self.stack.addWidget(self.pages[key])
             self.pages[key].restore(self.kept.pop(key, None))
             self.paint_busy()  # the new page's buttons

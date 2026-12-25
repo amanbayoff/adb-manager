@@ -28,7 +28,8 @@ class DevicesPage(Page):
     def build(self):
         win = self.win
         self.set_sub(t("dev.sub"))
-        add(self.head, button(t("guide.btn"), "question_circle", click=win.guide), button(t("find.phone"), "arrow_sync", "acc", win.poll))
+        self.many = win.btn(t("sc.many"), "people", click=lambda: win.fleet())
+        add(self.head, self.many, button(t("guide.btn"), "question_circle", click=win.guide), button(t("find.phone"), "arrow_sync", "acc", win.poll))
         inner, v = box(m=(0, 0, 8, 0), gap=12)
         self.list, self.list_lay = box(gap=6)
         v.addWidget(self.list)
@@ -62,6 +63,7 @@ class DevicesPage(Page):
         win = self.win
         while self.list_lay.count():
             self.list_lay.takeAt(0).widget().deleteLater()
+        self.many.setVisible(sum(x[1] == "device" for x in win.devs) > 1)
         self.rows = {}
         for x in win.devs:
             s, st, _ = x
