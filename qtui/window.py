@@ -16,10 +16,16 @@ from i18n import t
 from qtui import config, theme
 from qtui.apps import AppsPage
 from qtui.devices import DevicesPage
+from qtui.diag import DiagPage
+from qtui.files import FilesPage
+from qtui.journal import JournalPage
+from qtui.mirror import MirrorPage
 from qtui.overview import OverviewPage
 from qtui.pages import SoonPage
 from qtui.phone import PhoneMixin
 from qtui.settings import SettingsPage
+from qtui.toolspage import ToolsPage
+from qtui.updates import UpdatesMixin
 from qtui.widgets import NO_SAFE, Dialog, NavItem, SidePanel, add, bar, box, button, icon, label, line
 
 POLL = 2000  # ms between background "adb devices" checks; 0 = off
@@ -27,7 +33,8 @@ NARROW = 1000  # px: below this the navigation shows icons only
 NAV = [("overview", "home"), ("devices", "phone"), ("apps", "apps"), ("files", "folder"), ("mirror", "desktop"),
        ("transfer", "phone_arrow_right"), ("tools", "wrench"), ("diag", "heart_pulse"), ("journal", "document_text"),
        ("settings", "settings")]
-PAGES = {"overview": OverviewPage, "devices": DevicesPage, "apps": AppsPage, "settings": SettingsPage}  # the others: SoonPage for now
+PAGES = {"overview": OverviewPage, "devices": DevicesPage, "apps": AppsPage, "files": FilesPage, "mirror": MirrorPage, "tools": ToolsPage,
+         "diag": DiagPage, "journal": JournalPage, "settings": SettingsPage}  # "transfer" comes in stage 7
 
 
 class TitleBar(QWidget):
@@ -47,11 +54,12 @@ class TitleBar(QWidget):
             w.showNormal() if w.isMaximized() else w.showMaximized()
 
 
-class Window(PhoneMixin, QWidget):
+class Window(PhoneMixin, UpdatesMixin, QWidget):
     done = Signal(object, object)  # (callback, result) from a worker thread to the window's thread
 
     def __init__(self):
         super().__init__()
+        self.used = config.used()
         self.cfg = config.load()
         self.known = []
         self.devs, self.serial, self.polling, self.page, self.overlay, self.dead = [], None, False, "overview", None, False
@@ -123,6 +131,11 @@ class Window(PhoneMixin, QWidget):
             self.cfg[key] = value
             config.save(self.cfg)
             self.apply_soon()
+
+    def put(self, key, value):
+        """A setting that changes nothing on the screen: only stored."""
+        self.cfg[key] = value
+        config.save(self.cfg)
 
     def build(self):
         for key, p in self.pages.items():
@@ -342,6 +355,7 @@ class Window(PhoneMixin, QWidget):
     def task(self, work, done=None, busy=""):
         """Work the user waits for: action buttons are off and the status line shows busy. done(result) only after success."""
         self.busy += 1
+        busy = busy.rstrip("…")
         if busy:
             core.log(t("busy", what=busy))
             self.hint = t("busy", what=busy)

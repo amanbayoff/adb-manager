@@ -38,6 +38,12 @@ def button(text, ic=None, name="", click=None):
     return b
 
 
+def relabel(b, text, ic):
+    """New text and icon of a button that changes its meaning (start / stop)."""
+    b.setText("  " + text)
+    b.setIcon(QIcon(pix(ic, "onacc" if b.objectName() == "acc" else "fg", 16)))
+
+
 def box(kind=QVBoxLayout, name="clear", m=(0, 0, 0, 0), gap=0):
     f = QFrame()
     f.setObjectName(name)
@@ -209,7 +215,7 @@ class TabItem(QAbstractButton):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(C["acc"]))
             p.drawRoundedRect(QRectF(self.width() / 2 - 9, self.height() - 3, 18, 3), 1.5, 1.5)
-        p.setPen(QColor(C["fg"]))
+        p.setPen(QColor(C["fg" if self.isEnabled() else "stroke"]))
         p.drawText(self.rect().adjusted(0, 0, 0, -4), Qt.AlignmentFlag.AlignCenter, self.text())
 
 
@@ -561,13 +567,13 @@ class SidePanel(Overlay):
 
 class PickPanel(SidePanel):
     """Side panel with a list to tick and one action: self.table, self.fill(rows, marks), go(ids)."""
-    def __init__(self, win, title, text, cols, go_text, go, empty, width=640, closed=None):
+    def __init__(self, win, title, text, cols, go_text, go, empty, width=640, closed=None, name="danger"):
         super().__init__(win, title, width, closed)
         self.empty, self.loaded = empty, False
         self.help = label(text, "dim", wrap=True)
         self.table = Table(cols, checks=True, change=self.count)
         self.note = label("", "dim", wrap=True)
-        self.go = win.btn(go_text, name="danger", click=lambda: go(self.table.ids()))
+        self.go = win.btn(go_text, name=name, click=lambda: go(self.table.ids()))
         self.foot, self.foot_lay = box(QHBoxLayout, gap=8)
         add(self.foot_lay, self.note, self.go)
         self.foot_lay.setStretch(0, 1)

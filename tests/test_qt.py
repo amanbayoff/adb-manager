@@ -550,7 +550,7 @@ def test_uninstall_normal_and_system(apps, adb, monkeypatch):
     p.do("uninstall")
     assert i18n.t("undo.full") in w.dialog.text and i18n.t("undo.uninstall") in w.dialog.text and "gone" not in w.dialog.text
     press(w, 0)
-    assert not any("uninstall" in c for c in adb.calls) and not copied
+    assert not any("pm uninstall" in c for c in adb.calls) and not copied
     p.do("uninstall")
     press(w)
     idle(w)
@@ -689,3 +689,381 @@ def test_late_answer_of_another_phone_is_dropped(make, monkeypatch):
     go.set()
     idle(w)
     assert shown_apps(p) == ["on.192"]
+
+
+# --- files, tools, journal, diagnostics, settings ---
+DIRS = {"/sdcard": [dict(name="DCIM", dir=True, size=0, date=""), dict(name="a.txt", dir=False, size=5, date=""),
+                    dict(name="b.txt", dir=False, size=7, date="")],
+        "/sdcard/DCIM": [dict(name="x.jpg", dir=False, size=9, date="")]}
+
+
+def ls(s, path):
+    if path not in DIRS:
+        raise RuntimeError("No such file")
+    return DIRS[path]
+
+
+@pytest.fixture
+def page(make, monkeypatch, adb):
+    """page(key) -> (window with phone A, its page), adb calls recorded."""
+    monkeypatch.setattr(core, "ls", ls)
+    monkeypatch.setattr(core, "device_image", lambda s: ("none", None))
+
+    def new(key, **cfg):
+        w = make(**cfg)
+        monkeypatch.setattr(core, "run", adb)
+        w.set_devices([A])
+        w.show_page(key)
+        idle(w)
+        return w, w.pages[key]
+    return new
+
+
+def names(p):
+    return [p.table.id(i) for i in p.table.rows()]
+
+
+def pick(table, *ids):
+    table.clearSelection()
+    for i in table.rows():
+        i.setSelected(table.id(i) in ids)
+
+
+def test_files_walk(page):
+    w, p = page("files")
+    assert names(p) == ["DCIM", "a.txt", "b.txt"]
+    p.table.setFocus()
+    p.table.setCurrentItem(p.table.rows()[0])
+    QTest.keyClick(p.table, Qt.Key.Key_Return)
+    idle(w)
+    assert p.at == "/sdcard/DCIM" and names(p) == ["x.jpg"]
+    p.path.setText("nowhere")
+    QTest.keyClick(p.path, Qt.Key.Key_Return)
+    idle(w)
+    assert p.at == p.path.text() == "/sdcard/DCIM" and "nowhere" in w.status.text()
+    QTest.mouseClick(p.up, Qt.MouseButton.LeftButton)
+    idle(w)
+    p.q.setText("b.")
+    assert names(p) == ["b.txt"]
+    p.q.clear()
+    p.tree.topLevelItem(0).setExpanded(True)
+    assert wait(lambda: p.tree.topLevelItem(0).childCount() == 1, 3000)
+    p.tree.itemClicked.emit(p.tree.topLevelItem(0).child(0), 0)
+    idle(w)
+    assert p.at == "/sdcard/DCIM"
+
+
+def test_files_delete_and_copy(page, monkeypatch, tmp_path):
+    w, p = page("files")
+    done = []
+    monkeypatch.setattr(core, "rm", lambda s, x: done.append(("rm", x)) or (True, ""))
+    monkeypatch.setattr(core, "push", lambda s, x, d: done.append(("push", x, d)) or (True, ""))
+    monkeypatch.setattr(core, "pull", lambda s, x, d: done.append(("pull", x, d)) or (True, ""))
+    assert not p.rm.isEnabled()
+    pick(p.table, "DCIM", "a.txt")
+    assert p.rm.isEnabled()
+    p.delete()
+    assert "DCIM" in w.dialog.text and w.dialog.focusWidget() is w.dialog.buttons[0]
+    press(w, 0)
+    assert not done
+    p.delete()
+    press(w)
+    idle(w)
+    assert done == [("rm", "/sdcard/DCIM"), ("rm", "/sdcard/a.txt")]
+    done.clear()
+    monkeypatch.setattr(w, "open_files", lambda *a: ["/pc/a.txt", "/pc/new.txt"])
+    p.upload()
+    assert "a.txt" in w.dialog.text and "new.txt" not in w.dialog.text  # only what would be overwritten
+    press(w)
+    idle(w)
+    assert done == [("push", "/pc/a.txt", "/sdcard"), ("push", "/pc/new.txt", "/sdcard")]
+    done.clear()
+    monkeypatch.setattr(w, "pick_folder", lambda *a: str(tmp_path))
+    pick(p.table, "b.txt")
+    p.download()
+    idle(w)
+    assert done == [("pull", "/sdcard/b.txt", str(tmp_path))]
+
+
+def test_storage_panel(page, monkeypatch):
+    w, p = page("files")
+    done = []
+    monkeypatch.setattr(core, "rm", lambda s, x: done.append(x) or (True, ""))
+    monkeypatch.setattr(window.tools, "app_sizes", lambda s: [("com.app.one", 3e9)])
+    monkeypatch.setattr(window.tools, "folder_sizes", lambda s: [("/sdcard/DCIM", 2e9)])
+    monkeypatch.setattr(window.tools, "big_files", lambda s: [("/sdcard/v.mp4", 9e8), ("/sdcard/w.mp4", 8e8)])
+    p.storage()
+    idle(w)
+    o = w.overlay
+    assert not o.rm.isVisible() and not o.rm.isEnabled()
+    o.lists["files"].check(["/sdcard/w.mp4"])
+    o.rm.click()
+    press(w)
+    idle(w)
+    assert done == ["/sdcard/w.mp4"] and [o.lists["files"].id(i) for i in o.lists["files"].rows()] == ["/sdcard/v.mp4"]
+
+
+def test_media_copy_stops_when_the_phone_is_gone(page, monkeypatch, tmp_path):
+    w, p = page("files")
+    monkeypatch.setattr(w, "pick_folder", lambda *a: str(tmp_path))
+    monkeypatch.setattr(window.tools, "media_list", lambda s: [(f"/sdcard/DCIM/{i}.jpg", 5) for i in range(9)])
+    tried = []
+    monkeypatch.setattr(window.tools, "media_copy", lambda s, x, d: tried.append(x) or (len(tried) < 3, "device offline"))
+    p.media()
+    idle(w)
+    assert len(tried) == 3 and "2.jpg" in w.dialog.text
+
+
+def test_terminal(page, monkeypatch, adb, tmp_path):
+    w, p = page("tools")
+    p.open("terminal")
+    c = p.console
+    adb.answer.append(("getprop x", (True, "hello")))
+
+    def run(cmd):
+        c.cmd.setText(cmd)
+        QTest.keyClick(c.cmd, Qt.Key.Key_Return)
+        if not w.dialog:
+            idle(w)
+    run("getprop x")
+    assert c.out.toPlainText().endswith("$ getprop x\nhello")
+    run("rm -rf /sdcard/x")
+    press(w, 0)
+    assert not any("rm -rf" in x for x in adb.calls)
+    run("rm -rf /sdcard/x")
+    press(w)
+    idle(w)
+    assert "-s A shell rm -rf /sdcard/x" in adb.calls
+    run("adb pair 1.2.3.4:5 987654")
+    assert any("pair" in x and "987654" in x for x in adb.calls) and not any("987654" in x for x in w.loglines)
+    c.add_quick()
+    assert saved(tmp_path)["quick"][-1] == "adb pair 1.2.3.4:5 987654"
+    c.find_q.setText("HELLO")
+    c.find()
+    assert c.out.textCursor().selectedText() == "hello"
+    c.copy()
+    assert QApplication.clipboard().text() == "hello"
+
+
+def test_logcat(page, monkeypatch):
+    import subprocess
+    code = "import time\nfor i in range(3): print('line', i, flush=True)\ntime.sleep(30)"
+    procs = []
+    monkeypatch.setattr(core, "logcat", lambda s, a="": procs.append(subprocess.Popen(
+        [sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)) or procs[-1])
+    w, _ = page("journal")
+    w.pages["journal"].logcat()
+    c = w.pages["tools"].console
+    assert w.page == "tools" and wait(lambda: "line 2" in c.out.toPlainText(), 5000)
+    assert i18n.t("stop") in c.go.text()
+    w.set("theme", "dark")  # a rebuild stops the stream and keeps the text
+    assert wait(lambda: w.pages.get("tools") and w.pages["tools"].console is not c, 3000)
+    assert procs[0].wait(5) is not None and "line 2" in w.pages["tools"].console.out.toPlainText()
+    c = w.pages["tools"].console
+    assert c.modes.current == "logcat" and i18n.t("start") in c.go.text()
+    c.run_cmd()
+    w.close()
+    assert procs[1].wait(5) is not None
+
+
+def test_factory_reset_lock(page, monkeypatch):
+    w, p = page("tools")
+    found, opened = [["a@b.c"]], []
+    monkeypatch.setattr(core, "google_accounts", lambda s: found[-1])
+    monkeypatch.setattr(core, "open_reset", lambda s: opened.append(s) or (True, "reset"))
+    from common import RESET_WORD
+    p.factory_reset()
+    idle(w)
+    o = p.reset
+    o.word.setText(RESET_WORD)
+    assert "a@b.c" in o.state.text() and not o.go.isEnabled()
+    for answer, on in ((None, False), ([], True)):
+        found.append(answer)
+        next(b for b in o.findChildren(type(o.go)) if i18n.t("frp.recheck") in b.text()).click()
+        assert not o.go.isEnabled()
+        idle(w)
+        assert o.go.isEnabled() is on
+    o.word.setText("x")
+    assert not o.go.isEnabled()
+    o.word.setText(RESET_WORD.lower())
+    o.go.click()
+    idle(w)
+    assert opened == ["A"] and i18n.t("freset.where") in w.dialog.text
+
+
+def test_recording(page, monkeypatch):
+    class Proc:
+        def kill(self):
+            pass
+    w, p = page("tools")
+    ended = []
+    monkeypatch.setattr(core, "record_start", lambda s: Proc())
+    monkeypatch.setattr(core, "record_stop", lambda s, proc, dest: ended.append((s, dest)) or (True, ""))
+    monkeypatch.setattr(w, "save_file", lambda *a: "")
+    p.record()
+    assert w.rec and i18n.t("rec.stop") in p.rec.text()
+    p.record()  # cancelled in the save dialog: the video on the phone is still removed
+    idle(w)
+    assert ended == [("A", None)] and not w.rec and i18n.t("rec.start") in p.rec.text()
+
+
+def test_dns_and_text(page, monkeypatch, adb):
+    w, p = page("tools")
+    p.dns("dns.adguard.com")
+    idle(w)
+    assert any("private_dns_specifier" in c for c in adb.calls) and "dns.adguard.com" in w.dialog.text
+    press(w)
+    p.text.setText("https://example.com/a?b=1&c=2")
+    p.send_text()
+    idle(w)
+    assert any("android.intent.action.VIEW" in c for c in adb.calls) and p.text.text() == ""
+
+
+def test_history_undo(page, monkeypatch):
+    w, p = page("journal")
+    window.tools.history_add("A", "disable", "com.app.one")
+    window.tools.history_add("B", "disable", "com.app.two")
+    undone = []
+    monkeypatch.setattr(window.tools, "undo", lambda s, e: undone.append(e["pkg"]) or (True, ""))
+    p.history()
+    o = w.overlay
+    assert [o.table.id(i) for i in o.table.rows()] == [1, 0]
+    o.table.check([1])
+    o.go.click()
+    assert w.dialog.text == i18n.t("hist.cannot")  # another phone's entry
+    press(w)
+    o.table.check([0, 1])
+    o.go.click()
+    press(w)
+    idle(w)
+    assert undone == ["com.app.one"] and [e["pkg"] for e in window.tools.history()] == ["com.app.two"]
+
+
+def test_diagnostics_page(page, monkeypatch, tmp_path):
+    w, p = page("diag")
+    monkeypatch.setattr(window.tools, "sample", lambda s: dict(cpu=(100, 50), mem=(4e9, 8e9), level=82, temp=31.5))
+    monkeypatch.setattr(window.tools, "speed_get", lambda s: dict(anim="1.0", density=420, physical=420))
+    monkeypatch.setattr(window.tools, "report", lambda s: "all fine")
+    p.check(lambda s: [("chk.root", "none", "ok"), ("chk.patch", "old", "warn")], "chk.run")
+    idle(w)
+    assert [i.text(1) for i in p.table.rows()] == ["none", "old"]
+    p.tabs.pick("monitor")
+    p.toggle()
+    assert wait(lambda: p.live["bat"][0].text() == "82 %", 3000) and p.live["mem"][1].value() == 50
+    p.tabs.pick("speed")
+    assert not p.on
+    idle(w)
+    assert p.density.text() == "420"
+    p.density.setText("9000")
+    p.set_density()
+    idle(w)
+    assert w.dialog.text and i18n.t("speed.range") in w.dialog.text
+    press(w)
+    monkeypatch.setattr(w, "save_file", lambda *a: str(tmp_path / "r.txt"))
+    p.run_report()
+    idle(w)
+    w.overlay.findChildren(type(p.report))[-1].click()
+    assert (tmp_path / "r.txt").read_text() == "all fine"
+
+
+def test_mirror_page(page, monkeypatch, tmp_path):
+    monkeypatch.setattr(core, "find_tool", lambda n, base=None: None)
+    w, p = page("mirror")
+    assert not p.go.isEnabled() and t_in(w, "mirror.missing")
+    monkeypatch.setattr(core, "find_tool", lambda n, base=None: "/x/" + n)
+    p.shown()
+    monkeypatch.setattr(core, "scrcpy", lambda s, cfg: "broken" if cfg["scrcpy_off"] else None)
+    p.start()
+    idle(w)
+    assert w.dialog is None
+    from qtui.widgets import Switch
+    QTest.mouseClick(p.findChildren(Switch)[0], Qt.MouseButton.LeftButton)
+    assert saved(tmp_path)["scrcpy_off"] is True
+    p.start()
+    idle(w)
+    assert w.dialog.text == "broken"
+
+
+def test_settings_switches_reset_and_cache(make, monkeypatch, tmp_path):
+    w = make(theme="dark", lang="uz", history=["1.2.3.4"], quiet=False)
+    w.show_page("settings")
+    p = w.pages["settings"]
+    w.show_page("settings")
+    QTest.mouseClick(p.switches["quiet"], Qt.MouseButton.LeftButton)
+    assert saved(tmp_path)["quiet"] is True and w.pages["settings"] is p  # no rebuild for a plain switch
+    p.clear_history()
+    assert saved(tmp_path)["history"] == []
+    p.reset()
+    press(w, 0)
+    assert w.cfg["quiet"]
+    p.reset()
+    press(w)
+    assert wait(lambda: w.pages["settings"] is not p, 2000)
+    c = saved(tmp_path)
+    assert not c["quiet"] and c["theme"] == DEFAULTS["theme"] and c["lang"] == "uz"
+    p = w.pages["settings"]
+    monkeypatch.setattr(core, "clear_own_cache", lambda: 5_000_000)
+    p.clear_own()
+    press(w)
+    idle(w)
+    assert "5" in w.dialog.text
+
+
+def test_updates(make, monkeypatch):
+    from qtui import updates
+    answers = ["latest", ("9.0.0", "https://github.com/x/adb-manager.exe")]
+    monkeypatch.setattr(core, "check_update", lambda: answers.pop(0))
+    w = make()
+    w.check_update()
+    idle(w)
+    assert core.VERSION in w.dialog.text
+    press(w)
+    w.check_update()
+    idle(w)
+    assert "9.0.0" in w.dialog.text
+    monkeypatch.setattr(updates, "frozen", lambda: True)
+    started, closed = [], []
+    monkeypatch.setattr(updates.updater, "update", lambda url, exe, cache, step: step(1, 2) or (1e6, 5e6))
+    monkeypatch.setattr(updates.subprocess, "Popen", lambda cmd, **k: started.append(k["env"]["PYINSTALLER_RESET_ENVIRONMENT"]))
+    monkeypatch.setattr(w, "close", lambda: closed.append(1))
+    press(w)
+    idle(w)
+    assert started == ["1"] and closed == [1]
+
+    def broken(*a):
+        raise OSError("cut")
+    monkeypatch.setattr(updates.updater, "update", broken)
+    w.offer_update(("9.0.0", "https://github.com/x/adb-manager.exe"))
+    press(w)
+    idle(w)
+    assert len(started) == 1 and "cut" in w.status.text()
+    monkeypatch.undo()
+
+
+def test_first_start_and_whats_new(make, monkeypatch, tmp_path):
+    from qtui import updates
+    monkeypatch.setattr(core, "check_update", lambda: "offline")
+    monkeypatch.setitem(updates.updater.WHATS_NEW, core.VERSION, {"ru": "news", "uz": "yangi"})
+    w = make()
+    w.startup()
+    assert w.dialog is None and saved(tmp_path)["seen_version"] == core.VERSION  # a new user is not told what changed
+    w = make(seen_version="1.0.0")
+    w.startup()
+    assert w.dialog.text == "news"
+    w = make(seen_version=core.VERSION, auto_update=False)
+    w.startup()
+    assert w.dialog is None
+
+
+def test_dropped_files(make, monkeypatch, tmp_path):
+    w, got = make(), []
+    w.set_devices([A])
+    monkeypatch.setattr(w, "install_paths", lambda s, g: got.append(g))
+    w.dropped([str(tmp_path / "photo.jpg")])
+    assert w.dialog.text == i18n.t("drop.bad")
+    press(w)
+    apk = tmp_path / "a.APK"
+    apk.write_bytes(b"x")
+    w.dropped([str(apk), str(tmp_path)])
+    press(w)
+    assert got == [[[str(apk)]]]

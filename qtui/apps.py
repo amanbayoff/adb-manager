@@ -1,7 +1,7 @@
 """Apps page: the list of apps, details of one, actions on the ticked ones."""
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QHBoxLayout, QListView, QStackedWidget, QStyle, QStyledItemDelegate, QVBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QListView, QStackedWidget, QStyle, QStyledItemDelegate
 
 import adbcore as core
 import tools

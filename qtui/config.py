@@ -11,6 +11,14 @@ def path():
     return os.path.join(core.data_dir(), "settings.json")
 
 
+def used():
+    """The program ran here before (1.0.x wrote no settings but always logged). Ask before the first log line."""
+    try:
+        return os.path.isfile(path()) or os.path.getsize(os.path.join(core.data_dir(), "adb-manager.log")) > 0
+    except OSError:
+        return False
+
+
 def load():
     try:
         with open(path(), encoding="utf-8") as f:

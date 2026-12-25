@@ -61,7 +61,7 @@ class OverviewPage(Page):
         table, g = box(QGridLayout, gap=9)
         g.addWidget(label(t("ov.info"), "b"), 0, 0, 1, 2)
         self.rows = {}
-        for r, key in enumerate(("model", "serial", "android", "rom", "cpu", "conn"), 1):
+        for r, key in enumerate(("model", "maker", "serial", "android", "rom", "cpu", "abi", "conn"), 1):
             self.rows[key] = label("—", wrap=True)
             self.rows[key].setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             g.addWidget(label(t("prop." + key), "dim"), r, 0, Qt.AlignmentFlag.AlignTop)
@@ -115,6 +115,7 @@ class OverviewPage(Page):
 
     def terminal(self):
         self.win.show_page("tools")
+        self.win.pages["tools"].open("terminal")
 
     def reload(self):
         self.win.poll()

@@ -141,6 +141,26 @@ T = {
                      "Ilovaning ichki keshini root'siz tozalab bo'lmaydi. Hamma ilovalarda birdaniga joy bo'shatish: "
                      "«Umumiy ko'rinish» → «Keshni tozalash»."),
 
+    "pw.help": ("Экран, перезагрузка, выключение", "Ekran, qayta yuklash, o'chirish"),
+    "rec.help": ("Не дольше 3 минут", "3 daqiqagacha"),
+    "files.up": ("На уровень выше", "Bir daraja yuqoriga"),
+    "files.path": ("Папка на телефоне", "Telefondagi papka"),
+    "files.find": ("Найти в папке", "Papkadan qidirish"),
+    "files.over": ("Заменить", "Almashtirish"),
+    "stor.wait": ("Телефон считает размеры, это может занять несколько минут…",
+                  "Telefon hajmlarni hisoblayapti, bir necha daqiqa ketishi mumkin…"),
+    "console.hint": ("Команда", "Buyruq"),
+    "quick.add": ("Сохранить команду из поля", "Maydondagi buyruqni saqlash"),
+    "quick.del": ("Убрать выбранную команду", "Tanlangan buyruqni olib tashlash"),
+    "hist.do": ("Отменить действия", "Amallarni qaytarish"),
+    "hist.empty": ("Пока ничего нет.", "Hozircha hech narsa yo'q."),
+    "upd.do": ("Обновить", "Yangilash"),
+    "open": ("Открыть", "Ochish"),
+    "set.work": ("Работа с телефоном", "Telefon bilan ishlash"),
+    "set.adb.src": ("Какой adb использовать", "Qaysi adb ishlatilsin"),
+    "set.wifi": ("Адреса Wi‑Fi", "Wi‑Fi manzillari"),
+    "set.reset": ("Настройки по умолчанию", "Boshlang'ich sozlamalar"),
+
     # devices and Wi-Fi
     "col.device": ("Устройство", "Qurilma"),
     "col.serial": ("Серийный номер / адрес", "Seriya raqami / manzil"),
