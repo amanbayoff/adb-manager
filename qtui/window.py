@@ -186,7 +186,7 @@ class Window(QWidget):
         narrow = self.width() < NARROW
         if narrow != self.narrow:
             self.narrow = narrow
-            self.nav_box.setFixedWidth(56 if narrow else 232)
+            self.nav_box.setFixedWidth(56 if narrow else 248)
             for w in (self.pick_text, self.pick_arrow):
                 w.setVisible(not narrow)
             for n in self.nav.values():
@@ -303,11 +303,11 @@ class Window(QWidget):
         d = self.device()
         name = d and (d[2] or d[0]) or t("state.none").capitalize()
         state = self.state_text(d[1]) + " · " + core.conn_type(d[0]) if d else self.dev_error or t("guide.btn")
-        self.pick_name.setText(self.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, 140))
-        self.pick_state.setText(self.fontMetrics().elidedText(("● " if d else "") + state, Qt.TextElideMode.ElideRight, 150))
+        self.pick.setToolTip(f"{name}\n{state}")
         self.pick_state.setObjectName("ok" if d and d[1] == "device" else "warn" if d else "err" if self.dev_error else "dim")
         self.pick_state.style().polish(self.pick_state)
-        self.pick.setToolTip(f"{name}\n{state}")
+        for w, text in ((self.pick_name, name), (self.pick_state, ("● " if d else "") + state)):  # 155: the room between the two icons
+            w.setText(w.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, 155))
         for p in self.pages.values():
             p.device_changed(d)
 

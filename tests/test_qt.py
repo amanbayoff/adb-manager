@@ -120,7 +120,7 @@ def test_broken_settings_fall_back(make, tmp_path):
 def test_phone_choice(make):
     w = make()
     w.set_devices([])
-    assert w.serial is None and t_in(w, "guide.btn")
+    assert w.serial is None and i18n.t("guide.btn") in w.pick.toolTip()
     w.set_devices([("X", "unauthorized", ""), A])
     assert w.serial == "A"  # the ready one, not the first
     w.set_devices([A, B])
@@ -133,7 +133,7 @@ def test_phone_choice(make):
     w.set_devices([A])  # the chosen phone is gone
     assert w.serial == "A"
     w.set_devices([], "adb broke")
-    assert "adb broke" in texts(w)
+    assert "adb broke" in w.pick.toolTip()
 
 
 def test_poll_runs_in_a_thread_and_survives_errors(make, qapp, monkeypatch):
@@ -188,7 +188,7 @@ def test_panel_one_at_a_time(make, qapp):
 
 def test_narrow_window_shows_icons_only(make, qapp):
     w = make()
-    assert w.nav_box.width() == 232
+    assert w.nav_box.width() == 248
     w.resize(800, 560)
     qapp.processEvents()
     assert w.nav_box.width() == 56 and not w.pick_text.isVisible()
