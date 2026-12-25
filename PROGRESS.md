@@ -46,12 +46,18 @@ Versiya 2.0.0 RELIZ QILINDI (2026-12-25, teg `v2.0.0`): CI yashil, fayllar yukla
 
 ## 2.1.0 rejasi
 1. [x] **Komponentlar:** «Настройки → Компоненты» (`components.py`, `qtui/parts.py`): scrcpy, adb, UAD ro'yxati; tanlab yangilash, summa tekshiruvi, eskisiga qaytish, haftalik tekshiruv va belgi. scrcpy'ning yangi katta versiyasi (`SCRCPY_TESTED`dan katta) oldindan belgilanmaydi.
-2. [ ] **Raqobatchilar va foydalanuvchi fikrlari:** QtScrcpy, Escrcpy, ADB AppControl, UAD-ng, AirDroid, Phone Link; jadval (shikoyat, bizda bormi, yechim, muhimligi).
+2. [x] **Raqobatchilar va foydalanuvchi fikrlari** (4PDA, GitHub Issues, qidiruv parchalari; Reddit chiqmadi, Trustpilot va sayt sahifalarining o'zi ochilmadi). Topilgan, bizda ham bor:
+   - A. Android 17: `pm uninstall --user 0` tizim ilovalarida rad etiladi ("Only root can delete system app"): `disable-user`ga o'tish. HyperOS 4'da u ham ishlamasligi mumkin (bitta manba).
+   - B. Translyatsiyada kirillcha yozilmaydi: scrcpy `--keyboard=uhid` sozlamasi + raqamli yordam.
+   - C. Xiaomi: «Отладка по USB (настройки безопасности)» yoqilmasa sichqoncha/klaviatura ishlamaydi: tushuntirish yo'q.
+   - D. Wi-Fi port har safar o'zgaradi: mDNS orqali o'zi topib ulash.
+   - E. Ilova uchun ish stoli yorlig'i (o'z ikonkasi bilan).
+   - F. Telefonni mikrofon/kamera qilish.
 3. [ ] **Tuzatish:** foydalanuvchi tanlaganlari, har biri test bilan.
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: raqobatchilar tahlili. Holat: 2/3. Keyingi: foydalanuvchi A–F dan tanlaydi, 3-bosqich.
 - Qilindi: komponentlarni yangilash oynasi, 306 test o'tdi. Holat: 1/3. Keyingi: 2-bosqich — raqobatchilar tahlili.
 - Qilindi: 2.0.0 reliz chiqdi, fayllar va yangilanish yuklanishi tekshirildi. Holat: 9/9. Keyingi: haqiqiy telefonda sinash.
 - Qilindi: 2.0.0 to'liq sinaldi: Windows CI 284 test, 1.10.0 dan yangilanish va o'rnatgich, Android 10 va 14 emulyatorlarida 16/16. Tekshirilmagan: haqiqiy telefon. Holat: 9/9, reliz tegi qoldi: sessiya teg qo'ya olmaydi (403), foydalanuvchi `v2.0.0` relizini GitHub'da shu branch'dan yaratadi. Keyingi: reliz fayllari va yangilanish yuklanishini tekshirish (manifest, SHA-256), so'ralsa `main`ga qo'shish.
 - Qilindi: 6–8-bosqichlar (zaxira, telefon ko'chirish, ssenariylar, grafiklar) va 2.0.0 ga o'tish; 285 test o'tdi. Holat: 8/9. Windows CI: 284 test, 1.10.0 dan yangilanish (yangilovchi va o'rnatgich) ishladi, oyna surati ko'rildi (sarlavha tuzatildi). Emulyator: Android 10 — 16/16. Keyingi: Android 14 natijasi, reliz.
-- Qilindi: «Лишние приложения»da kattaroq ikonka va qatorlar; ilovani alohida oynada ochish. Holat: 5/9. Keyingi: 6-bosqich — kontakt, SMS, qo'ng'iroqlar zaxirasi.
