@@ -88,7 +88,8 @@ def app_lists():
 def debloat_scan_and_undo():
     icons = debloat.with_icon(A)
     assert "com.android.settings" in icons and len(icons) > 5, icons
-    assert debloat.update()
+    core.on_log = print
+    assert any(debloat.update() or time.sleep(15) for _ in range(4))  # the runner's network fails now and then
     found = debloat.scan(A)
     safe = [a["pkg"] for a in found if a["risk"] == "safe"]
     assert found and not set(safe) & icons
@@ -119,11 +120,17 @@ def app_window():
         err, proc = core.scrcpy_app(A, apk, "Settings", {"app_view": view}, sound=False, wait=12)
         assert not err and proc, err
         try:
-            time.sleep(5)
-            shown = sh("dumpsys activity activities | grep -A40 'Display #' | grep -E 'Display #|settings'")
+            t0 = time.time()
+            while True:
+                time.sleep(3)
+                shown = sh("dumpsys activity activities | grep -A40 'Display #' | grep -E 'Display #|settings'")
+                other = shown.split("Display #0", 1)[0] if shown.startswith("Display #") and not shown.startswith("Display #0") else shown
+                if "com.android.settings" in other or time.time() - t0 > 40:
+                    break
+            print(f"{view}: {time.time() - t0:.0f}s")
             subprocess.run(["import", "-window", "root", os.path.join(OUT, f"app-{view}.png")], timeout=30)
-            other = shown.split("Display #0", 1)[0] if shown.startswith("Display #") and not shown.startswith("Display #0") else shown
-            assert "com.android.settings" in other, shown
+            assert "com.android.settings" in other, shown + sh("logcat -d -t 400 | grep -iE 'scrcpy|ActivityTaskManager|am_crash|settings' | tail -n 25; "
+                                                              "dumpsys activity activities | grep -E 'Display #|ActivityRecord' | head -n 30")
         finally:
             proc.kill()
             proc.wait()
@@ -269,7 +276,7 @@ def main():
             print(f"PASS {fn.__name__} {time.time() - t0:.0f}s {'' if r is None else str(r)[:400]}", flush=True)
         except Exception:
             bad.append(fn.__name__)
-            print(f"FAIL {fn.__name__}\n{traceback.format_exc()[-1800:]}", flush=True)
+            print(f"FAIL {fn.__name__}\n{traceback.format_exc()[-6000:]}", flush=True)
     print("RESULT", len(CHECKS) - len(bad), "ok,", "failed: " + ", ".join(bad) if bad else "all fine")
     sys.exit(bool(bad))
 
