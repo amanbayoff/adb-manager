@@ -5,7 +5,6 @@
 //   remove [--camera] [--mic]          remove the same way
 //   probe N FILE, listen MS, devices   tests only: read the camera or the microphone as another program would
 #include "common.h"
-#include <winsock2.h>
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mferror.h>
@@ -22,8 +21,6 @@
 #include <sddl.h>
 #include <shellapi.h>
 #include <shlobj.h>
-#include <fcntl.h>
-#include <io.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -78,7 +75,7 @@ static bool write_all(HANDLE h, const void *data, size_t n) {
     return true;
 }
 static void send(BYTE type, const void *data, size_t n, UINT16 a = 0, UINT64 b = 0) {
-    Head h = {type, 0, htons(a), htonl((u_long)n), _byteswap_uint64(b)};
+    Head h = {type, 0, _byteswap_ushort(a), _byteswap_ulong((UINT32)n), _byteswap_uint64(b)};
     std::lock_guard<std::mutex> g(g_out);
     if (!write_all(g_stdout, &h, sizeof h) || !write_all(g_stdout, data, n)) ExitProcess(0);  // the program is gone
 }
@@ -563,11 +560,11 @@ static int run(bool camera) {
     Head h;
     ULONGLONG said = 0;
     while (read_all(&h, sizeof h)) {
-        size_t n = ntohl(h.size);
+        size_t n = _byteswap_ulong(h.size);
         if (n > 16u << 20) break;
         b.resize(n);
         if (n && !read_all(b.data(), n)) break;
-        int turn = ntohs(h.turn);
+        int turn = _byteswap_ushort(h.turn);
         if (h.type == P_VIDEO_START && n >= 4) {
             HRESULT hr = dec.open(b[0] << 8 | b[1], b[2] << 8 | b[3]);
             if (FAILED(hr)) {
