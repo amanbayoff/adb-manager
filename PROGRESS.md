@@ -16,10 +16,10 @@ Versiya 1.10.0 RELIZ QILINDI (2026-12-24): CI yashil (362 test), reliz fayllari 
    - Tekshirilmagan: `cmd package query-activities` javobi haqiqiy telefonda (o'qilmasa, hech narsa «xavfsiz» deyilmaydi, faqat reklama/statistika ro'yxati).
 5. [x] **Ilovani alohida oynada ochish:** `qtui/appwin.py`, `core.scrcpy_app` (scrcpy `--new-display --start-app --flex-display`; scrcpy 3+ va Android 10+ kerak). Kirish: Обзор'dagi tugma, Приложения (tugma va menyu), Трансляция. Ko'rinish: telefondagidek / keng. Ikkinchi oyna ovozsiz (ovoz ikki marta chiqmasin).
    - Tekshirilmagan: haqiqiy telefonda ochilishi (qulf, bank ilovalari, vendor cheklovlari).
-6. [ ] **Kontakt, SMS, qo'ng'iroqlar zaxirasi** (SMS: avval faqat kompyuterga saqlash).
-7. [ ] **Telefon ko'chirish ustasi** (sinash uchun 2 ta telefon kerak).
-8. [ ] **Bir nechta telefon, ssenariylar, jonli grafiklar** (CPU, RAM, FPS, harorat).
-9. [ ] **Yakun:** Tkinter kodi almashtiriladi, testlar, Windows build, 1.10.0 dan yangilanish sinovi, hisobot, reliz ruxsati. Relizdan oldin foydalanuvchiga sinov varianti beriladi: u sinaydi, kamchiliklar tuzatiladi, faqat uning ruxsatidan keyin reliz.
+6. [x] **Kontakt, SMS, qo'ng'iroqlar zaxirasi:** `phonedata.py` (`content query`, root'siz), kompyuterga: contacts.vcf, sms.xml, calls.xml, messages.html. Kontaktlar .vcf orqali qaytadi; SMS/qo'ng'iroq faqat saqlanadi; MMS/RCS/rasm yo'q.
+7. [x] **Telefon ko'chirish:** `transfer.py` + `qtui/transfer.py`: ilovalar (APK), rasm/video, hujjat, musiqa, kontakt. Ustiga yozmaydi, qayta bosilsa davom etadi, hajm yangi telefonda tekshiriladi.
+8. [x] **Bir nechta telefon, ssenariylar, jonli grafiklar:** `scenario.py`, `qtui/scenarios.py`, `qtui/chart.py`. FPS: `dumpsys gfxinfo` (ko'p o'yinlarda yo'q).
+9. [ ] **Yakun:** Tkinter kodi olib tashlandi, `build.yml` bitta (branch, main, tag): testlar, exe, o'rnatgich, 1.10.0 dan yangilanish sinovi (`tests/update_check.py`). Emulyator sinovi: `device.yml`. Foydalanuvchi ruxsati: hammasini o'zim sinayman, hammasi ishlasa relizga chiqaraman.
 
 ## 1.10.0 rejasi (bosqichma-bosqich, `[Chiqmagan]`ga yig'ilyapti)
 1. [x] **1-bosqich — ichki:** kod tozalash + "Barcha keshlarni tozalash" kengaytirildi (trim-caches + tashqi kesh + eskiz + log buferi).
@@ -45,8 +45,8 @@ Versiya 1.10.0 RELIZ QILINDI (2026-12-24): CI yashil (362 test), reliz fayllari 
 - [ ] Ruxsatlar, xotira tahlili, rasm zaxirasi, matn yuborish, Диагностика
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
+- Qilindi: 6–8-bosqichlar (zaxira, telefon ko'chirish, ssenariylar, grafiklar) va 2.0.0 ga o'tish; 285 test o'tdi. Holat: 8/9. Keyingi: emulyator va Windows natijalari, reliz.
 - Qilindi: «Лишние приложения»da kattaroq ikonka va qatorlar; ilovani alohida oynada ochish. Holat: 5/9. Keyingi: 6-bosqich — kontakt, SMS, qo'ng'iroqlar zaxirasi.
 - Qilindi: aqlli debloat (izoh, xavf darajasi, «Отметить все безопасные», tarixdan qaytarish). Testlar o'tdi. Holat: 4/9. Keyingi: 5-bosqich — ilovani alohida oynada ochish.
 - Qilindi: eski sahifalarning hammasi yangi oynaga ko'chdi, «Действия с телефоном» menyusi, yangilanish mexanizmi. 53 yangi oyna + til testi, eski to'plam 362 test o'tdi, tasodifiy bosish sinovi xatosiz. Holat: 3/9. Keyingi: 4-bosqich — aqlli debloat.
 - Qilindi: 2.0 asosi (oyna, menyu, telefon tanlash, mavzu, til, yon panel, tasdiq oynasi). Windows CI yashil. Holat: 2/9. Keyingi: 3-bosqich — eski sahifalar + «Действия с телефоном».
-- Qilindi: 2.0 maketi (PySide6, namuna ma'lumot bilan, 8 surat). Dastur kodiga tegilmadi. 362 test o'tdi. Holat: 1/9, tasdiq kutilyapti. Keyingi: 2-bosqich — asos.
