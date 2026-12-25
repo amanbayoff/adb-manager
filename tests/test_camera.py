@@ -170,6 +170,32 @@ def test_stream_comes_back_with_the_last_choice(phone, host):
     s.stop()
 
 
+def test_stop_does_not_wait_for_a_silent_phone(phone, host):
+    """As on Windows, where shutdown() does not wake the read."""
+    class Deaf:
+        def __init__(self, s):
+            self.s = s
+
+        def shutdown(self, how):
+            pass
+
+        def __getattr__(self, name):
+            return getattr(self.s, name)
+    events, link = [], Link(phone)
+    s = camera.Stream(Deaf(link()), link, host, dict(cam="back"), lambda k, v: events.append(k))
+    assert until(lambda: phone.wishes())
+    s.stop()
+    assert until(lambda: events[-1] == "end", 2)
+
+
+def test_silent_phone_is_connected_again(phone, host, monkeypatch):
+    monkeypatch.setattr(camera, "SILENCE", 0.5)
+    events, link = [], Link(phone)
+    s = camera.Stream(link(), link, host, dict(cam="back"), lambda k, v: events.append(k))
+    assert until(lambda: events[:3] == ["live", "retry", "live"])
+    s.stop()
+
+
 def test_stream_gives_up_when_the_phone_is_gone(phone, host, monkeypatch):
     monkeypatch.setattr(camera.Stream, "RETRY", 0)
     events, link = [], Link(phone)

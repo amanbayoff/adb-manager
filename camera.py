@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import re
+import select
 import shutil
 import socket
 import struct
@@ -22,6 +23,7 @@ PORT = 47123  # CamService.PORT
 MAGIC = b"ADBMCAM4"
 HEAD = struct.Struct(">BBHIQ")  # type, flags, degrees, size, microseconds; the same in adbm-cam.exe
 START, VIDEO, AUDIO, STATUS, PING, SETUP, IDLE, NEWS, PREVIEW = 1, 2, 3, 4, 5, 10, 11, 20, 21
+SILENCE = 10  # s: the phone says something at least every 2 s
 MAX_PACKET = 16 << 20
 MIN_SDK = 31  # Android 12
 CABLE_ZIP = "VBCABLE_Driver_Pack46.zip"  # as VB-Audio publishes it, unchanged
@@ -189,7 +191,7 @@ def connect(host, port, code, timeout=6):
         if answer != 1:
             raise CamError("busy" if answer == 2 else "code")
         s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        s.settimeout(10)  # the phone says something at least every 2 s
+        s.settimeout(SILENCE)
         return s
     except CamError:
         s.close()
@@ -340,7 +342,14 @@ class Stream:
         self.on_event("end", why)
 
     def _pump(self):
+        heard = time.monotonic()
         while not self.stopped.is_set():
+            # short waits: on Windows shutdown() of stop() does not wake a read that already waits
+            if not select.select([self.sock], [], [], 0.3)[0]:
+                if time.monotonic() - heard > SILENCE:
+                    raise TimeoutError(t("cam.err.lost"))
+                continue
+            heard = time.monotonic()
             kind, flags, turn, n, pts = HEAD.unpack(read_exact(self.sock, HEAD.size))
             if n > MAX_PACKET:
                 raise ValueError("packet size")
