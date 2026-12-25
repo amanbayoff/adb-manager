@@ -100,7 +100,6 @@ jobs:
             Start-Sleep 12
             if ($p.HasExited) { throw "the window closed by itself: $($p.ExitCode)" }
             python -c "from PIL import ImageGrab; ImageGrab.grab().save('shots/$mode.png')"
-            python -c "import base64,io; from PIL import Image; b=io.BytesIO(); Image.open('shots/$mode.png').convert('RGB').save(b,'JPEG',quality=70); [print('PIC$mode', x) for x in base64.encodebytes(b.getvalue()).decode().split()]"
             Get-Process adb-manager | Stop-Process -Force
             Start-Sleep 1
           }

@@ -45,7 +45,7 @@ Versiya 1.10.0 RELIZ QILINDI (2026-12-24): CI yashil (362 test), reliz fayllari 
 - [ ] Ruxsatlar, xotira tahlili, rasm zaxirasi, matn yuborish, Диагностика
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
-- Qilindi: 6–8-bosqichlar (zaxira, telefon ko'chirish, ssenariylar, grafiklar) va 2.0.0 ga o'tish; 285 test o'tdi. Holat: 8/9. Keyingi: emulyator va Windows natijalari, reliz.
+- Qilindi: 6–8-bosqichlar (zaxira, telefon ko'chirish, ssenariylar, grafiklar) va 2.0.0 ga o'tish; 285 test o'tdi. Holat: 8/9. Windows CI: 284 test, 1.10.0 dan yangilanish (yangilovchi va o'rnatgich) ishladi, oyna surati ko'rildi (sarlavha tuzatildi). Emulyator: Android 10 — 16/16. Keyingi: Android 14 natijasi, reliz.
 - Qilindi: «Лишние приложения»da kattaroq ikonka va qatorlar; ilovani alohida oynada ochish. Holat: 5/9. Keyingi: 6-bosqich — kontakt, SMS, qo'ng'iroqlar zaxirasi.
 - Qilindi: aqlli debloat (izoh, xavf darajasi, «Отметить все безопасные», tarixdan qaytarish). Testlar o'tdi. Holat: 4/9. Keyingi: 5-bosqich — ilovani alohida oynada ochish.
 - Qilindi: eski sahifalarning hammasi yangi oynaga ko'chdi, «Действия с телефоном» menyusi, yangilanish mexanizmi. 53 yangi oyna + til testi, eski to'plam 362 test o'tdi, tasodifiy bosish sinovi xatosiz. Holat: 3/9. Keyingi: 4-bosqich — aqlli debloat.
