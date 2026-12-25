@@ -242,6 +242,8 @@ class Table(QTreeWidget):
     def __init__(self, cols, checks=False, multi=True, change=None):
         super().__init__()
         self.checks, self.marks, self.change = checks, set(), change
+        if checks:
+            cols = [("", 34), *cols]
         self.setRootIsDecorated(False)
         self.setUniformRowHeights(True)
         self.setAllColumnsShowFocus(True)
@@ -262,19 +264,25 @@ class Table(QTreeWidget):
             self.itemSelectionChanged.connect(change)
 
     def put(self, rows):
-        """rows: (id, [texts], color name or None, QPixmap or None)."""
+        """rows: (id, [texts], color name or None, QPixmap or None). Id None: a group title, cannot be picked."""
         sel, top = set(self.ids()), self.verticalScrollBar().value()
         self.blockSignals(True)
         self.clear()
         for id_, texts, *more in rows:
+            texts = [""] * self.checks + list(texts)
             it = QTreeWidgetItem([str(x) for x in texts])
+            if id_ is None:
+                it.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                f = self.font()
+                f.setBold(True)
+                it.setFont(int(self.checks), f)
             it.setData(0, Qt.ItemDataRole.UserRole, id_)
             for i, x in enumerate(texts):
                 it.setToolTip(i, str(x))
                 if more and more[0]:
                     it.setForeground(i, QColor(C[more[0]]))
             if len(more) > 1 and more[1]:
-                it.setIcon(0, QIcon(more[1]))
+                it.setIcon(int(self.checks), QIcon(more[1]))
             self.addTopLevelItem(it)
             if self.checks:
                 self.paint(it)
@@ -293,14 +301,18 @@ class Table(QTreeWidget):
 
     def ids(self):
         """Ids of the checked (or selected) rows, in the shown order."""
-        return [self.id(i) for i in self.rows() if (self.id(i) in self.marks if self.checks else i.isSelected())]
+        return [self.id(i) for i in self.rows() if self.id(i) is not None and (self.id(i) in self.marks if self.checks else i.isSelected())]
 
     def paint(self, it):
+        if self.id(it) is None:
+            return
         on = self.id(it) in self.marks
         it.setIcon(0, QIcon(pix("checkbox_checked" if on else "checkbox_unchecked", "acc" if on else "dim")))
-        it.setData(0, Qt.ItemDataRole.AccessibleTextRole, ("☑ " if on else "☐ ") + it.text(0))
+        it.setData(0, Qt.ItemDataRole.AccessibleTextRole, ("☑ " if on else "☐ ") + it.text(1))
 
     def toggle(self, it):
+        if self.id(it) is None:
+            return
         self.marks ^= {self.id(it)}
         self.paint(it)
         if self.change:
@@ -317,6 +329,28 @@ class Table(QTreeWidget):
         if self.checks and e.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return) and self.currentItem():
             return self.toggle(self.currentItem())
         super().keyPressEvent(e)
+
+
+def letter(name, pkg, size):
+    """Colored tile with the first letter: the icon of an app without one."""
+    from PySide6.QtGui import QGuiApplication
+    r = QGuiApplication.primaryScreen().devicePixelRatio()
+    pm = QPixmap(int(size * r), int(size * r))
+    pm.setDevicePixelRatio(r)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor.fromHsv(sum(pkg.encode()) * 37 % 360, 130, 165))
+    p.drawRoundedRect(QRectF(0, 0, size, size), size * 0.22, size * 0.22)
+    f = p.font()
+    f.setPixelSize(int(size * 0.5))
+    f.setBold(True)
+    p.setFont(f)
+    p.setPen(QColor("#ffffff"))
+    p.drawText(QRectF(0, 0, size, size), Qt.AlignmentFlag.AlignCenter, name[:1].upper())
+    p.end()
+    return pm
 
 
 class Phone(QWidget):
@@ -523,3 +557,33 @@ class SidePanel(Overlay):
     def mousePressEvent(self, e):
         if not self.f.geometry().contains(e.position().toPoint()):
             self.dismiss()
+
+
+class PickPanel(SidePanel):
+    """Side panel with a list to tick and one action: self.table, self.fill(rows, marks), go(ids)."""
+    def __init__(self, win, title, text, cols, go_text, go, empty, width=640, closed=None):
+        super().__init__(win, title, width, closed)
+        self.empty, self.loaded = empty, False
+        self.help = label(text, "dim", wrap=True)
+        self.table = Table(cols, checks=True, change=self.count)
+        self.note = label("", "dim", wrap=True)
+        self.go = win.btn(go_text, name="danger", click=lambda: go(self.table.ids()))
+        self.foot, self.foot_lay = box(QHBoxLayout, gap=8)
+        add(self.foot_lay, self.note, self.go)
+        self.foot_lay.setStretch(0, 1)
+        self.top, self.top_lay = box(gap=8)
+        add(self.body, self.help, self.top)
+        self.body.addWidget(self.table, 1)
+        self.body.addWidget(self.foot)
+        self.win = win
+        self.count()
+
+    def fill(self, rows, marks=()):
+        self.loaded = True
+        self.table.put(rows)
+        self.table.check(marks)
+
+    def count(self):
+        n, total = len(self.table.ids()), sum(self.table.id(i) is not None for i in self.table.rows())
+        self.note.setText(t("wiz.count", n=n, total=total) if total else self.empty if self.loaded else "")
+        self.win.enable(self.go, n > 0)

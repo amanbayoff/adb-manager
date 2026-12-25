@@ -105,10 +105,11 @@ def qss(size):
     QTreeWidget::item:hover {{ background: {card2}; }}
     QTreeWidget::item:selected {{ background: {sel}; color: {fg}; }}
     QHeaderView, QHeaderView::section {{ background: {card}; color: {dim}; border: 0; }}
-    QHeaderView::section {{ border-bottom: 1px solid {border}; padding: 6px 4px; font-size: {small}px; }}
+    QHeaderView::section {{ border-bottom: 1px solid {border}; padding: 6px 4px 6px 11px; font-size: {small}px; }}
     QListView#apps {{ background: transparent; border: 0; }}
     QProgressBar {{ background: {track}; border: 0; border-radius: 2px; }}
     QProgressBar::chunk {{ background: {acc}; border-radius: 2px; }}
+    QPushButton#danger:disabled {{ background: {card2}; border-color: {border}; color: {dim}; }}
     QPushButton#tile {{ text-align: left; padding: 10px 12px; }}
     QMenu::item:default {{ color: {err}; }}
     QMenu::item:disabled {{ color: {dim}; }}

@@ -127,6 +127,20 @@ T = {
     "dev.use": ("Выбрать", "Tanlash"),
     "dev.current": ("Выбран", "Tanlangan"),
 
+    "apps.find": ("Название или пакет", "Nomi yoki paketi"),
+    "apps.count": ("Приложений: {n}", "Ilovalar: {n}"),
+    "apps.empty": ("Здесь пусто", "Bu yer bo'sh"),
+    "apps.tick": ("Выбрать все", "Hammasini tanlash"),
+    "apps.none": ("Снять выбор", "Tanlovni bekor qilish"),
+    "apps.picked": ("Выбрано: {n}", "Tanlandi: {n}"),
+    "apps.ver": ("Версия {v}", "Versiya {v}"),
+    "wait.list": ("Читаю список приложений…", "Ilovalar ro'yxati o'qilmoqda…"),
+    "perm.none": ("Таких разрешений нет.", "Bunday ruxsatlar yo'q."),
+    "acache.note2": ("Внутренний кэш приложения без root очистить нельзя. Чтобы освободить место во всех приложениях сразу: "
+                     "«Обзор» → «Очистить кэш».",
+                     "Ilovaning ichki keshini root'siz tozalab bo'lmaydi. Hamma ilovalarda birdaniga joy bo'shatish: "
+                     "«Umumiy ko'rinish» → «Keshni tozalash»."),
+
     # devices and Wi-Fi
     "col.device": ("Устройство", "Qurilma"),
     "col.serial": ("Серийный номер / адрес", "Seriya raqami / manzil"),

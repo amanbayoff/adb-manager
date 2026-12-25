@@ -14,6 +14,7 @@ import tools
 from common import res
 from i18n import t
 from qtui import config, theme
+from qtui.apps import AppsPage
 from qtui.devices import DevicesPage
 from qtui.overview import OverviewPage
 from qtui.pages import SoonPage
@@ -26,7 +27,7 @@ NARROW = 1000  # px: below this the navigation shows icons only
 NAV = [("overview", "home"), ("devices", "phone"), ("apps", "apps"), ("files", "folder"), ("mirror", "desktop"),
        ("transfer", "phone_arrow_right"), ("tools", "wrench"), ("diag", "heart_pulse"), ("journal", "document_text"),
        ("settings", "settings")]
-PAGES = {"overview": OverviewPage, "devices": DevicesPage, "settings": SettingsPage}  # the others: SoonPage for now
+PAGES = {"overview": OverviewPage, "devices": DevicesPage, "apps": AppsPage, "settings": SettingsPage}  # the others: SoonPage for now
 
 
 class TitleBar(QWidget):
@@ -180,6 +181,10 @@ class Window(PhoneMixin, QWidget):
             hit = next((n for n in names if q and q in n.lower()), None)
             if hit:
                 go(hit)
+            elif q:  # not a page: look for an app
+                self.show_page("apps")
+                self.pages["apps"].search(self.search.text().strip())
+                QTimer.singleShot(0, self.search.clear)
         self.search.returnPressed.connect(enter)
         self.search.setCompleter(comp)
         add(h, logo, 6, label("ADB Manager"), None)
@@ -246,8 +251,8 @@ class Window(PhoneMixin, QWidget):
         self.pages[key].shown()
 
     # --- messages, questions, side panel ---
-    def panel(self, title, width=420, closed=None):
-        """The one side panel; opening another closes the first."""
+    def panel(self, title, *a, closed=None, kind=SidePanel, **k):
+        """The one side panel; opening another closes the first. kind: SidePanel or a class made from it."""
         if self.overlay:
             self.overlay.dismiss()
 
@@ -256,7 +261,7 @@ class Window(PhoneMixin, QWidget):
             if closed:
                 closed()
             self._settle()
-        self.overlay = SidePanel(self, title, width, gone)
+        self.overlay = kind(self, title, *a, closed=gone, **k)
         return self.overlay
 
     def _dialog(self, *a, **k):

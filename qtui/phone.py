@@ -7,6 +7,7 @@ from PySide6.QtGui import QIcon
 
 import adbcore as core
 import tools
+from common import ICON_RETRY
 from i18n import t
 from qtui.theme import pix
 
@@ -29,13 +30,19 @@ class PhoneMixin:
         self.pics = {}  # serial: ("wait" | "ok" | "live" | "none" | "offline" | "error", path)
         self.vers, self.sizes = {}, {}  # serial: {pkg: version}; (serial, pkg): bytes
         self.labels = {}  # serial: ({pkg: label}, {pkg: icon path}) from the helper
+        self.icons_busy, self.icons_ok, self.icons_try, self.icons_told = set(), set(), {}, False
 
     def forget(self, serials):
         """Phones that went away: another state may come back with the same serial."""
         for s in serials:
-            for d in (self.info_of, self.vers, self.pics):
+            for d in (self.info_of, self.pics):
                 d.pop(s, None)
-            self.sizes = {k: v for k, v in self.sizes.items() if k[0] != s}
+            self.forget_apps(s)
+
+    def forget_apps(self, s):
+        """Versions and sizes of a phone's apps are read again."""
+        self.vers.pop(s, None)
+        self.sizes = {k: v for k, v in self.sizes.items() if k[0] != s}
 
     def phone_name(self, d):
         return self.names.get(d[0]) or d[2] or d[0]
@@ -216,8 +223,7 @@ class PhoneMixin:
             return res
 
         def done(res):  # new or updated apps: ask versions and sizes again
-            self.vers.pop(s, None)
-            self.sizes = {k: v for k, v in self.sizes.items() if k[0] != s}
+            self.forget_apps(s)
             fails = [(name, out) for name, ok, out in res if not ok]
             if len(res) == 1:
                 self.report(t("title.apk"), fails)
@@ -230,6 +236,35 @@ class PhoneMixin:
                 self.info(t("title.apk"), t("apk.report", ok=len(res) - len(fails), n=len(res)) + "\n\n" + "\n".join(lines[:30]))
             self.reload_apps()
         self.task(work, done, busy=t("title.apk"))
+
+    def load_icons(self, s, force=False):
+        """App names and icons from the helper, in the background. A phone that gave nothing is asked again
+        (not before ICON_RETRY s pass, unless force): one failed run must not last until restart."""
+        if s in self.icons_busy or not force and (s in self.icons_ok or time.monotonic() - self.icons_try.get(s, -ICON_RETRY) < ICON_RETRY):
+            return
+        dest = os.path.join(core.cache_dir("icons"), re.sub(r"[^\w.-]", "_", s))
+        if not self.labels.get(s):  # last session's names and icons at once; the helper refreshes them
+            self.labels[s] = core.read_index(dest) or ({}, {})
+        self.icons_try[s] = time.monotonic()
+        self.icons_busy.add(s)
+        self.icons_changed()
+
+        def done(r):
+            ok, out, res = (False, str(r), None) if isinstance(r, Exception) else r
+            self.icons_busy.discard(s)
+            if res:
+                self.labels[s] = res
+                self.icons_ok.add(s)
+            self.icons_changed()
+            if not ok and not self.icons_told:  # once per session: the list works without icons
+                self.icons_told = True
+                self.info(t("helper.title"), (t("helper.missing") if out == "missing" else t("fail.short", e=core.short(out)))
+                          + "\n\n" + t("helper.text", p=os.path.dirname(core.helper_apk())))
+        self.run(lambda: core.app_icons(s, dest), done)
+
+    def icons_changed(self):
+        if "apps" in self.pages:
+            self.pages["apps"].icons_changed()
 
     def reload_apps(self):
         """The app list is out of date: the open page reads it now, else when the user comes back to it."""

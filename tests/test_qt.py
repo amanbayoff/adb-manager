@@ -465,3 +465,227 @@ def wait_stop(stop, seen):
         time.sleep(0.01)
     seen.append(stop())
     return False, ""
+
+
+# --- apps ---
+APPS = [("com.android.systemui", True, False, False), ("com.app.one", False, False, False), ("com.app.two", False, False, False),
+        ("com.maker.ads", True, False, False), ("com.maker.off", True, True, False), ("com.maker.gone", True, False, True)]
+
+
+@pytest.fixture
+def apps(make, monkeypatch, adb):
+    """Window on the Apps page; run records adb calls, w.kinds what lists were read."""
+    kinds = []
+    monkeypatch.setattr(core, "packages", lambda s, k: kinds.append((s, k)) or [
+        dict(name=n, system=a, disabled=b, removed=c) for n, a, b, c in APPS])
+    monkeypatch.setattr(core, "versions", lambda s: {"com.app.one": "1.2"})
+    monkeypatch.setattr(core, "apk_size", lambda s, p: 5_000_000)
+    monkeypatch.setattr(core, "app_icons", lambda s, d: (True, "", ({"com.app.one": "First app"}, {})))
+    monkeypatch.setattr(core, "device_image", lambda s: ("none", None))
+    w = make()
+    monkeypatch.setattr(core, "run", adb)
+    w.kinds = kinds
+    w.set_devices([A])
+    w.show_page("apps")
+    idle(w)
+    assert wait(lambda: not w.icons_busy, 3000)
+    return w
+
+
+def shown_apps(p):
+    return [x["name"] for x in p.model.rows]
+
+
+def test_apps_list_search_and_tabs(apps, qapp):
+    w, p = apps, apps.pages["apps"]
+    assert len(shown_apps(p)) == 6 and w.kinds == [("A", "user")] and w.app_label("com.app.one") == "First app"
+    w.show_page("overview")
+    w.show_page("apps")
+    assert not w.busy and len(w.kinds) == 1  # not read again for nothing
+    p.q.setText("first")
+    assert shown_apps(p) == ["com.app.one"]
+    p.q.setText("nothing like this")
+    assert t_in(w, "apps.empty")
+    p.q.clear()
+    QTest.mouseClick(p.tabs.items["system"], Qt.MouseButton.LeftButton)
+    idle(w)
+    assert w.kinds[-1] == ("A", "system")
+    w.search.setText("maker.ads")
+    QTest.keyClick(w.search, Qt.Key.Key_Return)
+    idle(w)
+    assert w.kinds[-1] == ("A", "all") and shown_apps(p) == ["com.maker.ads"]
+    w.set_devices([])
+    assert not shown_apps(p) and t_in(w, "hint.none")
+
+
+def test_apps_ticks_and_details(apps, qapp):
+    w, p = apps, apps.pages["apps"]
+    row = p.list.visualRect(p.model.index(1))
+    QTest.mouseClick(p.list.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(20, row.center().y()))
+    assert p.marks == {"com.app.one"} and p.current is None and p.foot.isVisible()
+    QTest.mouseClick(p.list.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(200, row.center().y()))
+    assert p.current == "com.app.one" and p.marks == {"com.app.one"}
+    assert wait(lambda: any("1.2" in x and "5" in x for x in texts(p.detail)), 3000)
+    QTest.mouseClick(p.list.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(p.list.viewport().width() - 10, row.center().y()))
+    off = {a.text() for a in w.popup.actions() if not a.isEnabled() and not a.isSeparator()}
+    assert off == {i18n.t("act.restore"), i18n.t("act.enable")}
+    w.popup.close()
+    p.tick(["com.app.one", "com.app.two"])
+    p.q.setText("two")
+    assert p.marks == {"com.app.two"}  # an app out of sight is not acted on
+    p.tick_all()
+    assert not p.marks
+    p.tick_all()
+    assert p.marks == {"com.app.two"}
+    w.set("theme", "dark")
+    assert wait(lambda: w.pages["apps"] is not p, 2000)
+    p = w.pages["apps"]
+    assert p.marks == {"com.app.two"} and p.q.text() == "two" and shown_apps(p) == ["com.app.two"] and not w.busy
+
+
+def test_uninstall_normal_and_system(apps, adb, monkeypatch):
+    w, p, copied = apps, apps.pages["apps"], []
+    monkeypatch.setattr(window.tools, "apk_copy", lambda s, pkg: copied.append(pkg) or (pkg != "com.app.two", ["x.apk"], "no space"))
+    p.tick(["com.app.one", "com.app.two", "com.maker.ads", "com.maker.gone"])
+    p.do("uninstall")
+    assert i18n.t("undo.full") in w.dialog.text and i18n.t("undo.uninstall") in w.dialog.text and "gone" not in w.dialog.text
+    press(w, 0)
+    assert not any("uninstall" in c for c in adb.calls) and not copied
+    p.do("uninstall")
+    press(w)
+    idle(w)
+    un = [c for c in adb.calls if "pm uninstall" in c]
+    assert un == ["-s A shell pm uninstall com.app.one", "-s A shell pm uninstall -k --user 0 com.maker.ads"]
+    assert copied == ["com.app.one", "com.app.two"]  # no copy of the second: not deleted
+    assert "com.app.two" in w.dialog.text
+    assert [(e["action"], e["pkg"]) for e in window.tools.history()] == [("full", "com.app.one"), ("uninstall", "com.maker.ads")]
+    assert len(w.kinds) == 2 and not p.marks
+
+
+def test_quiet_mode_still_warns_on_critical(apps, adb):
+    w, p = apps, apps.pages["apps"]
+    w.cfg["quiet"] = True
+    p.do("disable", ["com.maker.ads"])
+    idle(w)
+    assert w.dialog is None and any("disable-user" in c and "com.maker.ads" in c for c in adb.calls)
+    p.do("disable", ["com.maker.ads", "com.android.systemui"])
+    assert w.dialog.title == i18n.t("crit.title") and w.dialog.focusWidget() is w.dialog.buttons[0]
+    assert w.dialog.text.index("systemui") < w.dialog.text.index("com.maker.ads")
+    press(w, 0)
+    assert not any("systemui" in c for c in adb.calls)
+
+
+def test_wizard(apps, adb, monkeypatch):
+    w, p = apps, apps.pages["apps"]
+    monkeypatch.setattr(core, "debloat", lambda s, n: [("com.maker.ads", 1), ("com.app.one", n)])
+    p.wizard()
+    idle(w)
+    o = w.overlay
+    assert set(o.table.ids()) == {"com.maker.ads", "com.app.one"}
+    o.table.toggle(o.table.rows()[1])
+    QTest.mouseClick(o.go, Qt.MouseButton.LeftButton)
+    assert "com.maker.ads" in w.dialog.text and "com.app.one" not in w.dialog.text
+    press(w)
+    idle(w)
+    assert [c.split()[-1] for c in adb.calls if "disable-user" in c] == ["com.maker.ads"]
+    press(w)
+    from qtui.widgets import Tabs
+    o.findChild(Tabs).pick(4)
+    idle(w)
+    assert o.table.ids() == [] and not o.go.isEnabled()  # «Maximum»: the user picks
+
+
+def test_suspects_unused_and_permissions(apps, adb, monkeypatch):
+    w, p = apps, apps.pages["apps"]
+    monkeypatch.setattr(core, "suspicious", lambda s: [("com.app.two", [])])
+    monkeypatch.setattr(core, "unused_apps", lambda s: None)
+    monkeypatch.setattr(window.tools, "apk_copy", lambda s, pkg: (True, [], ""))
+    p.suspects()
+    idle(w)
+    assert w.overlay.table.ids() == []  # nothing is ticked for the user
+    w.overlay.table.check(["com.app.two"])
+    QTest.mouseClick(w.overlay.go, Qt.MouseButton.LeftButton)
+    press(w)
+    idle(w)
+    assert "-s A shell pm uninstall com.app.two" in adb.calls
+    p.unused()
+    idle(w)
+    assert w.overlay is None and w.dialog.text == i18n.t("unused.unsupported")
+    press(w)
+    cam, mic = "android.permission.CAMERA", "android.permission.RECORD_AUDIO"
+    monkeypatch.setattr(window.tools, "permissions", lambda s: {"com.app.one": {cam: True, mic: False}, "com.app.two": {cam: False}})
+    sent = []
+    monkeypatch.setattr(window.tools, "set_permission", lambda *a: sent.append(a) or (True, ""))
+    p.permissions("com.app.one")
+    idle(w)
+    o = w.overlay
+    assert {o.table.id(i) for i in o.table.rows()} == {("com.app.one", cam), ("com.app.one", mic)}
+    o.table.check([("com.app.one", cam)])
+    QTest.mouseClick(o.go, Qt.MouseButton.LeftButton)
+    idle(w)
+    assert sent == [("A", "com.app.one", cam, False)] and i18n.t("perm.on") not in [i.text(3) for i in o.table.rows()]
+
+
+def test_presets(apps, adb, monkeypatch, tmp_path):
+    w, p, f = apps, apps.pages["apps"], tmp_path / "p.json"
+    monkeypatch.setattr(core, "make_preset", lambda s: {"version": 1, "disabled": ["com.maker.off"], "uninstalled": []})
+    monkeypatch.setattr(w, "save_file", lambda *a: str(f))
+    monkeypatch.setattr(w, "open_file", lambda *a: str(f))
+    p.save_preset()
+    idle(w)
+    press(w)
+    got = []
+    monkeypatch.setattr(core, "apply_preset", lambda s, d, *a: got.append(d) or {"ok": d["disabled"], "missing": [], "critical": [], "failed": []})
+    p.load_preset()
+    assert "com.maker.off" in w.dialog.text and not got
+    press(w)
+    idle(w)
+    assert got[0]["disabled"] == ["com.maker.off"]
+    press(w)
+    f.write_text("{}")
+    p.load_preset()
+    assert w.dialog.text and not w.busy and len(got) == 1
+
+
+def test_processes(apps, adb, monkeypatch):
+    w, p = apps, apps.pages["apps"]
+    monkeypatch.setattr(core, "home_and_ime", lambda s: set())
+    monkeypatch.setattr(core, "processes", lambda s: [
+        dict(name="com.app.one:push", pid=1, rss=100, user="u0", pkg="com.app.one", own=True),
+        dict(name="com.android.systemui", pid=2, rss=300, user="system", pkg="com.android.systemui", own=False),
+        dict(name="netd", pid=3, rss=200, user="root", pkg=None, own=False)])
+    p.tabs.pick("procs")
+    idle(w)
+    v = p.procs
+    assert [v.table.id(i) for i in v.table.rows()] == [None, 1, None, 2, 3] and "First app:push" in v.table.rows()[1].text(1)
+    v.table.toggle(v.table.rows()[0])  # a group title
+    assert v.table.ids() == [] and not v.stop.isEnabled()
+    v.table.check([2, 3])
+    assert not v.stop.isEnabled()  # critical and native ones are never stopped
+    v.table.check([1, 2])
+    v.stop_picked()
+    assert "systemui" in w.dialog.text  # told that it is skipped
+    press(w)
+    idle(w)
+    assert [c for c in adb.calls if "force-stop" in c] == ["-s A shell am force-stop com.app.one"]
+
+
+def test_late_answer_of_another_phone_is_dropped(make, monkeypatch):
+    go = threading.Event()
+
+    def packages(s, k):
+        if s == "A":
+            go.wait(5)
+        return [dict(name="on." + s.split(".")[0], system=False, disabled=False, removed=False)]
+    monkeypatch.setattr(core, "packages", packages)
+    monkeypatch.setattr(core, "versions", lambda s: {})
+    monkeypatch.setattr(core, "app_icons", lambda s, d: (True, "", ({}, {})))
+    w = make()
+    w.set_devices([A, B])
+    w.show_page("apps")
+    w.choose(B[0])
+    p = w.pages["apps"]
+    assert wait(lambda: shown_apps(p) == ["on.192"], 3000)
+    go.set()
+    idle(w)
+    assert shown_apps(p) == ["on.192"]
