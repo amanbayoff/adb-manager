@@ -1,6 +1,6 @@
 # Holat
 
-Versiya 2.0.0 RELIZ QILINDI (2026-12-25, teg `v2.0.0`): CI yashil, fayllar yuklandi, 1.10.0 yangilovchisi haqiqiy havoladan yukladi (SHA-256 mos). `main` hali 1.10.0 da. Tarix: `CHANGELOG.md`.
+Versiya 2.0.0 RELIZ QILINDI (2026-12-25, teg `v2.0.0`): CI yashil, fayllar yuklandi, 1.10.0 yangilovchisi haqiqiy havoladan yukladi (SHA-256 mos). `main`ga qo'shildi. Tarix: `CHANGELOG.md`.
 
 ## 2.0.0 rejasi (oddiy odamlar uchun, bitta to'liq reliz, beta yo'q; UI: PySide6, Fluent)
 1. [x] **Maket:** `docs/design/maket-2.0/` (Обзор, menyu, tasdiq, Приложения, Перенос телефона; och/qorong'i). Tasdiqlandi.
@@ -45,7 +45,7 @@ Versiya 2.0.0 RELIZ QILINDI (2026-12-25, teg `v2.0.0`): CI yashil, fayllar yukla
 - [ ] Ruxsatlar, xotira tahlili, rasm zaxirasi, matn yuborish, Диагностика
 
 ## Oxirgi hisobotlar (yangisi tepada, ko'pi bilan 5 ta)
-- Qilindi: 2.0.0 reliz chiqdi, fayllar va yangilanish yuklanishi tekshirildi. Holat: 9/9. Keyingi: haqiqiy telefonda sinash; so'ralsa `main`ga qo'shish.
+- Qilindi: 2.0.0 reliz chiqdi, fayllar va yangilanish yuklanishi tekshirildi. Holat: 9/9. Keyingi: haqiqiy telefonda sinash.
 - Qilindi: 2.0.0 to'liq sinaldi: Windows CI 284 test, 1.10.0 dan yangilanish va o'rnatgich, Android 10 va 14 emulyatorlarida 16/16. Tekshirilmagan: haqiqiy telefon. Holat: 9/9, reliz tegi qoldi: sessiya teg qo'ya olmaydi (403), foydalanuvchi `v2.0.0` relizini GitHub'da shu branch'dan yaratadi. Keyingi: reliz fayllari va yangilanish yuklanishini tekshirish (manifest, SHA-256), so'ralsa `main`ga qo'shish.
 - Qilindi: 6–8-bosqichlar (zaxira, telefon ko'chirish, ssenariylar, grafiklar) va 2.0.0 ga o'tish; 285 test o'tdi. Holat: 8/9. Windows CI: 284 test, 1.10.0 dan yangilanish (yangilovchi va o'rnatgich) ishladi, oyna surati ko'rildi (sarlavha tuzatildi). Emulyator: Android 10 — 16/16. Keyingi: Android 14 natijasi, reliz.
 - Qilindi: «Лишние приложения»da kattaroq ikonka va qatorlar; ilovani alohida oynada ochish. Holat: 5/9. Keyingi: 6-bosqich — kontakt, SMS, qo'ng'iroqlar zaxirasi.
