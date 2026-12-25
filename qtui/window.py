@@ -116,6 +116,7 @@ class Window(PhoneMixin, UpdatesMixin, AppWinMixin, ScenarioMixin, QWidget):
     def apply(self):
         """Language, theme, accent, font size and adb choice from self.cfg; rebuilds the window content."""
         i18n.LANG = self.cfg["lang"]
+        theme.frame(self.cfg["theme"])
         theme.use(self.dark(), self.cfg["accent"])
         pal = QPalette()
         for role, c in ((QPalette.ColorRole.Window, "mica"), (QPalette.ColorRole.Base, "card"), (QPalette.ColorRole.Text, "fg"),
@@ -202,7 +203,10 @@ class Window(PhoneMixin, UpdatesMixin, AppWinMixin, ScenarioMixin, QWidget):
                 QTimer.singleShot(0, self.search.clear)
         self.search.returnPressed.connect(enter)
         self.search.setCompleter(comp)
-        add(h, logo, 6, label("ADB Manager"), None)
+        if core.WIN:  # there Qt itself draws the icon and the title over this corner
+            add(h, 150, None)
+        else:
+            add(h, logo, 6, label("ADB Manager"), None)
         h.addWidget(self.search, 4)
         h.addStretch(1)
         return bar

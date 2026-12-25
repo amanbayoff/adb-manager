@@ -95,7 +95,7 @@ jobs:
           "exe: {0:N1} MB" -f ((Get-Item dist/adb-manager.exe).Length / 1MB)
           New-Item -ItemType Directory shots | Out-Null
           foreach ($mode in "light", "dark") {
-            Set-Content pkg/settings.json "{`"theme`": `"$mode`"}"
+            Set-Content pkg/settings.json "{`"theme`": `"$mode`", `"seen_version`": `"2.0.0`"}"
             $p = Start-Process pkg/adb-manager.exe -PassThru
             Start-Sleep 12
             if ($p.HasExited) { throw "the window closed by itself: $($p.ExitCode)" }

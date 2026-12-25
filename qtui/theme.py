@@ -51,6 +51,18 @@ def use(dark, color):
     C["acc"], C["onacc"] = accent(color, dark)
 
 
+def frame(name):
+    """The window buttons and the title are drawn by Qt in the colours of this scheme."""
+    S = Qt.ColorScheme
+    want = {"dark": S.Dark, "light": S.Light}.get(name, S.Unknown)
+    if frame.now != want:
+        frame.now = want
+        QGuiApplication.styleHints().setColorScheme(want)
+
+
+frame.now = Qt.ColorScheme.Unknown
+
+
 def system_dark():
     return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
 

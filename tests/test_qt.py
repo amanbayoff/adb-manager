@@ -1310,3 +1310,14 @@ def test_licences_are_shown(page):
     p.licenses()
     text = w.overlay.findChild(QPlainTextEdit).toPlainText()
     assert all(x in text for x in ("GNU LESSER GENERAL PUBLIC LICENSE", "GNU GENERAL PUBLIC LICENSE", "Lars Heuer", "Microsoft"))
+
+
+def test_window_buttons_follow_the_theme(page):
+    w, _ = page("overview")
+    seen = []
+    for name in ("dark", "light", "system"):
+        w.cfg["theme"] = name
+        w.apply()
+        seen.append(theme.frame.now)
+    S = window.Qt.ColorScheme
+    assert seen == [S.Dark, S.Light, S.Unknown]
