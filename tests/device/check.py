@@ -586,7 +586,7 @@ def phone_remembers_the_pc():
     s = camera.Stream(camera.first(link, 60), link, sink, dict(cam="back", h=720), lambda k, v: events.append((k, v)))
     try:
         sh("cmd statusbar collapse")  # left open if the check before failed
-    press("Запомнить")
+        press("Запомнить")
         core.screenshot(A, os.path.join(OUT, "camera-remember.png"))
         assert until(lambda: any(k == "status" and "trust" in v for k, v in events)), events[-3:]
         half, key = camera.agree(next(v["trust"]["half"] for k, v in events if k == "status" and "trust" in v))
