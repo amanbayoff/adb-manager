@@ -1051,7 +1051,14 @@ def helper_apk():
     return inside if getattr(sys, "_MEIPASS", "") and os.path.isfile(inside) else os.path.join(base_dir(), "helper", "adb-helper.apk")
 
 
-HELPER_VER = 3  # "helper" in index.json; an older helper on the phone is replaced by the bundled APK
+HELPER_VER = 4  # "helper" in index.json, versionCode of the APK; an older helper on the phone is replaced by the bundled APK
+
+
+def helper_ver(serial):
+    """versionCode of the helper on the phone, 0 if it is not installed."""
+    ok, out = run(["-s", serial, "shell", "dumpsys", "package", HELPER], timeout=30)
+    m = re.search(r"versionCode=(\d+)", out) if ok else None
+    return int(m.group(1)) if m else 0
 
 
 def helper_install(serial, force=False):

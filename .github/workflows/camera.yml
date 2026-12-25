@@ -38,5 +38,12 @@ jobs:
           (Get-ComputerInfo OsName, OsBuildNumber | Out-String).Trim()
           Get-Service FrameServer, FrameServerMonitor, Audiosrv, AudioEndpointBuilder -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType
           Set-Service Audiosrv -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service Audiosrv -ErrorAction SilentlyContinue
+          # privacy settings: this test machine lets desktop programs use the camera and the microphone, as Windows 11 does by default
+          foreach ($cap in "webcam", "microphone") { foreach ($root in "HKLM:", "HKCU:") { foreach ($sub in "", "\NonPackaged") {
+            $k = "$root\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$cap$sub"
+            "$k = $((Get-ItemProperty $k -ErrorAction SilentlyContinue).Value)"
+            New-Item $k -Force -ErrorAction SilentlyContinue | Out-Null
+            Set-ItemProperty $k Value Allow
+          } } }
           Expand-Archive third_party/vbcable/VBCABLE_Driver_Pack46.zip vbcable
           python tests/camera_check.py native/out/${{ matrix.arch }} vbcable

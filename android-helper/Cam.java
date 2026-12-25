@@ -51,6 +51,10 @@ public class Cam extends Activity implements Runnable, View.OnClickListener {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (Build.VERSION.SDK_INT >= 27) { // the computer can start it on a locked phone
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        }
         float d = getResources().getDisplayMetrics().density;
         LinearLayout v = new LinearLayout(this);
         v.setOrientation(LinearLayout.VERTICAL);
